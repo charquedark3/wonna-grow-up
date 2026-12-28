@@ -2106,7 +2106,7 @@ const JOURS = {
   basVolume: { nom: "Bas — volume", slots: [["charniere", "principal"], ["squat", "secondaire"], ["unipodal", "accessoire"], ["mollet", "accessoire"], ["gainage", "gainage"]] },
   push: { nom: "Push", slots: [["pousseeH", "principal"], ["pousseeV", "secondaire"], ["pousseeH", "accessoire"], ["epauleIso", "accessoire"], ["bras", "accessoire"]] },
   pull: { nom: "Pull", slots: [["tirageV", "principal"], ["tirageH", "secondaire"], ["tirageV", "accessoire"], ["epauleIso", "accessoire"], ["bras", "accessoire"]] },
-  legs: { nom: "Legs", slots: [["squat", "principal"], ["charniere", "secondaire"], ["fente", "accessoire"], ["mollet", "accessoire"], ["gainage", "gainage"]] },
+  legs: { nom: "Legs", slots: [["squat", "principal"], ["charniere", "secondaire"], ["fente", "accessoire"], ["mollet", "accessoire"], ["gainage", "gainage"], ["charniere", "accessoire"]], ordre: [0, 1, 2, 5, 3, 4] },
   z2: { nom: "Base aérobie — zone 2", slots: [["cardio", "principal"], ["mobilite", "accessoire"]], forceEx: ["Marche zone 2"] },
   intervalles: { nom: "Intervalles en côte", slots: [["cardio", "principal"], ["gainage", "gainage"]], forceEx: ["Intervalles en côte"] },
   basRando: { nom: "Force du bas — spécifique rando", slots: [["unipodal", "principal"], ["charniere", "secondaire"], ["squat", "secondaire"], ["mollet", "accessoire"], ["gainage", "gainage"]] },
@@ -2118,7 +2118,7 @@ const JOURS = {
   dosJour: { nom: "Dos", slots: [["tirageV", "principal"], ["tirageH", "secondaire"], ["tirageH", "accessoire"], ["tirageV", "accessoire"], ["epauleIso", "accessoire"]] },
   epaules: { nom: "Épaules", slots: [["pousseeV", "principal"], ["epauleIso", "secondaire"], ["epauleIso", "accessoire"], ["epauleIso", "accessoire"], ["gainage", "gainage"]] },
   bras: { nom: "Bras", slots: [["bras", "principal"], ["bras", "secondaire"], ["bras", "accessoire"], ["bras", "accessoire"], ["avantbras", "accessoire"]] },
-  jambes: { nom: "Jambes", slots: [["squat", "principal"], ["charniere", "secondaire"], ["fente", "accessoire"], ["adducteur", "accessoire"], ["mollet", "accessoire"]] },
+  jambes: { nom: "Jambes", slots: [["squat", "principal"], ["charniere", "secondaire"], ["fente", "accessoire"], ["adducteur", "accessoire"], ["mollet", "accessoire"], ["charniere", "accessoire"]], ordre: [0, 1, 5, 2, 3, 4] },
   // --- Antagonistes : on alterne agoniste et antagoniste dans la séance ---
   pecsDos: { nom: "Pectoraux / Dos — antagonistes", slots: [["pousseeH", "principal"], ["tirageH", "principal"], ["pousseeH", "secondaire"], ["tirageV", "secondaire"], ["pousseeH", "accessoire"], ["tirageH", "accessoire"]] },
   epaulesBras: { nom: "Épaules / Bras", slots: [["pousseeV", "principal"], ["epauleIso", "secondaire"], ["bras", "accessoire"], ["bras", "accessoire"], ["epauleIso", "accessoire"], ["avantbras", "accessoire"]] },
@@ -2554,6 +2554,9 @@ const PUBLICATIONS = {
   coleman: { ref: "Coleman et al., 2024, PeerJ", type: "Essai randomisé, 39 pratiquants entraînés, 9 semaines", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC10809978/" },
   antonio: { ref: "Antonio et al., 2021, J Int Soc Sports Nutr", type: "Revue de questions fréquentes sur la créatine", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC7871530/" },
   guest: { ref: "Guest et al., 2021, J Int Soc Sports Nutr", type: "Prise de position de l'ISSN", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC7777221/" },
+  moesgaard: { ref: "Moesgaard et al., 2022, Sports Medicine", type: "Méta-analyse, 35 études à volume égal (résumé lu)", url: "https://pubmed.ncbi.nlm.nih.gov/35044672/" },
+  hickmott: { ref: "Hickmott et al., 2022, Sports Med Open", type: "Méta-analyse, 15 études", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC8762534/" },
+  rogerson: { ref: "Rogerson et al., 2024, Sports Med Open", type: "Enquête, 246 compétiteurs", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC10948666/" },
   zabaleta: { ref: "Zabaleta-Korta et al., 2023, J Hum Kinet", type: "Essai, 31 femmes pratiquantes, 9 semaines", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC10407320/" },
   attarieh: { ref: "Attarieh et al., 2025, Eur J Sport Sci", type: "Essai intra-individuel, 15 jeunes hommes, 10 semaines", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11906226/" },
   haugen: { ref: "Haugen et al., 2023, BMC Sports Sci Med Rehabil", type: "Méta-analyse, 13 études, 1 016 participants", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC10426227/" },
@@ -2676,9 +2679,19 @@ const FAITS = [
     regle: { statut: "appliquee", texte: "La charge proposée tient compte de ton RPE, mais une seule séance ne déclenche jamais de conclusion sur une stagnation." }, src: ["bastos"] },
   { id: "decharge", agent: "09", preuve: "debat", mots: "decharge deload semaine legere fatigue",
     t: "La semaine de décharge n'a pas fait gagner plus de muscle dans l'essai disponible",
-    fait: "Une semaine d'arrêt complet au milieu de 9 semaines n'a rien changé au muscle, et la force a un peu moins progressé.",
+    fait: "Une semaine d'arrêt complet au milieu de 9 semaines n'a rien changé au muscle, et la force a un peu moins progressé. En pratique, des compétiteurs interrogés placent une décharge d'environ 6 jours toutes les 5 à 6 semaines.",
     limites: "Il s'agissait d'un arrêt total, pas d'une réduction du volume comme ici, et sur un seul bloc court.",
-    regle: { statut: "appliquee", texte: "La décharge reste programmée pour gérer la fatigue et les articulations. L'application ne dit plus qu'elle accélère les gains." }, src: ["coleman"] },
+    regle: { statut: "appliquee", texte: "La décharge reste programmée pour gérer la fatigue et les articulations. L'application ne dit plus qu'elle accélère les gains." }, src: ["coleman", "rogerson"] },
+  { id: "periodisation", agent: "09", preuve: "probable", mots: "periodisation planification plan cycle bloc ondulatoire lineaire",
+    t: "Planifier l'entraînement aide un peu la force, pas clairement le muscle",
+    fait: "À volume égal, varier charges et répétitions dans le temps donne un petit avantage sur le maximum. Pour la taille musculaire, aucune différence nette. Chez les pratiquants entraînés, faire varier souvent semble mieux que monter en ligne droite, mais ce résultat est à la limite du hasard.",
+    limites: "35 études, et trop peu sur la périodisation par blocs pour la comparer aux autres.",
+    regle: { statut: "appliquee", texte: "Le plan de 8 à 24 semaines organise ta progression. Son découpage en blocs est un choix pratique : aucune étude lue ne prouve qu'il bat les autres." }, src: ["moesgaard"] },
+  { id: "autoregulation", agent: "09", preuve: "debat", mots: "autoregulation ajuster rpe pourcentage adapter jour",
+    t: "Ajuster la charge au ressenti fait à peu près aussi bien qu'un pourcentage fixe",
+    fait: "L'écart moyen est d'environ 2 kg sur le maximum en faveur de l'ajustement, sans être statistiquement établi.",
+    limites: "Six études sur l'ajustement des charges, toutes avec un risque de biais, et une seule mesure du muscle.",
+    regle: { statut: "prudence", texte: "Le plan propose un ajustement seulement après plusieurs séances concordantes, et rien ne change sans ton accord." }, src: ["hickmott"] },
   { id: "creatine", agent: "10", preuve: "solide", mots: "creatine complement supplement rein charge",
     t: "La créatine fonctionne, 3 à 5 g par jour suffisent",
     fait: "Associée à la musculation, elle augmente les gains de masse maigre. La phase de charge n'est pas nécessaire : la saturation prend environ 4 semaines au lieu de 6 jours.",
@@ -3070,20 +3083,156 @@ function exercicePrecedent(precedent, split, idx, si, pattern, role, bloc, compa
   return role === "principal" || role === "secondaire" || precedent.bloc === bloc ? e : null;
 }
 
-function genererProgramme(p, splitId, semaine = 1, precedent = null) {
+/* --------------------------------------------------------------------------
+   Planification sur plusieurs semaines
+   Le plan est une simple liste de semaines enregistrée telle quelle : une
+   décision validée la modifie, et le journal garde ce qui l'a motivée.
+   -------------------------------------------------------------------------- */
+const PHASES = {
+  accumulation: { nom: "Accumulation", couleur: "bleu", quoi: "Plus de séries, répétitions plus hautes. On construit la capacité de travail." },
+  intensification: { nom: "Intensification", couleur: "jaune", quoi: "Moins de séries, charges plus lourdes sur les gros mouvements." },
+  realisation: { nom: "Réalisation", couleur: "rouge", quoi: "Très peu de volume, charges hautes. On exprime la force construite, sans aller à l'échec." },
+  decharge: { nom: "Décharge", couleur: "vert", quoi: "Volume réduit et effort modéré pour laisser redescendre la fatigue." },
+};
+const DUREES_CYCLE = [8, 12, 16, 24];
+const DECALAGE_REPS = {
+  force: { accumulation: 2, realisation: -1 }, hybride: { accumulation: 2, realisation: -1 },
+  hypertrophie: { intensification: -2 },
+};
+
+function construireCycle(duree, objectif, niveau) {
+  const taille = (NIVEAUX[niveau] || NIVEAUX.intermediaire).deloadToutes;
+  const nb = Math.max(2, Math.ceil(duree / taille));
+  const force = objectif === "force" || objectif === "hybride";
+  const semaines = [];
+  for (let b = 0; b < nb; b++) {
+    const n = Math.floor(duree / nb) + (b < duree % nb ? 1 : 0);
+    const type = objectif === "rando" || b === 0 || (nb - 1 - b) % 2 ? "accumulation" : "intensification";
+    for (let i = 0; i < n; i++) {
+      const deload = i === n - 1;
+      const phase = deload ? "decharge" : force && b === nb - 1 && i === n - 2 ? "realisation" : type;
+      semaines.push({ phase, bloc: b, deload,
+        volume: { accumulation: 1, intensification: 0.85, realisation: 0.65, decharge: 0.55 }[phase],
+        plus: phase === "accumulation" && i >= n / 2 ? 1 : 0,
+        reps: DECALAGE_REPS[objectif]?.[phase] || 0,
+        rpe: !deload && i === 0 ? -1 : 0 });
+    }
+  }
+  return semaines;
+}
+
+const creerCycle = ({ duree, objectif, niveau, depart, blocDepart = 0, priorite = null, date }) => ({
+  duree, objectif, niveau, depart, blocDepart, priorite, debutLe: date, semaines: construireCycle(duree, objectif, niveau), journal: [] });
+const semaineDuCycle = (cycle, semaine) => cycle?.semaines?.[semaine - cycle.depart] || null;
+
+/* Maximum estimé en comptant les répétitions gardées en réserve : c'est ce qui
+   permet de comparer une semaine de séries de 8 et une semaine de séries de 4. */
+const maxEstime = (h) => h.charge * (1 + (h.reps + Math.max(0, 10 - (h.rpe || 8))) / 30);
+
+/* Variation en % le long d'une droite ajustée sur toutes les séances : un seul
+   bon ou mauvais jour pèse moins qu'en comparant la première à la dernière. */
+function tendancePct(valeurs) {
+  const n = valeurs.length, mx = (n - 1) / 2, my = valeurs.reduce((a, b) => a + b, 0) / n;
+  const pente = valeurs.reduce((a, v, i) => a + (i - mx) * (v - my), 0) / valeurs.reduce((a, _, i) => a + (i - mx) ** 2, 0);
+  const debut = my - pente * mx;
+  return debut > 0 ? (pente * (n - 1) / debut) * 100 : 0;
+}
+
+const SEUIL_TENDANCE = 2.5;
+
+/* Point du plan. Trois étages jamais mélangés : ce qui est mesuré, ce qu'on en
+   suppose, et ce qui est proposé. Rien ne change sans validation. */
+function pointDuCycle(entrainement, semaine, aujourdhui) {
+  const { cycle, programme: prog, historiqueCharges: hist, seances } = entrainement;
+  const s = semaineDuCycle(cycle, semaine);
+  if (!s || !prog) return null;
+  const i = semaine - cycle.depart;
+  const limite = new Date(aujourdhui); limite.setDate(limite.getDate() - 28);
+  const vus = new Set();
+  const suivis = prog.seances.flatMap((sc) => sc.exos).filter((e) => ["principal", "secondaire"].includes(e.role) && e.unite !== "s" && !vus.has(e.exId) && vus.add(e.exId))
+    .map((e) => {
+      const h = (hist[e.exId] || []).filter((x) => !x.deload && x.charge > 0 && new Date(x.d) >= limite).slice(-5);
+      return h.length < 3 ? null : { exId: e.exId, n: h.length, pct: tendancePct(h.map(maxEstime)), ecart: h.reduce((a, x) => a + (x.rpe || 8), 0) / h.length - e.rpe[1] };
+    }).filter(Boolean);
+  // Assiduité : semaines terminées du bloc en cours seulement.
+  // Une semaine refaite efface l'ardoise, sinon la même proposition reviendrait sans fin.
+  const refaite = Math.max(0, ...cycle.journal.filter((x) => x.accepte && x.type === "repeter").map((x) => x.semaine));
+  const passees = cycle.semaines.map((x, k) => ({ x, sem: cycle.depart + k })).filter(({ x, sem }) => x.bloc === s.bloc && sem < semaine && sem > refaite);
+  const faites = passees.reduce((a, { sem }) => a + new Set(seances.filter((x) => x.semaine === sem && x.date >= cycle.debutLe).map((x) => x.rang ?? x.jourKey)).size, 0);
+  const assiduite = passees.length ? Math.min(1, faites / (passees.length * prog.frequence)) : null;
+  const observe = [];
+  suivis.forEach((x) => observe.push(`${exById(x.exId).nom} : ${x.pct >= 0 ? "+" : "−"}${Math.abs(x.pct).toFixed(1).replace(".", ",")} % de maximum estimé sur ${x.n} séances.`));
+  if (assiduite != null) observe.push(`${faites} séance${faites > 1 ? "s" : ""} sur ${passees.length * prog.frequence} prévues depuis le début du bloc.`);
+  const rien = (hypothese, texte) => ({ observe, hypothese, type: null, texte });
+
+  if (s.deload) return rien(null, "Semaine de décharge : fais-la comme prévu, le prochain point viendra au bloc suivant.");
+  if (assiduite != null && assiduite < 0.6) return { observe, type: "repeter",
+    hypothese: "Le plan avance peut-être plus vite que ton emploi du temps. Tant que les séances manquent, impossible de juger s'il fonctionne.",
+    texte: "Refaire cette semaine avant de passer à la suivante." };
+  if (!suivis.length) return rien(null, "Pas assez de séances pour conclure : il en faut trois récentes sur un même gros mouvement.");
+  const baisse = suivis.filter((x) => x.pct < -SEUIL_TENDANCE).length, hausse = suivis.filter((x) => x.pct > SEUIL_TENDANCE).length;
+  const moitie = Math.ceil(suivis.length / 2), ecart = suivis.reduce((a, x) => a + x.ecart, 0) / suivis.length;
+  if (baisse >= moitie) {
+    if (ecart >= 0.5) {
+      const hyp = "Tes performances baissent alors que l'effort dépasse la prescription. La fatigue accumulée est une piste, à vérifier avec ton sommeil et ton alimentation.";
+      return cycle.semaines[i + 1]?.deload ? rien(hyp, "Une décharge est déjà prévue la semaine prochaine : garde le plan.")
+        : { observe, type: "decharge", hypothese: hyp, texte: "Avancer une semaine de décharge, puis reprendre le plan où il en était." };
+    }
+    return { observe, type: "repeter", hypothese: "Tes performances baissent sans que l'effort ait augmenté. Sommeil, calories, technique ou séries arrêtées trop tôt : les données ne permettent pas de trancher.",
+      texte: "Refaire cette semaine à l'identique pour voir si la baisse se confirme." };
+  }
+  if (hausse >= moitie) return rien("Le plan fonctionne sur la majorité de tes gros mouvements.", "Continuer sans rien changer.");
+  if (ecart <= 0 && s.phase === "accumulation" && s.plus < 2 && cycle.semaines.slice(i + 1).some((x) => !x.deload)) return { observe, type: "serie",
+    hypothese: "Tes charges stagnent et l'effort reste dans la cible : le stimulus est peut-être un peu court.",
+    texte: "Ajouter une série aux exercices accessoires sur les semaines restantes du bloc." };
+  return rien("Variation trop faible pour parler de progression ou de stagnation.", "Continuer et refaire le point la semaine prochaine.");
+}
+
+function deciderCycle(cycle, semaine, point, accepte, date) {
+  const i = semaine - cycle.depart, s = cycle.semaines[i];
+  let semaines = cycle.semaines;
+  if (accepte && point.type === "decharge") semaines = [...semaines.slice(0, i + 1), { ...s, phase: "decharge", deload: true, volume: 0.55, plus: 0, reps: 0, rpe: 0, ajoutee: true }, ...semaines.slice(i + 1)];
+  if (accepte && point.type === "repeter") semaines = [...semaines.slice(0, i + 1), { ...s, ajoutee: true }, ...semaines.slice(i + 1)];
+  if (accepte && point.type === "serie") semaines = semaines.map((x, k) => (k > i && x.bloc === s.bloc && !x.deload ? { ...x, plus: Math.min(2, x.plus + 1) } : x));
+  return { ...cycle, semaines, journal: [...cycle.journal, { date, semaine, type: point.type, observe: point.observe, hypothese: point.hypothese, texte: point.texte, accepte }] };
+}
+
+/* Bilan de fin : première et meilleure performance de la période, par mouvement suivi. */
+function bilanFinal(entrainement) {
+  const { cycle, historiqueCharges: hist } = entrainement;
+  return Object.entries(hist).map(([exId, h]) => {
+    const l = h.filter((x) => x.d >= cycle.debutLe && !x.deload && x.charge > 0);
+    if (l.length < 3 || !exById(exId)) return null;
+    return { exId, n: l.length, debut: l[0], fin: l.at(-1), pct: tendancePct(l.map(maxEstime)) };
+  }).filter(Boolean).sort((a, b) => b.n - a.n).slice(0, 6);
+}
+
+/* Montée en charge avant un mouvement lourd. */
+function seriesEchauffement(charge, exo) {
+  if (!(charge >= 40)) return [];
+  const pas = pasDeCharge(exo.id), plancher = exo.materiel === "barre" ? 20 : pas;
+  const vues = new Set();
+  return [[0.4, 8], [0.6, 5], [0.75, 3], [0.9, 1]].map(([f, reps]) => ({ charge: Math.max(plancher, arrondiCharge(charge * f, pas)), reps }))
+    .filter((x) => x.charge < charge && !vues.has(x.charge) && vues.add(x.charge));
+}
+
+function genererProgramme(p, splitId, semaine = 1, precedent = null, cycle = null) {
   const split = SPLITS.find((s) => s.id === splitId)
     || SPLITS.find((s) => s.freq === p.frequence && s.objectifs.includes(p.objectif))
     || SPLITS.find((s) => s.freq === p.frequence);
   if (!split) return null;
   const obj = OBJECTIFS_ENTRAINEMENT[p.objectif] || OBJECTIFS_ENTRAINEMENT.hybride;
   const niv = NIV(p);
-  const deload = semaine % niv.deloadToutes === 0;
-  const volMult = niv.volMult * (deload ? 0.55 : 1);
+  // Avec un plan, c'est lui qui décide de la phase ; sinon, une décharge à
+  // intervalle fixe selon le niveau.
+  const sc = semaineDuCycle(cycle, semaine);
+  const deload = sc ? sc.deload : semaine % niv.deloadToutes === 0;
+  const volMult = niv.volMult * (sc ? sc.volume : deload ? 0.55 : 1);
   const materiel = p.materiel?.length ? [...p.materiel, "aucun"] : ["pdc", "aucun"];
   const zones = p.zonesSensibles || [];
   const nivKey = p.niveau || "intermediaire";
   // Un bloc va d'une décharge à la suivante : les exercices n'y bougent pas.
-  const bloc = Math.floor((semaine - 1) / niv.deloadToutes);
+  const bloc = sc ? cycle.blocDepart + sc.bloc : Math.floor((semaine - 1) / niv.deloadToutes);
 
   const prisSemaine = [];
   const seances = split.jours.map((jourKey, idx) => {
@@ -3102,7 +3251,10 @@ function genererProgramme(p, splitId, semaine = 1, precedent = null) {
       if (!ex) return null;
       pris.push(ex.id); prisSemaine.push(ex.id);
       const sch = obj.schemes[role] || obj.schemes.accessoire;
-      const series = Math.max(2, Math.round(sch.series * volMult));
+      let series = Math.max(2, Math.round(sch.series * volMult));
+      if (sc && !deload && role !== "principal" && role !== "gainage" && !SANS_CHARGE.includes(pattern)) {
+        series += (role === "accessoire" ? sc.plus : 0) + (cycle.priorite && ex.groupe === cycle.priorite ? 1 : 0);
+      }
       // Le plafond d'intensité dépend du niveau : un débutant garde toujours
       // deux répétitions en réserve, un expert peut aller à l'échec en isolation.
       const plafond = role === "accessoire" ? niv.rpePlafond : Math.min(niv.rpePlafond, 8);
@@ -3110,6 +3262,10 @@ function genererProgramme(p, splitId, semaine = 1, precedent = null) {
       if (deload) rpe = [rpe[0] - 1, rpe[1] - 1];
       // Ondulation hebdomadaire pour les experts : lourd, moyen, léger.
       let reps = sch.reps;
+      if (sc) {
+        rpe = rpe.map((x) => Math.max(6, x + sc.rpe));
+        if ((role === "principal" || role === "secondaire") && sch.unite !== "s") reps = reps.map((x) => Math.max(2, x + sc.reps));
+      }
       const ondule = niv.progression === "ondulatoire" || split.methode === "dup";
       if (ondule && role !== "gainage") {
         const vague = idx % 3;
@@ -3131,6 +3287,9 @@ function genererProgramme(p, splitId, semaine = 1, precedent = null) {
         alerte: exerciceDeconseille(ex, zones),
       };
     }).filter(Boolean);
+    // Un créneau ajouté après coup garde son numéro à la fin, pour ne pas décaler
+    // les programmes enregistrés, mais se place où il faut dans la séance.
+    if (modele.ordre) exos.sort((a, b) => modele.ordre.indexOf(a.slot) - modele.ordre.indexOf(b.slot));
     return { jourKey, nom: modele.nom, exos };
   });
 
@@ -3138,7 +3297,7 @@ function genererProgramme(p, splitId, semaine = 1, precedent = null) {
     genereLe: new Date().toISOString(), splitId: split.id, splitNom: split.nom,
     pourquoiSplit: split.pourquoi, objectif: p.objectif, semaine, bloc, deload,
     niveau: nivKey, progression: niv.progression, frequence: split.freq,
-    methode: split.methode || "standard", adaptation: semaine === 1, seances,
+    methode: split.methode || "standard", adaptation: semaine === 1, ...(sc ? { phase: sc.phase } : {}), seances,
   };
 }
 
@@ -3499,7 +3658,7 @@ const ACTIONS_COACH = {
     appliquer: (p, app) => {
       const avant = { programme: app.entrainement.programme, splitId: app.profil.splitId };
       const semaine = app.entrainement.programme?.semaine || 1;
-      app.setEntrainement({ ...app.entrainement, programme: genererProgramme(app.profil, p.splitId, semaine) });
+      app.setEntrainement({ ...app.entrainement, programme: genererProgramme(app.profil, p.splitId, semaine, null, app.entrainement.cycle) });
       app.setProfil({ ...app.profil, splitId: p.splitId });
       return avant;
     },
@@ -3884,7 +4043,7 @@ function Btn({ children, onClick, variant = "primary", full, small, disabled, ic
   }[variant];
   return (
     <button onClick={() => { if (!disabled) { haptic(); onClick?.(); } }} disabled={disabled}
-      aria-label={ariaLabel || (typeof children === "string" && children.trim() ? undefined : "Action")}
+      aria-label={ariaLabel || (React.Children.toArray(children).some((c) => typeof c !== "string" || c.trim()) ? undefined : "Action")}
       className={`fit-tap rounded-xl font-semibold flex items-center justify-center gap-2 ${full ? "w-full" : ""}`}
       style={{ ...v, opacity: disabled ? 0.4 : 1, padding: small ? "8px 14px" : "13px 18px",
         fontSize: small ? 13 : 15, ...style }}>
@@ -5954,7 +6113,7 @@ function Entrainement({ app }) {
   const obj = OBJECTIFS_ENTRAINEMENT[profil.objectif];
 
   const generer = (splitId) => {
-    const p = genererProgramme(profil, splitId || profil.splitId, prog?.semaine || 1, prog);
+    const p = genererProgramme(profil, splitId || profil.splitId, prog?.semaine || 1, prog, entrainement.cycle);
     setEntrainement({ ...entrainement, programme: p });
     if (splitId) setProfil({ ...profil, splitId });
     haptic(16);
@@ -6030,6 +6189,8 @@ function Entrainement({ app }) {
                 </Card>
               )}
 
+              <PlanCycle app={app} />
+
               <Carrousel titre="Ta semaine" sousTitre={`${prog.frequence} séances · ${METHODES[prog.methode]?.court || "standard"}`} largeur={244}
                 enfants={prog.seances.map((sc, i) => {
                   const faite = entrainement.seances.some((x) => x.jourKey === sc.jourKey && x.semaine === prog.semaine && (x.rang == null || x.rang === i));
@@ -6090,7 +6251,7 @@ function Entrainement({ app }) {
 
               <div className="flex gap-2">
                 <Btn full variant="ghost" icon={RotateCcw} onClick={() => {
-                  setEntrainement({ ...entrainement, programme: genererProgramme(profil, prog.splitId, prog.semaine + 1, prog) }); haptic(14);
+                  setEntrainement({ ...entrainement, programme: genererProgramme(profil, prog.splitId, prog.semaine + 1, prog, entrainement.cycle) }); haptic(14);
                 }}>Passer à la semaine {prog.semaine + 1}</Btn>
               </div>
             </>
@@ -6103,6 +6264,125 @@ function Entrainement({ app }) {
       {onglet === "muscles" && <Anatomie app={app} />}
       {onglet === "exos" && <BaseExercices profil={profil} />}
     </div>
+  );
+}
+
+const GROUPES_PRIORITE = ["Pectoraux", "Dorsaux", "Deltoïdes", "Biceps", "Triceps", "Quadriceps", "Ischios", "Fessiers", "Mollets"];
+
+function FriseCycle({ semaines, courante = -1 }) {
+  return (
+    <div>
+      <div className="flex items-end gap-1" style={{ height: 54 }} role="img"
+        aria-label={`Plan de ${semaines.length} semaines${courante >= 0 ? `, semaine ${courante + 1} en cours` : ""}`}>
+        {semaines.map((x, i) => (
+          <span key={i} className="flex-1 rounded-sm" style={{ height: `${Math.round((x.volume + x.plus * 0.12) * 72)}%`, background: C(PHASES[x.phase].couleur),
+            opacity: courante >= 0 && i < courante ? 0.3 : 1, outline: i === courante ? `2px solid ${THEME.craie}` : "none", outlineOffset: 2 }} />
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-x-3 gap-y-1 mt-3">
+        {Object.entries(PHASES).filter(([k]) => semaines.some((x) => x.phase === k)).map(([k, ph]) => (
+          <span key={k} className="flex items-center gap-1.5" style={{ fontSize: 11.5, color: THEME.gris }}>
+            <span style={{ width: 8, height: 8, borderRadius: 2, background: C(ph.couleur) }} />{ph.nom}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function PlanCycle({ app }) {
+  const { profil, entrainement, setEntrainement } = app;
+  const { cycle, programme: prog } = entrainement;
+  const [ouvert, setOuvert] = useState(false);
+  const [duree, setDuree] = useState(12);
+  const [priorite, setPriorite] = useState(null);
+  const [arret, setArret] = useState(false);
+  const objectif = profil.objectif, niveau = profil.niveau || "intermediaire";
+  const apercu = useMemo(() => construireCycle(duree, objectif, niveau), [duree, objectif, niveau]);
+
+  const demarrer = () => {
+    // Une semaine déjà entamée se termine telle quelle : le plan part à la suivante.
+    const entamee = !!app.brouillon.current || entrainement.seances.some((x) => x.semaine === prog.semaine && (!prog.genereLe || x.date >= prog.genereLe.slice(0, 10)));
+    const c = creerCycle({ duree, objectif, niveau, priorite, depart: prog.semaine + (entamee ? 1 : 0), blocDepart: prog.bloc ?? 0, date: todayKey() });
+    setEntrainement({ ...entrainement, cycle: c, programme: entamee ? prog : genererProgramme(profil, prog.splitId, prog.semaine, prog, c) });
+    setOuvert(false); haptic(20);
+  };
+  const arreter = () => { setEntrainement({ ...entrainement, cycle: null }); setArret(false); haptic(14); };
+
+  const choix = (
+    <div className="space-y-3 mt-3">
+      <Segmented cols={4} value={duree} onChange={setDuree} options={DUREES_CYCLE.map((n) => ({ v: n, l: `${n} sem.` }))} />
+      <FriseCycle semaines={apercu} />
+      <div>
+        <div style={{ fontSize: 12.5, color: THEME.gris, marginBottom: 6 }}>Point faible à prioriser (facultatif) : une série de plus par exercice.</div>
+        <div className="flex flex-wrap gap-1.5">{GROUPES_PRIORITE.map((g) => <Chip key={g} actif={priorite === g} onClick={() => setPriorite(priorite === g ? null : g)}>{g}</Chip>)}</div>
+      </div>
+      <Btn full icon={Play} onClick={demarrer}>Démarrer ce plan</Btn>
+      <Preuves ids={["periodisation", "decharge"]} />
+    </div>
+  );
+
+  if (!cycle) return (
+    <Card style={{ padding: 14 }}>
+      <div className="fit-display" style={{ fontSize: 17 }}>Planifier sur plusieurs semaines</div>
+      <div style={{ fontSize: 12.5, color: THEME.gris, marginTop: 6, lineHeight: 1.5 }}>Des blocs qui alternent volume et charges lourdes, ajustés selon tes performances et toujours avec ton accord.</div>
+      {ouvert ? choix : <Btn small variant="ghost" icon={Calendar} onClick={() => setOuvert(true)} style={{ marginTop: 10 }}>Choisir une durée</Btn>}
+    </Card>
+  );
+
+  const i = prog.semaine - cycle.depart, s = cycle.semaines[i];
+  if (i >= cycle.semaines.length) {
+    const bilan = bilanFinal(entrainement);
+    return (
+      <Card accent="vert" style={{ padding: 14 }}>
+        <div className="fit-display" style={{ fontSize: 17 }}>Plan terminé</div>
+        {bilan.length ? bilan.map((b) => (
+          <div key={b.exId} className="py-2" style={{ borderTop: `1px solid ${THEME.rule}`, marginTop: 6 }}>
+            <div className="flex items-baseline justify-between gap-3"><span style={{ fontSize: 13 }}>{exById(b.exId).nom}</span>
+              <span className="fit-data" style={{ fontSize: 13, color: b.pct > SEUIL_TENDANCE ? THEME.vert : THEME.gris, whiteSpace: "nowrap" }}>{b.pct >= 0 ? "+" : "−"}{Math.abs(b.pct).toFixed(1).replace(".", ",")} %</span></div>
+            <div className="fit-data" style={{ fontSize: 11.5, color: THEME.gris, marginTop: 2 }}>{b.debut.charge} kg × {b.debut.reps} au départ, {b.fin.charge} kg × {b.fin.reps} à la fin</div>
+          </div>
+        )) : <div style={{ fontSize: 12.5, color: THEME.gris, marginTop: 6 }}>Pas assez de séances enregistrées pour comparer le début et la fin.</div>}
+        {bilan.length > 0 && <div style={{ fontSize: 11.5, color: THEME.gris, marginTop: 6, lineHeight: 1.5 }}>Évolution du maximum estimé, calculée sur toutes les séances. En dessous de {String(SEUIL_TENDANCE).replace(".", ",")} %, l'écart peut venir du hasard.</div>}
+        {ouvert ? choix : <div className="flex gap-2 mt-3"><Btn small onClick={() => setOuvert(true)}>Nouveau plan</Btn><Btn small variant="ghost" onClick={arreter}>Continuer sans plan</Btn></div>}
+      </Card>
+    );
+  }
+
+  const ph = s && PHASES[s.phase];
+  const point = s && pointDuCycle(entrainement, prog.semaine, todayKey());
+  const decision = cycle.journal.filter((x) => x.semaine === prog.semaine).at(-1);
+  const trancher = (ok) => { setEntrainement({ ...entrainement, cycle: deciderCycle(cycle, prog.semaine, point, ok, todayKey()) }); haptic(16); };
+  return (
+    <Card accent={ph?.couleur} style={{ padding: 14 }}>
+      <div className="fit-eyebrow" style={{ color: ph ? C(ph.couleur) : THEME.gris }}>{s ? `Semaine ${i + 1} sur ${cycle.semaines.length}` : "Le plan commence la semaine prochaine"}</div>
+      <div className="fit-display" style={{ fontSize: 19, marginTop: 4 }}>{ph ? ph.nom : `Plan de ${cycle.semaines.length} semaines`}</div>
+      {ph && <div style={{ fontSize: 12.5, color: THEME.gris, margin: "4px 0 12px", lineHeight: 1.5 }}>{ph.quoi}{cycle.priorite ? ` Priorité : ${cycle.priorite.toLowerCase()}.` : ""}</div>}
+      <div style={{ marginTop: ph ? 0 : 12 }}><FriseCycle semaines={cycle.semaines} courante={s ? i : -1} /></div>
+      {cycle.objectif !== objectif && <div style={{ fontSize: 12.5, color: THEME.jaune, marginTop: 10, lineHeight: 1.5 }}>Ton objectif a changé depuis le départ de ce plan. Arrête-le et crées-en un nouveau pour qu'il corresponde.</div>}
+
+      {point && (
+        <div className="mt-4 space-y-2.5" style={{ borderTop: `1px solid ${THEME.rule}`, paddingTop: 12, fontSize: 12.5, lineHeight: 1.5 }}>
+          <div className="fit-eyebrow">Point de la semaine</div>
+          {point.observe.length > 0 && <div><div style={{ color: THEME.gris }}>Observé</div>{point.observe.slice(0, 3).map((o) => <p key={o}>{o}</p>)}
+            {point.observe.length > 3 && <details><summary style={{ color: THEME.gris, cursor: "pointer", padding: "6px 0" }}>{point.observe.length - 3} autre{point.observe.length > 4 ? "s" : ""} mesure{point.observe.length > 4 ? "s" : ""}</summary>{point.observe.slice(3).map((o) => <p key={o}>{o}</p>)}</details>}</div>}
+          {point.hypothese && <div><div style={{ color: THEME.jaune }}>Hypothèse</div><p>{point.hypothese}</p></div>}
+          {decision ? <div><div style={{ color: THEME.vert }}>Décision</div><p>{decision.accepte ? decision.texte : "Tu as gardé le plan tel quel."}</p></div>
+            : <div><div style={{ color: point.type ? THEME.craie : THEME.gris }}>{point.type ? "Proposition" : "Suite"}</div><p>{point.texte}</p></div>}
+          {point.type && !decision && <div className="flex gap-2"><Btn small icon={Check} onClick={() => trancher(true)}>Appliquer</Btn><Btn small variant="ghost" onClick={() => trancher(false)}>Garder le plan</Btn></div>}
+        </div>
+      )}
+      {cycle.journal.length > 0 && (
+        <Pourquoi titre={`Décisions prises (${cycle.journal.length})`}>
+          {cycle.journal.map((x, k) => <p key={k} className="py-1" style={{ fontSize: 12.5 }}><span style={{ color: THEME.gris }}>{dateFr(x.date)} · </span>{x.texte} {x.accepte ? "Appliqué." : "Refusé."}</p>)}
+        </Pourquoi>
+      )}
+      <Preuves ids={["periodisation", "autoregulation", "decharge"]} />
+      {arret ? (
+        <div className="flex items-center gap-2 mt-3 flex-wrap"><span style={{ fontSize: 12.5 }}>Arrêter le plan ? Tes séances restent.</span>
+          <Btn small onClick={arreter}>Arrêter</Btn><Btn small variant="ghost" onClick={() => setArret(false)}>Annuler</Btn></div>
+      ) : <button onClick={() => setArret(true)} className="fit-tap mt-2" style={{ fontSize: 12.5, color: THEME.gris, textDecoration: "underline", textUnderlineOffset: 3 }}>Arrêter le plan</button>}
+    </Card>
   );
 }
 
@@ -6205,6 +6485,7 @@ function SeanceEnCours({ depart, app, fermer }) {
   const suggestion = prochaineSerie(entrainement.historiqueCharges, ex.exId, ex, profil.niveau, seance.deload);
   const stagnation = detecterStagnation(entrainement.historiqueCharges, ex.exId);
   const series = logs[ex.exId] || [];
+  const echauffement = seriesEchauffement(suggestion.charge, exo);
 
   const idsSeance = useMemo(() => seance.exos.map((e) => e.exId), [seance]);
   const fermerEchange = useCallback(() => setEchange(false), []);
@@ -6335,6 +6616,12 @@ function SeanceEnCours({ depart, app, fermer }) {
             </div>
             {(exo.materiel === "barre") && <PlateStack total={suggestion.charge} />}
             <Pourquoi couleur={obj.couleur} titre="Pourquoi cette charge">{suggestion.note}</Pourquoi>
+            {ex.role === "principal" && !series.length && echauffement.length > 0 && (
+              <Pourquoi titre="Échauffement avant la première série">
+                {echauffement.map((x) => <p key={x.charge} className="fit-data" style={{ fontSize: 13 }}>{x.charge} kg × {x.reps}</p>)}
+                <p className="mt-1.5" style={{ fontSize: 12.5, color: THEME.gris }}>Repos court entre ces séries, sans les noter. Elles préparent le geste, elles ne doivent pas fatiguer.</p>
+              </Pourquoi>
+            )}
           </Card>
         )}
         {suggestion.charge == null && <Card style={{ padding: 14, marginTop: 14 }}><div style={{ fontSize: 12.5, lineHeight: 1.5 }}>{suggestion.note}</div></Card>}
@@ -7919,7 +8206,7 @@ function Coach({ app }) {
     return `PROFIL — ${profil.prenom || "utilisateur"}, ${profil.sexe}, ${profil.age} ans, ${profil.taille} cm, ${profil.poids} kg${profil.mg ? `, ${profil.mg} % de masse grasse` : ""}. Niveau ${profil.niveau}. Métier : ${METIERS[profil.metier].nom}. ${profil.pasMoyens} pas/jour en moyenne. Sommeil ${profil.sommeil} h. Stress perçu ${profil.stress}/5.${profil.blessures ? ` Antécédents : ${profil.blessures}.` : ""}${profil.regime.length ? ` Régime : ${profil.regime.join(", ")}.` : ""}${profil.allergies ? ` Allergies : ${profil.allergies}.` : ""}
 OBJECTIFS — entraînement : ${OBJECTIFS_ENTRAINEMENT[profil.objectif].nom} ; nutrition : ${obj.obj.nom} (vitesse ${profil.vitesse}).
 BESOINS DU JOUR — cible ${obj.kcal} kcal (maintenance estimée ${obj.maintenance}), P ${obj.prot} g / G ${obj.gluc} g / L ${obj.lip} g. Consommé à l'instant : ${Math.round(tot.kcal)} kcal, P ${Math.round(tot.prot)} G ${Math.round(tot.gluc)} L ${Math.round(tot.lip)}, fibres ${Math.round(tot.fibres)} g. Pas du jour : ${jour.pas ?? "non renseignés"}. Entraînement prévu : ${jour.entrainementPrevu || "aucun"}.
-PROGRAMME — ${prog ? `${prog.splitNom}, semaine ${prog.semaine}${prog.deload ? " (décharge)" : ""}, ${prog.frequence} séances.` : "non généré"} Dernières séances : ${dernieres || "aucune"}.
+PROGRAMME — ${prog ? `${prog.splitNom}, semaine ${prog.semaine}${prog.deload ? " (décharge)" : ""}${semaineDuCycle(entrainement.cycle, prog.semaine) ? ` (plan de ${entrainement.cycle.semaines.length} semaines, phase ${PHASES[prog.phase]?.nom.toLowerCase()})` : ""}, ${prog.frequence} séances.` : "non généré"} Dernières séances : ${dernieres || "aucune"}.
 ${chat.resume ? `RÉSUMÉ DES ÉCHANGES ANTÉRIEURS — ${chat.resume}` : ""}`;
   };
 
@@ -9401,7 +9688,7 @@ function Application() {
   // leur partition trimestrielle, ce qui divise par cinquante le volume
   // sérialisé entre deux séries après plusieurs années d'usage.
   const entrainementLeger = useMemo(
-    () => ({ programme: entrainement.programme, historiqueCharges: entrainement.historiqueCharges, partitionne: true }),
+    () => ({ programme: entrainement.programme, historiqueCharges: entrainement.historiqueCharges, ...(entrainement.cycle ? { cycle: entrainement.cycle } : {}), partitionne: true }),
     [entrainement.programme, entrainement.historiqueCharges]);
   useSave("entrainement", entrainementLeger, [entrainementLeger, pret]);
 
