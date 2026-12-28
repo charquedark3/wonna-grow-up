@@ -1003,6 +1003,400 @@ function parseExercises() {
   });
 }
 const EXERCICES = parseExercises();
+
+/* --------------------------------------------------------------------------
+   Fiche biomécanique — nom | nom anglais | longueur | pic | rachis
+   longueur : muscle ciblé chargé plutôt étiré (E), à longueur moyenne (M) ou
+              raccourci (C)
+   pic      : moment où l'effort est le plus dur. B quand le muscle est étiré,
+              M à mi-course, H quand il est contracté, K à peu près constant,
+              C selon la came de la machine, I maintien sans mouvement
+   rachis   : charge transmise à la colonne, de 0 (faible) à 2 (forte)
+   Ces valeurs viennent de l'analyse géométrique du geste, pas d'une mesure.
+   -------------------------------------------------------------------------- */
+const BIO_CSV = `
+Développé couché barre|Barbell bench press|M|B|0
+Développé incliné barre|Incline barbell bench press|M|B|0
+Développé incliné haltères|Incline dumbbell press|E|B|0
+Développé couché haltères|Dumbbell bench press|E|B|0
+Développé décliné|Decline bench press|M|B|0
+Développé couché prise serrée|Close-grip bench press|M|B|0
+Dips pectoraux|Chest dip|E|B|0
+Pompes|Push-up|M|B|0
+Pompes déclinées|Decline push-up|M|B|0
+Écarté haltères|Dumbbell fly|E|B|0
+Écarté à la poulie|Cable fly|M|M|0
+Écarté incliné à la poulie basse|Low-to-high cable fly|M|M|0
+Pec deck|Pec deck fly|E|C|0
+Presse convergente pectoraux|Converging chest press|M|C|0
+Pull-over haltère|Dumbbell pullover|E|B|0
+Pompes archer|Archer push-up|E|B|0
+Pompes surélevées|Incline push-up|M|B|0
+Développé au sol|Floor press|C|M|0
+Écarté machine incliné|Incline machine fly|E|C|0
+Pompes prise large|Wide push-up|M|B|0
+Traction pronation|Pull-up|E|H|0
+Traction supination|Chin-up|E|H|0
+Traction prise neutre|Neutral-grip pull-up|E|H|0
+Tirage vertical poulie|Lat pulldown|E|H|0
+Tirage vertical prise serrée|Close-grip lat pulldown|E|H|0
+Rowing barre buste penché|Bent-over barbell row|M|H|1
+Rowing Pendlay|Pendlay row|M|H|1
+Rowing haltère un bras|One-arm dumbbell row|M|H|0
+Rowing T-bar|T-bar row|M|H|1
+Rowing poulie basse|Seated cable row|M|H|0
+Rowing machine assise|Seated machine row|M|C|0
+Rowing inversé|Inverted row|M|H|0
+Tirage bras tendus|Straight-arm pulldown|E|M|0
+Pull-over à la poulie haute|Cable pullover|E|M|0
+Soulevé de terre|Conventional deadlift|M|B|2
+Soulevé de terre sumo|Sumo deadlift|M|B|2
+Soulevé de terre trap bar|Trap bar deadlift|M|B|2
+Good morning|Good morning|E|B|2
+Hyperextension lombaire|Back extension|M|H|0
+Superman au sol|Superman|C|H|0
+Shrug barre|Barbell shrug|M|K|2
+Shrug haltères|Dumbbell shrug|M|K|1
+Face pull|Face pull|M|H|0
+Band pull-apart|Band pull-apart|C|H|0
+Tirage menton corde|Rope upright row|M|M|0
+Farmer walk|Farmer's walk|M|I|2
+Suitcase carry|Suitcase carry|M|I|1
+Développé militaire debout|Standing overhead press|M|B|1
+Développé épaules haltères assis|Seated dumbbell shoulder press|M|B|1
+Développé Arnold|Arnold press|M|B|1
+Push press|Push press|M|M|1
+Élévations latérales haltères|Dumbbell lateral raise|C|H|0
+Élévations latérales à la poulie|Cable lateral raise|M|M|0
+Élévations latérales penché appui|Chest-supported rear delt raise|C|H|0
+Oiseau haltères|Bent-over reverse fly|C|H|0
+Reverse pec deck|Reverse pec deck|E|C|0
+Élévations frontales|Dumbbell front raise|C|H|0
+Élévations frontales à la barre|Barbell front raise|C|H|0
+Presse à épaules machine|Machine shoulder press|M|C|0
+Rotation externe à la poulie|Cable external rotation|M|M|0
+Rotation externe élastique|Band external rotation|M|H|0
+Élévations latérales machine|Machine lateral raise|M|C|0
+Y-raise sur banc incliné|Incline Y-raise|C|H|0
+Pompes en équilibre contre mur|Wall handstand push-up|M|B|1
+Pompes piquées|Pike push-up|M|B|0
+Élévations latérales une main penché sur banc|Incline-bench lateral raise|M|M|0
+Curl haltères|Dumbbell curl|M|M|0
+Curl barre EZ|EZ-bar curl|M|M|0
+Curl incliné|Incline dumbbell curl|E|M|0
+Curl marteau|Hammer curl|M|M|0
+Curl marteau à la corde|Rope hammer curl|M|M|0
+Curl pupitre|Preacher curl|M|B|0
+Curl concentré|Concentration curl|C|M|0
+Curl à la poulie basse|Low-pulley cable curl|M|M|0
+Curl araignée|Spider curl|C|H|0
+Curl inversé|Reverse curl|M|M|0
+Curl élastique|Band curl|M|H|0
+Traction supination lestée|Weighted chin-up|M|H|0
+Curl Zottman|Zottman curl|M|M|0
+Extension triceps à la poulie corde|Rope pushdown|M|M|0
+Barre au front|Skull crusher|M|M|0
+Extension au-dessus de la tête à la corde|Overhead rope extension|E|M|0
+Extension haltère au-dessus de la tête|Overhead dumbbell extension|E|M|0
+Kickback triceps|Dumbbell triceps kickback|C|H|0
+Dips triceps|Triceps dip|M|B|0
+Dips sur banc|Bench dip|M|B|0
+Extension triceps à la poulie barre|Bar pushdown|M|M|0
+Pompes diamant|Diamond push-up|M|B|0
+Développé prise serrée haltères|Close-grip dumbbell press|M|B|0
+Extension triceps couché barre EZ|Lying EZ-bar extension|M|M|0
+Extension triceps un bras à la poulie|Single-arm pushdown|M|M|0
+Extension triceps machine|Machine triceps extension|M|C|0
+Extension de poignet|Wrist extension|M|M|0
+Flexion de poignet|Wrist curl|M|M|0
+Suspension à la barre|Dead hang|M|I|0
+Squat barre dos|Back squat|E|B|2
+Squat avant|Front squat|E|B|2
+Squat gobelet|Goblet squat|E|B|1
+Squat au poids du corps|Bodyweight squat|E|B|0
+Squat bulgare|Bulgarian split squat|E|B|1
+Fente marchée|Walking lunge|E|B|1
+Fente au poids du corps|Bodyweight lunge|E|B|0
+Fente arrière|Reverse lunge|E|B|1
+Fente latérale|Lateral lunge|E|B|1
+Presse à cuisses|Leg press|E|B|0
+Hack squat machine|Hack squat|E|B|1
+Leg extension|Leg extension|M|C|0
+Sissy squat|Sissy squat|E|B|0
+Cossack squat|Cossack squat|E|B|0
+Step-up sur banc haut|High step-up|M|B|1
+Descente de marche contrôlée|Controlled step-down|M|B|0
+Squat excentrique|Eccentric squat|E|B|0
+Nordic curl excentrique|Eccentric Nordic curl|M|B|0
+Soulevé de terre roumain|Romanian deadlift|E|B|2
+Soulevé de terre roumain une jambe|Single-leg Romanian deadlift|E|B|1
+Leg curl allongé|Lying leg curl|C|C|0
+Leg curl assis|Seated leg curl|E|C|0
+Good morning léger|Light good morning|E|B|1
+Hip thrust|Barbell hip thrust|C|H|0
+Pont fessier au sol|Glute bridge|C|H|0
+Pont fessier une jambe|Single-leg glute bridge|C|H|0
+Kickback fessier à la poulie|Cable glute kickback|M|H|0
+Abduction hanche à la poulie|Cable hip abduction|M|M|0
+Abduction hanche machine|Machine hip abduction|M|C|0
+Marche latérale élastique|Lateral band walk|C|H|0
+Clamshell|Clamshell|C|H|0
+Adduction machine|Machine hip adduction|E|C|0
+Copenhagen plank|Copenhagen plank|M|I|0
+Sumo squat|Dumbbell sumo squat|E|B|1
+Mollets debout machine|Standing calf raise machine|E|K|2
+Mollets assis|Seated calf raise|C|K|0
+Montées sur pointes|Bodyweight calf raise|E|K|0
+Montées sur pointes une jambe|Single-leg calf raise|E|K|0
+Élévations tibial antérieur|Tibialis raise|M|H|0
+Relevés de bassin au sol|Lying hip raise|M|M|0
+Relevés de jambes suspendu|Hanging leg raise|M|H|0
+Crunch|Crunch|C|H|0
+Crunch à la poulie haute|Kneeling cable crunch|M|M|0
+Planche frontale|Front plank|M|I|0
+Planche latérale|Side plank|M|I|0
+Dead bug|Dead bug|M|I|0
+Bird dog|Bird dog|M|I|0
+Pallof press|Pallof press|M|I|0
+Hollow hold|Hollow hold|M|I|0
+Roue abdominale|Ab wheel rollout|E|B|0
+Russian twist|Russian twist|M|M|0
+Wood chop à la poulie|Cable wood chop|M|M|0
+Crunch inversé|Reverse crunch|M|M|0
+Gainage avec charge suspendue|Hanging-load core hold|M|I|0
+Marche zone 2|Zone 2 walk|-|-|0
+Intervalles en côte|Hill intervals|-|-|0
+Sortie longue avec sac|Long ruck|-|-|1
+Vélo zone 2|Zone 2 cycling|-|-|0
+Rameur|Rowing machine|-|-|0
+Corde à sauter|Jump rope|-|-|0
+Mobilité hanches 90-90|90/90 hip mobility|-|-|0
+Mobilité chevilles genou au mur|Knee-to-wall ankle mobility|-|-|0
+Mobilité thoracique|Thoracic mobility|-|-|0
+Équilibre unipodal|Single-leg balance|-|-|0
+Étirement fléchisseurs de hanche|Hip flexor stretch|-|-|0
+Curl 21|21s curl|M|M|0
+Curl poulie haute bicep pose|High-pulley curl|M|M|0
+Curl allongé à la poulie basse|Lying cable curl|M|M|0
+Curl prise marteau à la barre|Neutral-bar hammer curl|M|M|0
+Curl à la barre au pupitre haltère|Dumbbell preacher curl|M|B|0
+Curl élastique marteau|Band hammer curl|M|H|0
+Chin-up négatif|Negative chin-up|M|H|0
+Curl prise large barre|Wide-grip barbell curl|M|M|0
+Dips machine assistée|Assisted dip machine|M|B|0
+Extension triceps corde une main au-dessus de la tête|Single-arm overhead cable extension|E|M|0
+Barre au front derrière la tête|Behind-the-head skull crusher|E|M|0
+Extension triceps élastique|Band pushdown|M|H|0
+Kickback triceps à la poulie|Cable triceps kickback|C|M|0
+Pompes triceps surélevées|Elevated close-grip push-up|M|B|0
+Extension triceps à la poulie prise inversée|Reverse-grip pushdown|M|M|0
+Développé couché prise serrée haltères au sol|Close-grip dumbbell floor press|C|M|0
+Leg curl une jambe|Single-leg curl|M|C|0
+Glute ham raise|Glute-ham raise|M|B|0
+Soulevé de terre roumain haltères|Dumbbell Romanian deadlift|E|B|1
+Kettlebell swing|Kettlebell swing|E|B|1
+Hip thrust une jambe|Single-leg hip thrust|C|H|0
+Extension lombaire à 45 degrés ischios|45-degree hip extension|E|M|0
+Fente arrière avec buste penché|Forward-leaning reverse lunge|E|B|1
+Leg curl élastique|Band leg curl|M|H|0
+Bonne matinée assis|Seated good morning|M|B|2
+Marche en fente lestée longue|Long-stride weighted lunge|E|B|1
+Soulevé de terre jambes tendues|Stiff-leg deadlift|E|B|2
+Hip thrust machine|Machine hip thrust|C|H|0
+Kickback fessier élastique|Band glute kickback|C|H|0
+Fente bulgare buste penché|Forward-leaning Bulgarian split squat|E|B|1
+Step-up latéral|Lateral step-up|M|B|1
+Frog pump|Frog pump|C|H|0
+Fire hydrant|Fire hydrant|C|H|0
+Extension de hanche à la poulie debout|Standing cable hip extension|M|H|0
+Squat profond gobelet fessiers|Deep goblet squat|E|B|1
+Mollets à la presse|Leg press calf raise|E|K|0
+Mollets en déficit|Deficit calf raise|E|K|1
+Donkey calf raise|Donkey calf raise|E|K|0
+Sauts sur place|Pogo jumps|M|-|0
+Mollets une jambe avec charge|Loaded single-leg calf raise|E|K|1
+Marche sur les pointes|Toe walk|C|I|0
+Marche sur les talons|Heel walk|C|I|0
+Dorsiflexion élastique|Band dorsiflexion|M|H|0
+Extension de poignet à la poulie|Cable wrist extension|M|M|0
+Rouleau de poignet|Wrist roller|M|M|0
+Pince de préhension|Hand gripper|C|H|0
+Suspension une main|One-arm hang|M|I|0
+Farmer walk une main|One-hand farmer's walk|M|I|1
+Pronation supination avec massue|Club pronation/supination|M|M|0
+Adduction à la poulie basse|Cable hip adduction|M|M|0
+Squat sumo barre|Barbell sumo squat|E|B|2
+Adduction isométrique ballon|Isometric ball squeeze|C|I|0
+Fente latérale lestée|Weighted lateral lunge|E|B|1
+Ab wheel debout|Standing ab wheel rollout|E|B|0
+Planche lestée|Weighted plank|M|I|0
+Side plank raise|Side plank raise|M|M|0
+Crunch machine|Machine crunch|M|C|0
+Hollow rock|Hollow rock|M|I|0
+Dead bug lesté|Weighted dead bug|M|I|0
+Squat sur boîte|Box squat|M|B|2
+Squat avec pause|Pause squat|E|B|2
+Walking lunge en montée|Uphill walking lunge|E|B|0
+Zercher squat|Zercher squat|E|B|2
+Développé haltères une main|One-arm dumbbell press|M|B|1
+Tirage horizontal prise large|Wide-grip cable row|M|H|0
+Traction lestée|Weighted pull-up|E|H|0
+Traction prise serrée supination|Close-grip chin-up|E|H|0
+Rowing Kroc|Kroc row|M|H|0
+Rowing Meadows|Meadows row|M|H|0
+Tirage vertical unilatéral|Single-arm lat pulldown|E|H|0
+Pull-up australien lesté|Weighted inverted row|M|H|0
+Shrug incliné|Incline shrug|M|H|0
+Extension lombaire une jambe|Single-leg back extension|C|H|0
+Reverse hyper|Reverse hyperextension|M|H|0
+Bonne posture au mur|Wall slide|-|-|0
+Deadlift déficit|Deficit deadlift|E|B|2
+Rack pull|Rack pull|C|B|2
+Kettlebell clean|Kettlebell clean|M|B|1
+Poulie basse prise neutre serrée|Close neutral-grip cable row|M|H|0
+Pompes lestées|Weighted push-up|M|B|0
+Développé incliné à la poulie|Incline cable press|M|M|0
+Squeeze press|Squeeze press|M|M|0
+Pompes sur anneaux|Ring push-up|E|B|0
+Développé couché avec pause|Paused bench press|M|B|0
+Élévations latérales en déficit poulie|Behind-the-back cable lateral raise|E|B|0
+Développé assis à la poulie|Seated cable shoulder press|M|M|0
+Élévations latérales élastique|Band lateral raise|C|H|0
+Rotation externe couché sur le côté|Side-lying external rotation|M|M|0
+Sleeper stretch actif|Active sleeper stretch|-|-|0
+Élévations frontales à la corde|Rope cable front raise|M|M|0
+Handstand hold contre mur|Wall handstand hold|C|I|1
+Curl bayésien à la poulie|Bayesian cable curl|E|M|0
+Curl marteau croisé|Cross-body hammer curl|M|M|0
+Chin-up isométrique|Isometric chin-up hold|C|I|0
+Curl banc Scott poulie|Cable preacher curl|M|M|0
+Extension triceps couché haltères|Lying dumbbell triceps extension|M|M|0
+Dips lestés|Weighted dip|M|B|0
+JM press|JM press|M|M|0
+Extension triceps à genoux poulie haute|Kneeling overhead cable extension|E|M|0
+Squat sauté|Jump squat|M|B|0
+Split squat bulgare au poids du corps|Bodyweight Bulgarian split squat|E|B|0
+Presse une jambe|Single-leg press|E|B|0
+Wall sit|Wall sit|M|I|0
+Fente sautée alternée|Jumping lunge|M|B|0
+Leg extension une jambe|Single-leg extension|M|C|0
+Hack squat inversé|Reverse hack squat|E|B|1
+Step-down|Step-down|M|B|0
+Hip thrust élastique|Band hip thrust|C|H|0
+Marche latérale en demi-squat|Half-squat band walk|M|H|0
+Pont fessier une jambe pieds surélevés|Feet-elevated single-leg bridge|C|H|0
+Kickback fessier machine|Machine glute kickback|M|C|0
+Rotation externe de hanche assis|Seated hip external rotation|M|H|0
+Nordic curl assisté élastique|Band-assisted Nordic curl|M|B|0
+Swing une main|One-hand swing|E|B|1
+Ischios à la poulie en extension de hanche|Cable hamstring hip extension|M|H|0
+Mollets à la presse une jambe|Single-leg press calf raise|E|K|0
+Mollets assis en déficit|Deficit seated calf raise|C|K|0
+Sauts à la corde une jambe|Single-leg jump rope|-|-|0
+Écriture d'alphabet avec le pied|Ankle alphabet|-|-|0
+Rowing à un bras élastique|Single-arm band row|C|H|0
+Suspension serviette|Towel hang|M|I|0
+Pince à disques|Plate pinch|M|I|0
+Flexion de poignet à la poulie|Cable wrist curl|M|M|0
+Cossack squat lesté|Weighted Cossack squat|E|B|1
+Copenhagen plank genou|Kneeling Copenhagen plank|M|I|0
+Adduction élastique debout|Standing band adduction|C|H|0
+Sumo deadlift à la trap bar|Trap bar sumo deadlift|M|B|2
+Gainage dynamique planche-pompe|Up-down plank|M|I|0
+Relevés de jambes à la chaise romaine|Captain's chair leg raise|M|H|0
+Rotation russe à la poulie|Cable Russian twist|M|M|0
+Gainage bras tendus une jambe|Single-leg high plank|M|I|0
+Marche du fermier en gainage|Braced farmer's walk|M|I|2
+Course en côte|Hill running|-|-|0
+Marche rapide chargée sur tapis incliné|Incline treadmill ruck|-|-|1
+Fractionné vélo court|Short bike intervals|-|-|0
+Natation continue|Continuous swimming|-|-|0
+Étirement actif ischios|Active hamstring stretch|-|-|0
+Mobilité d'épaule au bâton|Stick shoulder mobility|-|-|0
+Squat profond tenu|Deep squat hold|-|-|0
+`.trim();
+const BIOMECA = Object.fromEntries(BIO_CSV.split("\n").map((l) => {
+  const [nom, en, longueur, pic, rachis] = l.split("|");
+  return [nom, { en, longueur, pic, rachis: +rachis }];
+}));
+
+const LONGUEURS = { E: "Étiré", M: "Moyenne", C: "Raccourci" };
+const PICS = { B: "En bas, muscle étiré", M: "À mi-course", H: "En fin de course, muscle contracté", K: "À peu près constant", C: "Réglé par la machine", I: "Maintien, sans mouvement" };
+const RACHIS = ["Faible", "Modérée", "Forte"];
+const RESISTANCES = {
+  barre: "Gravité, deux mains liées", halteres: "Gravité, bras libres", kettlebell: "Gravité, bras libres",
+  poulie: "Câble : la direction se règle", machine: "Trajectoire guidée", elastique: "Augmente avec l'étirement de l'élastique",
+  pdc: "Ton poids de corps", aucun: "Ton poids de corps", banc: "Ton poids de corps",
+};
+const STABILITES = { machine: "Guidée", poulie: "Partielle", elastique: "Partielle", barre: "Libre", halteres: "Libre, chaque côté séparé", kettlebell: "Libre, chaque côté séparé" };
+
+/* Articulations sollicitées et plan principal, par schéma moteur. */
+const GESTES = {
+  pousseeH: { art: ["epaule", "coude"], plan: "Horizontal" }, pousseeV: { art: ["epaule", "coude"], plan: "Frontal et sagittal" },
+  tirageV: { art: ["epaule", "coude"], plan: "Frontal et sagittal" }, tirageH: { art: ["epaule", "scapula", "coude"], plan: "Sagittal et horizontal" },
+  epauleIso: { art: ["epaule", "scapula"], plan: "Frontal ou horizontal" }, bras: { art: ["coude"], plan: "Sagittal" },
+  avantbras: { art: ["poignet"], plan: "Sagittal" }, squat: { art: ["hanche", "genou", "cheville"], plan: "Sagittal" },
+  charniere: { art: ["hanche", "colonne"], plan: "Sagittal" }, fente: { art: ["hanche", "genou", "cheville"], plan: "Sagittal" },
+  unipodal: { art: ["hanche", "genou", "cheville"], plan: "Sagittal" }, excentrique: { art: ["hanche", "genou"], plan: "Sagittal" },
+  adducteur: { art: ["hanche"], plan: "Frontal" }, mollet: { art: ["cheville"], plan: "Sagittal" },
+  lombaire: { art: ["colonne", "hanche"], plan: "Sagittal" }, gainage: { art: ["colonne"], plan: "Selon la variante" },
+};
+
+function biomecanique(e) {
+  const b = BIOMECA[e.nom];
+  if (!b || b.pic === "-") return null;
+  let art = GESTES[e.pattern]?.art || [];
+  // Exceptions au schéma moteur : une seule articulation bouge vraiment.
+  if (/leg curl|nordic|glute ham/i.test(e.nom)) art = ["genou"];
+  else if (/leg extension/i.test(e.nom)) art = ["genou"];
+  else if (/hip thrust|pont fessier|kickback fessier|abduction|clamshell|frog|fire hydrant|extension de hanche|rotation externe de hanche|marche latérale/i.test(e.nom)) art = ["hanche"];
+  else if (/^shrug/i.test(e.nom)) art = ["scapula"];
+  else if (/écarté|pec deck|pull-over|bras tendus/i.test(e.nom)) art = ["epaule"];
+  else if (/tibial|talons|dorsiflexion/i.test(e.nom)) art = ["cheville"];
+  return { ...b, art, plan: /abduction|latérale/i.test(e.nom) ? "Frontal" : GESTES[e.pattern]?.plan,
+    resistance: RESISTANCES[e.materiel], stabilite: STABILITES[e.materiel] || "Libre" };
+}
+
+/* Exercices proches, en commençant par ceux qui visent le même faisceau. */
+function exercicesProches(e, max = 6) {
+  const note = (x) => (x.chefs[0] === e.chefs[0] ? 4 : 0) + x.chefs.filter((c) => e.chefs.includes(c)).length * 2
+    + (x.type === e.type ? 2 : 0) + (x.materiel !== e.materiel ? 1 : 0) + (BIOMECA[x.nom]?.longueur !== BIOMECA[e.nom]?.longueur ? 1 : 0);
+  const tous = EXERCICES.filter((x) => x.id !== e.id && x.pattern === e.pattern && x.groupe === e.groupe && biomecanique(x))
+    .sort((a, b) => note(b) - note(a));
+  const tete = tous.slice(0, max);
+  // Une comparaison n'apprend rien si tous les choix se ressemblent : chaque
+  // longueur musculaire disponible est représentée au moins une fois.
+  ["E", "M", "C"].forEach((l) => {
+    if (tete.some((x) => BIOMECA[x.nom].longueur === l)) return;
+    const x = tous.find((y) => BIOMECA[y.nom].longueur === l);
+    if (x) tete.push(x);
+  });
+  return tete;
+}
+
+/* Ce qui change vraiment entre deux exercices, en phrases. */
+function comparerExercices(a, b) {
+  const A = biomecanique(a), B = biomecanique(b);
+  if (!A || !B) return [];
+  const out = [], ordre = "CME";
+  if (A.longueur !== B.longueur) {
+    const plus = ordre.indexOf(A.longueur) > ordre.indexOf(B.longueur) ? a : b;
+    out.push(`${plus.nom} charge davantage le muscle en position étirée.`);
+  }
+  if (A.pic !== B.pic) out.push(`L'effort n'est pas le plus dur au même moment : ${PICS[A.pic].toLowerCase()} pour ${a.nom}, ${PICS[B.pic].toLowerCase()} pour ${b.nom}.`);
+  if (A.rachis !== B.rachis) out.push(`${(A.rachis < B.rachis ? a : b).nom} charge moins la colonne.`);
+  if (a.type !== b.type) out.push(`${(a.type === "poly" ? a : b).nom} fait travailler plus de muscles à la fois ; l'autre isole.`);
+  if (a.chefs[0] !== b.chefs[0]) out.push(`La cible principale diffère : ${nomMuscle(a.chefs[0])} pour ${a.nom}, ${nomMuscle(b.chefs[0])} pour ${b.nom}.`);
+  if (A.stabilite !== B.stabilite && [a, b].some((x) => x.materiel === "machine")) out.push(`${(a.materiel === "machine" ? a : b).nom} demande moins d'équilibre.`);
+  return out;
+}
+
+/* Un équivalent par autre matériel. */
+function alternativesMateriel(e) {
+  const vus = {};
+  exercicesProches(e, 60).forEach((x) => { if (x.materiel !== e.materiel && x.chefs[0] === e.chefs[0] && !vus[x.materiel]) vus[x.materiel] = x; });
+  return Object.values(vus).slice(0, 4);
+}
 /* --------------------------------------------------------------------------
    Profils de pratiquant — le niveau ne change pas qu'un multiplicateur.
    Il change le modèle de progression, le volume, le plafond d'intensité,
@@ -2160,6 +2554,9 @@ const PUBLICATIONS = {
   coleman: { ref: "Coleman et al., 2024, PeerJ", type: "Essai randomisé, 39 pratiquants entraînés, 9 semaines", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC10809978/" },
   antonio: { ref: "Antonio et al., 2021, J Int Soc Sports Nutr", type: "Revue de questions fréquentes sur la créatine", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC7871530/" },
   guest: { ref: "Guest et al., 2021, J Int Soc Sports Nutr", type: "Prise de position de l'ISSN", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC7777221/" },
+  zabaleta: { ref: "Zabaleta-Korta et al., 2023, J Hum Kinet", type: "Essai, 31 femmes pratiquantes, 9 semaines", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC10407320/" },
+  attarieh: { ref: "Attarieh et al., 2025, Eur J Sport Sci", type: "Essai intra-individuel, 15 jeunes hommes, 10 semaines", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11906226/" },
+  haugen: { ref: "Haugen et al., 2023, BMC Sports Sci Med Rehabil", type: "Méta-analyse, 13 études, 1 016 participants", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC10426227/" },
   oliver: { ref: "Oliver et al., 2026, J Funct Morphol Kinesiol", type: "Revue systématique, 12 études", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC12922097/" },
   helms: { ref: "Helms et al., 2023, Sports Med Open", type: "Essai, 17 pratiquants entraînés, 8 semaines", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC10620361/" },
 };
@@ -2211,22 +2608,27 @@ const FAITS = [
     t: "Le leg curl assis fait plus grossir les ischios que le leg curl allongé",
     fait: "Après 12 semaines, le volume des ischio-jambiers a augmenté de 14,1 % en position assise contre 9,3 % en position allongée. La hanche fléchie allonge les chefs qui la traversent.",
     limites: "Vingt personnes non entraînées, une seule étude directe.",
-    regle: { statut: "prevue", texte: "Phase 2 : à matériel égal, préférer la version qui étire le muscle." }, src: ["maeo"] },
+    regle: { statut: "appliquee", texte: "Quand une séance prévoit un travail isolé des ischios, le leg curl assis passe en premier si tu as la machine." }, src: ["maeo"] },
   { id: "triceps", agent: "04", preuve: "probable", mots: "triceps extension tete longue portion overhead",
     t: "Les extensions au-dessus de la tête développent davantage le triceps",
     fait: "La longue portion a grossi de 28,9 % bras au-dessus de la tête contre 19,6 % bras le long du corps, dans l'étude rapportée par la revue.",
     limites: "Les autres portions ont aussi mieux répondu, ce que l'étirement seul n'explique pas.",
-    regle: { statut: "prevue", texte: "Phase 2 : garder au moins une extension au-dessus de la tête dans un programme de bras." }, src: ["pedrosa"] },
+    regle: { statut: "appliquee", texte: "Le premier triceps d'isolation de la semaine se fait bras au-dessus de la tête, si ton matériel et tes épaules le permettent." }, src: ["pedrosa"] },
   { id: "biceps", agent: "04", preuve: "debat", mots: "biceps curl incline pupitre poulie",
     t: "Curl incliné ou curl pupitre : l'étirement ne suffit pas à désigner un gagnant",
-    fait: "Le curl incliné étire davantage la longue portion, mais dans l'étude disponible seul le pupitre a nettement épaissi la partie basse du bras (9,7 % contre 2,6 %).",
-    limites: "Une seule comparaison directe, et le profil de résistance diffère aussi entre les deux.",
-    regle: { statut: "prudence", texte: "L'application ne présente pas le curl incliné comme supérieur. Alterner les deux d'un bloc à l'autre est raisonnable." }, src: ["pedrosa"] },
+    fait: "Deux études directes. Dans la première, seul le pupitre a épaissi la partie basse du bras, mais l'écart entre les groupes n'était pas établi. Dans la seconde, à la poulie avec une résistance égalisée, bras devant ou derrière le corps ont donné les mêmes gains, de 6 à 9 % pour le biceps.",
+    limites: "31 et 15 participants sur 9 et 10 semaines : un petit écart a pu passer inaperçu.",
+    regle: { statut: "prudence", texte: "L'application ne présente pas le curl incliné comme supérieur. Alterner les deux d'un bloc à l'autre est raisonnable." }, src: ["zabaleta", "attarieh"] },
+  { id: "machines", agent: "04", preuve: "probable", mots: "machine machines libre libres poids barre haltere guide",
+    t: "Machines et charges libres font grossir autant",
+    fait: "Aucune différence de croissance musculaire n'apparaît entre les deux. La force progresse surtout sur le type d'exercice pratiqué.",
+    limites: "13 études seulement, avec des mesures du muscle variables et des volumes pas toujours comparables.",
+    regle: { statut: "appliquee", texte: "Remplacer une barre par une machine ne pénalise pas ton programme. Pour battre un record à la barre, garde la barre." }, src: ["haugen"] },
   { id: "mollets", agent: "04", preuve: "probable", mots: "mollet mollets debout assis gastrocnemien",
     t: "Les mollets debout développent les jumeaux, les mollets assis presque pas",
     fait: "Jambe tendue, les jumeaux ont grossi de 9 à 12 % ; genou fléchi, de 2 % ou moins. Le soléaire progresse de façon similaire dans les deux cas.",
     limites: "Peu d'études, participants surtout débutants.",
-    regle: { statut: "prevue", texte: "Phase 2 : proposer une version debout en priorité quand un seul exercice de mollets est prévu." }, src: ["pedrosa"] },
+    regle: { statut: "appliquee", texte: "Le premier exercice de mollets d'une séance se fait jambe tendue." }, src: ["pedrosa"] },
   { id: "partielles", agent: "04", preuve: "debat", mots: "partielle amplitude complete lengthened etirement",
     t: "Les répétitions partielles en position étirée font aussi bien, pas mieux",
     fait: "Chez des pratiquants entraînés, répétitions partielles étirées et amplitude complète ont donné des gains similaires aux bras sur 8 semaines.",
@@ -2304,6 +2706,7 @@ const FAITS = [
 const CONTROLES = [
   { avant: "« Sauter les décharges est la cause la plus fréquente de stagnation. »", apres: "Phrase retirée. Aucune étude trouvée ne l'établit, et le seul essai lu ne montre pas de gain supplémentaire.", fait: "decharge" },
   { avant: "Un nouvel exercice était tiré au sort chaque semaine.", apres: "Exercices fixes pendant un bloc, pour que la progression soit mesurable.", fait: "variation" },
+  { avant: "Le curl pupitre était présenté comme supérieur pour le bas du biceps, sur la foi d'une revue.", apres: "L'étude d'origine a été relue : l'écart entre les groupes n'est pas établi, et une seconde étude ne trouve aucune différence.", fait: "biceps" },
   { avant: "La fourchette de 10 à 20 séries était présentée sans réserve.", apres: "Elle est désormais décrite comme un repère pratique.", fait: "volume" },
 ];
 
@@ -2351,6 +2754,42 @@ const ANATOMIE = {
   "soleaire": { o: "Tibia et fibula, face arrière", i: "Calcanéus, par le tendon d'Achille", art: "Cheville", act: "Flexion plantaire", etire: "Talon bas", plan: "Profond, sous les jumeaux" },
   "psoas": { o: "Vertèbres T12 à L5 et fosse iliaque", i: "Petit trochanter du fémur", art: "Colonne et hanche", act: "Flexion de hanche", etire: "Hanche étendue", plan: "Profond", bi: true },
 };
+
+const NERFS = {
+  "pec-clav": "Pectoral latéral", "pec-stern": "Pectoraux médial et latéral", "pec-abdo": "Pectoral médial",
+  "delt-ant": "Axillaire", "delt-lat": "Axillaire", "delt-post": "Axillaire", "coiffe": "Suprascapulaire, axillaire, subscapulaires",
+  "bic-long": "Musculo-cutané", "bic-court": "Musculo-cutané", "brachial": "Musculo-cutané", "brachio-radial": "Radial",
+  "fl-avant-bras": "Médian et ulnaire", "ext-avant-bras": "Radial",
+  "grand-droit-haut": "Nerfs intercostaux bas", "grand-droit-bas": "Nerfs intercostaux bas", "obliques": "Nerfs intercostaux bas et premier lombaire", "transverse": "Nerfs intercostaux bas et premier lombaire",
+  "quad-droit": "Fémoral", "quad-vaste-lat": "Fémoral", "quad-vaste-med": "Fémoral", "add": "Obturateur (et tibial pour une partie du grand adducteur)", "tib-ant": "Fibulaire profond",
+  "dors-sup": "Thoraco-dorsal", "dors-inf": "Thoraco-dorsal", "trap-sup": "Accessoire (XI)", "trap-moy": "Accessoire (XI)", "trap-inf": "Accessoire (XI)", "rhomb": "Dorsal de la scapula",
+  "lombaires": "Branches postérieures des nerfs spinaux", "tri-long": "Radial", "tri-lat": "Radial", "tri-med": "Radial",
+  "fess-grand": "Glutéal inférieur", "fess-moyen": "Glutéal supérieur", "fess-petit": "Glutéal supérieur",
+  "isch-biceps-fem": "Tibial (chef long), fibulaire commun (chef court)", "isch-demi-tendineux": "Tibial", "gastro": "Tibial", "soleaire": "Tibial", "psoas": "Plexus lombaire et fémoral",
+};
+
+/* Articulations : ce qui les tient, et ce que ça change à l'entraînement. */
+const ARTICULATIONS = {
+  epaule: { nom: "Épaule", os: "Tête de l'humérus et cavité glénoïde de la scapula, creusée par le labrum.", lig: "Coraco-huméral et trois ligaments gléno-huméraux, à l'avant de la capsule.", stab: "Les quatre muscles de la coiffe des rotateurs sont les premiers stabilisateurs.", pratique: "L'articulation la plus mobile du corps est tenue surtout par des muscles : la coiffe mérite un travail léger et régulier." },
+  scapula: { nom: "Omoplate", os: "La scapula glisse sur les côtes ; la clavicule la relie au sternum.", lig: "Acromio-claviculaire et coraco-claviculaires.", stab: "Trapèze, rhomboïdes et dentelé antérieur.", pratique: "Une omoplate qui ne suit pas le bras limite l'amplitude au-dessus de la tête." },
+  coude: { nom: "Coude", os: "Humérus, ulna et radius dans une même capsule.", lig: "Collatéral ulnaire, collatéral radial et annulaire, qui maintient la tête du radius.", stab: "Biceps, brachial, triceps et muscles de l'avant-bras.", pratique: "Les tendons du coude supportent mal une hausse brusque de volume sur les bras." },
+  poignet: { nom: "Poignet", os: "Radius et première rangée des os du carpe.", lig: "Radio-carpiens palmaire et dorsal, collatéraux.", stab: "Fléchisseurs et extenseurs de l'avant-bras, qui se contractent ensemble.", pratique: "Garde le poignet dans l'axe de l'avant-bras sur les développés." },
+  colonne: { nom: "Colonne lombaire", os: "Vertèbres séparées par des disques, avec des articulations à l'arrière.", lig: "Longitudinaux antérieur et postérieur, jaunes, inter-épineux.", stab: "Érecteurs, multifides, transverse, obliques et diaphragme.", pratique: "Le gainage sert à garder la même position sous charge du début à la fin de la série." },
+  hanche: { nom: "Hanche", os: "Tête du fémur et acétabulum, approfondi par le labrum.", lig: "Ilio-fémoral, pubo-fémoral et ischio-fémoral, tendus en position debout.", stab: "Moyen et petit fessiers pour le bassin, rotateurs profonds.", pratique: "La forme des os change d'une personne à l'autre : la largeur de squat confortable aussi." },
+  genou: { nom: "Genou", os: "Fémur, tibia et rotule, avec deux ménisques.", lig: "Croisés antérieur et postérieur, collatéraux médial et latéral, ligament patellaire.", stab: "Quadriceps, ischio-jambiers, jumeaux et poplité.", pratique: "Le genou peut dépasser la pointe du pied ; ce qui compte est une charge qui monte progressivement." },
+  cheville: { nom: "Cheville", os: "Talus pris entre le tibia et la fibula.", lig: "Deltoïde à l'intérieur ; talo-fibulaires antérieur et postérieur et calcanéo-fibulaire à l'extérieur.", stab: "Mollets, fibulaires et tibial antérieur.", pratique: "Une cheville raide fait pencher le buste au squat : une cale sous le talon est une solution acceptable." },
+};
+const ARTICULATIONS_MUSCLE = [[/^(pec|delt|coiffe|dors)/, ["epaule"]], [/^(trap|rhomb)/, ["scapula"]], [/^(bic|tri-long)/, ["epaule", "coude"]], [/^(brachi|tri-)/, ["coude"]],
+  [/avant-bras/, ["poignet", "coude"]], [/^(grand-droit|obliques|transverse|lombaires)/, ["colonne"]], [/^(quad-droit|isch)/, ["hanche", "genou"]], [/^quad/, ["genou"]],
+  [/^(add|fess)/, ["hanche"]], [/^psoas/, ["hanche", "colonne"]], [/^gastro/, ["genou", "cheville"]], [/^(soleaire|tib)/, ["cheville"]]];
+const articulationsDe = (m) => (ARTICULATIONS_MUSCLE.find(([re]) => re.test(m)) || [null, []])[1];
+const REPERES_ANATOMIE = [
+  { l: "OpenStax, articulations", u: "https://openstax.org/books/anatomy-and-physiology-2e/pages/9-6-anatomy-of-selected-synovial-joints" },
+  { l: "OpenStax, membre supérieur", u: "https://openstax.org/books/anatomy-and-physiology/pages/11-5-muscles-of-the-pectoral-girdle-and-upper-limbs" },
+  { l: "OpenStax, membre inférieur", u: "https://openstax.org/books/anatomy-and-physiology-2e/pages/11-6-appendicular-muscles-of-the-pelvic-girdle-and-lower-limbs" },
+  { l: "StatPearls, nerfs du bras", u: "https://www.statpearls.com/point-of-care/31505" },
+  { l: "StatPearls, cuisse", u: "https://statpearls.com/point-of-care/24169" },
+];
 
 const sansAccent = (x) => x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
@@ -2534,7 +2973,8 @@ const REFERENCES = {
   squat: { principal: ["Squat barre dos", "Presse à cuisses", "Hack squat machine", "Squat gobelet"],
     secondaire: ["Presse à cuisses", "Hack squat machine", "Squat avant", "Squat gobelet"] },
   charniere: { principal: ["Soulevé de terre", "Soulevé de terre roumain", "Soulevé de terre roumain haltères", "Hip thrust machine"],
-    secondaire: ["Soulevé de terre roumain", "Soulevé de terre roumain haltères", "Hip thrust", "Hip thrust machine"] },
+    secondaire: ["Soulevé de terre roumain", "Soulevé de terre roumain haltères", "Hip thrust", "Hip thrust machine"],
+    accessoire: ["Leg curl assis", "Leg curl une jambe", "Leg curl allongé"] },
   fente: { principal: ["Squat bulgare", "Fente marchée", "Fente arrière"], secondaire: ["Squat bulgare", "Fente marchée", "Fente arrière"] },
   pousseeH: { principal: ["Développé couché barre", "Développé couché haltères", "Presse convergente pectoraux"],
     secondaire: ["Développé incliné haltères", "Développé incliné barre", "Presse convergente pectoraux", "Développé couché haltères"] },
@@ -2549,7 +2989,20 @@ const REFERENCES = {
 const MATERIEL_CHARGEABLE = ["barre", "halteres", "poulie", "machine", "kettlebell"];
 const SANS_CHARGE = ["gainage", "cardio", "mobilite", "excentrique"];
 
-function choisirExercice(pattern, role, materiel, niveau, seed, dejaPris, zones) {
+/* Quel membre d'une paire faire travailler : la séance décide d'abord (une
+   séance de poussée finit par le triceps, une séance de tirage par le biceps et
+   l'arrière d'épaule), puis l'équilibre dans la séance, puis dans la semaine. */
+function choisirCote(pattern, cote, [a, b], dejaPris, semainePris) {
+  const compte = (ids, v) => ids.filter((id) => exById(id)?.pattern === pattern && cote(exById(id)) === v).length;
+  const na = compte(dejaPris, a), nb = compte(dejaPris, b);
+  if (na !== nb) return na < nb ? a : b;
+  const schemas = dejaPris.map((id) => exById(id)?.pattern || "");
+  const pousse = schemas.some((p) => p.startsWith("poussee")), tire = schemas.some((p) => p.startsWith("tirage"));
+  if (!na && pousse !== tire) return pattern === "bras" ? (pousse ? b : a) : (tire ? b : a);
+  return compte(semainePris, a) <= compte(semainePris, b) ? a : b;
+}
+
+function choisirExercice(pattern, role, materiel, niveau, seed, dejaPris, zones, semainePris = dejaPris) {
   const rang = { debutant: 1, inter: 2, avance: 3 };
   const plafond = (NIVEAUX[niveau] || NIVEAUX.intermediaire).complexite;
   const sain = (e) => !exerciceDeconseille(e, zones);
@@ -2575,18 +3028,27 @@ function choisirExercice(pattern, role, materiel, niveau, seed, dejaPris, zones)
   }
   // Bras : on alterne biceps et triceps au lieu d'empiler deux fois le même.
   if (pattern === "bras") {
-    const faits = (g) => dejaPris.filter((id) => exById(id)?.pattern === "bras" && exById(id)?.groupe === g).length;
-    const voulu = faits("Biceps") <= faits("Triceps") ? "Biceps" : "Triceps";
+    const voulu = choisirCote(pattern, (e) => e.groupe, ["Biceps", "Triceps"], dejaPris, semainePris);
     const duGroupe = pool.filter((e) => e.groupe === voulu);
     if (duGroupe.length) pool = duGroupe;
+    // Triceps : une extension bras au-dessus de la tête si la semaine n'en a pas.
+    if (voulu === "Triceps" && role === "accessoire") {
+      const etire = (e) => e?.groupe === "Triceps" && BIOMECA[e.nom]?.longueur === "E";
+      const auDessus = pool.filter(etire);
+      if (auDessus.length && !semainePris.some((id) => etire(exById(id)))) pool = auDessus;
+    }
   }
   // Épaules : le faisceau antérieur travaille déjà dans toutes les poussées. On
   // alterne donc latéral et postérieur, qui sont des portions distinctes.
   if (pattern === "epauleIso") {
-    const faits = (m) => dejaPris.filter((id) => exById(id)?.pattern === "epauleIso" && exById(id)?.chefs[0] === m).length;
-    const voulu = faits("delt-lat") <= faits("delt-post") ? "delt-lat" : "delt-post";
+    const voulu = choisirCote(pattern, (e) => e.chefs[0], ["delt-lat", "delt-post"], dejaPris, semainePris);
     const duFaisceau = pool.filter((e) => e.chefs[0] === voulu);
     if (duFaisceau.length) pool = duFaisceau;
+  }
+  // Mollets : jambe tendue d'abord, les jumeaux ne répondent presque pas assis.
+  if (pattern === "mollet") {
+    const debout = pool.filter((e) => e.chefs[0] === "gastro" && BIOMECA[e.nom]?.longueur === "E");
+    if (debout.length && !dejaPris.some((id) => exById(id)?.pattern === "mollet")) pool = debout;
   }
   const poly = pool.filter((e) => e.type === "poly");
   const iso = pool.filter((e) => e.type === "iso");
@@ -2623,6 +3085,7 @@ function genererProgramme(p, splitId, semaine = 1, precedent = null) {
   // Un bloc va d'une décharge à la suivante : les exercices n'y bougent pas.
   const bloc = Math.floor((semaine - 1) / niv.deloadToutes);
 
+  const prisSemaine = [];
   const seances = split.jours.map((jourKey, idx) => {
     const modele = JOURS[jourKey];
     const pris = [];
@@ -2635,9 +3098,9 @@ function genererProgramme(p, splitId, semaine = 1, precedent = null) {
       const garde = exercicePrecedent(precedent, split, idx, si, pattern, role, bloc, compatible);
       if (garde && !pris.includes(garde.exId)) ex = exById(garde.exId);
       if (!ex && modele.forceEx && si === 0) ex = EXERCICES.find((e) => e.nom === modele.forceEx[0]);
-      if (!ex) ex = choisirExercice(pattern, role, mat, nivKey, bloc + idx * 3 + si, pris, zones);
+      if (!ex) ex = choisirExercice(pattern, role, mat, nivKey, bloc + idx * 3 + si, pris, zones, prisSemaine);
       if (!ex) return null;
-      pris.push(ex.id);
+      pris.push(ex.id); prisSemaine.push(ex.id);
       const sch = obj.schemes[role] || obj.schemes.accessoire;
       const series = Math.max(2, Math.round(sch.series * volMult));
       // Le plafond d'intensité dépend du niveau : un débutant garde toujours
@@ -6164,7 +6627,7 @@ function BaseExercices({ profil }) {
   const norm = (x) => x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   const dispo = (e) => profil.materiel.includes(e.materiel) || e.materiel === "aucun";
   const liste = EXERCICES.filter((e) =>
-    (!q || norm(e.nom).includes(norm(q)) || e.chefs.some((c) => norm(nomMuscle(c)).includes(norm(q))))
+    (!q || norm(e.nom).includes(norm(q)) || norm(BIOMECA[e.nom]?.en || "").includes(norm(q)) || e.chefs.some((c) => norm(nomMuscle(c)).includes(norm(q))))
     && (!groupe || e.groupe === groupe)
     && (!niveau || e.niveau === niveau)
     && (!mat || dispo(e)));
@@ -6172,7 +6635,7 @@ function BaseExercices({ profil }) {
     <div className="px-5 pt-5 space-y-4">
       <div className="relative">
         <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2" style={{ color: THEME.gris }} />
-        <input className="fit-input" style={{ paddingLeft: 38, fontFamily: FF.body }} placeholder="Exercice ou muscle" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="fit-input" style={{ paddingLeft: 38, fontFamily: FF.body }} placeholder="Exercice ou muscle, français ou anglais" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
       <div className="flex flex-wrap gap-1.5">
         {groupes.map((g) => <Chip key={g} actif={groupe === g} onClick={() => setGroupe(groupe === g ? null : g)}>{g}</Chip>)}
@@ -6217,11 +6680,13 @@ function FicheExercice({ e, dispo, compact, deconseille, ouvertId, setOuvertId }
       {open && (
         <div className="px-3 pb-3 fit-fade space-y-2.5" style={{ fontSize: 12.5, lineHeight: 1.55 }}>
           <Execution exercice={e} hauteur={252} nom={e.nom} />
+          {BIOMECA[e.nom] && BIOMECA[e.nom].en !== e.nom && <p style={{ color: THEME.gris }}>En anglais : {BIOMECA[e.nom].en}</p>}
           <p>{e.interet}</p>
           <div className="pl-2.5" style={{ borderLeft: `2px solid ${THEME.bleu}` }}>
             <div className="fit-eyebrow" style={{ color: THEME.bleu }}>Comment le muscle travaille</div>
             <p className="mt-1">{e.mecanique}</p>
           </div>
+          <FicheBiomecanique e={e} />
           <div>
             <div className="fit-eyebrow mb-1">Muscles sollicités</div>
             {e.chefs.map((c) => (
@@ -8042,7 +8507,7 @@ function Science() {
 function FicheAnatomique({ id }) {
   const a = ANATOMIE[id];
   if (!a) return null;
-  const lignes = [["Origine", a.o], ["Insertion", a.i], ["Articulation", a.art], ["Actions", a.act], ["Position étirée", a.etire], ["Profondeur", a.plan]];
+  const lignes = [["Origine", a.o], ["Insertion", a.i], ["Articulation", a.art], ["Actions", a.act], ["Position étirée", a.etire], ["Profondeur", a.plan], ["Nerf", NERFS[id]]];
   return (
     <Card style={{ padding: 14, marginTop: 10 }}>
       <div className="fit-eyebrow mb-1">Fiche anatomique</div>
@@ -8054,9 +8519,86 @@ function FicheAnatomique({ id }) {
       {a.bi && <div style={{ fontSize: 12, color: THEME.jaune, lineHeight: 1.5, marginTop: 6 }}>
         Ce muscle croise deux articulations : sa longueur, et donc l'effet d'un exercice, dépend de la position des deux.
       </div>}
+      {articulationsDe(id).map((k) => <FicheArticulation key={k} id={k} />)}
+      <Pourquoi titre="Sources" couleur="bleu">
+        {REPERES_ANATOMIE.map((s) => <a key={s.u} href={s.u} target="_blank" rel="noreferrer" className="block py-0.5" style={{ fontSize: 12.5, textDecoration: "underline", textUnderlineOffset: 3 }}>{s.l}</a>)}
+        <p className="mt-1.5" style={{ fontSize: 12, color: THEME.gris }}>Les ouvrages ne couvrent pas tout : tronc, poignet et colonne viennent des connaissances générales d'anatomie, sans page vérifiée.</p>
+      </Pourquoi>
     </Card>
   );
 }
+
+function FicheArticulation({ id }) {
+  const a = ARTICULATIONS[id];
+  return (
+    <Pourquoi titre={`Articulation — ${a.nom}`} couleur="jaune">
+      <div className="space-y-1.5" style={{ fontSize: 12.5, lineHeight: 1.5 }}>
+        <p>{a.os}</p>
+        <p><span style={{ color: THEME.gris }}>Ligaments. </span>{a.lig}</p>
+        <p><span style={{ color: THEME.gris }}>Stabilisateurs. </span>{a.stab}</p>
+        <p><span style={{ color: THEME.gris }}>En pratique. </span>{a.pratique}</p>
+      </div>
+    </Pourquoi>
+  );
+}
+
+/* Fiche biomécanique et comparaison de deux exercices proches. */
+function FicheBiomecanique({ e }) {
+  const [autreId, setAutreId] = useState(null);
+  const b = biomecanique(e);
+  if (!b) return null;
+  const autre = autreId ? exById(autreId) : null;
+  const b2 = autre && biomecanique(autre);
+  const noms = (x) => x.art.map((k) => ARTICULATIONS[k].nom).join(", ");
+  const lignes = [["Longueur du muscle", (x) => LONGUEURS[x.longueur]], ["Moment le plus dur", (x) => PICS[x.pic]], ["Résistance", (x) => x.resistance],
+    ["Stabilité", (x) => x.stabilite], ["Articulations", noms], ["Plan", (x) => x.plan], ["Charge sur la colonne", (x) => RACHIS[x.rachis]]];
+  const proches = exercicesProches(e), alternatives = alternativesMateriel(e);
+  const ecarts = autre ? comparerExercices(e, autre) : [];
+  return (
+    <div className="rounded-lg p-3" style={{ border: `1px solid ${THEME.rule}` }}>
+      <div className="fit-eyebrow mb-1">Biomécanique</div>
+      {autre && (
+        <div className="grid gap-2 pb-2" style={{ gridTemplateColumns: "1fr 1fr", fontSize: 12.5, fontWeight: 600, lineHeight: 1.35 }}>
+          <span>{e.nom}</span><span style={{ color: THEME.jaune }}>{autre.nom}</span>
+        </div>
+      )}
+      {lignes.map(([l, f]) => (
+        <div key={l} className="py-1.5" style={{ borderTop: `1px solid ${THEME.rule}` }}>
+          {autre ? (
+            <>
+              <div style={{ fontSize: 11.5, color: THEME.gris }}>{l}</div>
+              <div className="grid gap-2" style={{ gridTemplateColumns: "1fr 1fr", lineHeight: 1.4 }}>
+                <span>{f(b)}</span><span style={{ color: f(b) === f(b2) ? THEME.gris : THEME.jaune }}>{f(b2)}</span>
+              </div>
+            </>
+          ) : (
+            <div className="flex gap-3" style={{ lineHeight: 1.4 }}><span style={{ color: THEME.gris, width: 128, flexShrink: 0 }}>{l}</span><span>{f(b)}</span></div>
+          )}
+        </div>
+      ))}
+      {autre && (
+        <div className="mt-2 pl-2.5 space-y-1" style={{ borderLeft: `2px solid ${THEME.jaune}` }}>
+          {ecarts.length ? ecarts.map((t) => <p key={t}>{t}</p>) : <p>Sur ces critères, les deux se valent : prends celui que tu peux charger et répéter le plus régulièrement.</p>}
+        </div>
+      )}
+      {proches.length > 0 && (
+        <div className="mt-3">
+          <div style={{ fontSize: 11.5, color: THEME.gris, marginBottom: 6 }}>Comparer avec</div>
+          <div className="flex flex-wrap gap-1.5">
+            {proches.map((x) => <Chip key={x.id} actif={autreId === x.id} onClick={() => setAutreId(autreId === x.id ? null : x.id)}>{x.nom}</Chip>)}
+          </div>
+        </div>
+      )}
+      {alternatives.length > 0 && (
+        <p className="mt-3"><span style={{ color: THEME.gris }}>Avec un autre matériel : </span>{alternatives.map((x) => `${x.nom} (${NOM_MATERIEL[x.materiel] || x.materiel})`).join(", ")}.</p>
+      )}
+      <p className="mt-2" style={{ fontSize: 11.5, color: THEME.gris, lineHeight: 1.5 }}>
+        Déduit de la géométrie du mouvement, pas mesuré sur toi. Un muscle chargé étiré n'est pas toujours plus efficace : le pôle scientifique détaille les cas étudiés.
+      </p>
+    </div>
+  );
+}
+const NOM_MATERIEL = { barre: "barre", halteres: "haltères", poulie: "poulie", machine: "machine", pdc: "poids du corps", elastique: "élastique", kettlebell: "kettlebell", aucun: "sans matériel" };
 
 /* ==========================================================================
    ÉCRAN — COURSES
