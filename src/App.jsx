@@ -9689,7 +9689,7 @@ function Application() {
   // sérialisé entre deux séries après plusieurs années d'usage.
   const entrainementLeger = useMemo(
     () => ({ programme: entrainement.programme, historiqueCharges: entrainement.historiqueCharges, ...(entrainement.cycle ? { cycle: entrainement.cycle } : {}), partitionne: true }),
-    [entrainement.programme, entrainement.historiqueCharges]);
+    [entrainement.programme, entrainement.historiqueCharges, entrainement.cycle]);
   useSave("entrainement", entrainementLeger, [entrainementLeger, pret]);
 
   /* Chaque trimestre dont le contenu a changé est réécrit, quelle que soit la
