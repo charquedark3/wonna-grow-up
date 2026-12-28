@@ -46,30 +46,49 @@ if (typeof window !== "undefined") {
    lit déjà sur une barre chargée.
    ========================================================================== */
 
-const THEME = {
-  noir: "#000000",
-  fonte: "#0C0D0F",
-  surface: "#131417",
-  surface2: "#1B1D22",
-  rule: "#2A2D33",
-  craie: "#EDEAE3",
-  gris: "#8E9198",
-  gris2: "#5C6067",
-  rouge: "#E4322B",   // disque 25 kg — force, intensité, alerte
-  bleu: "#3577D6",    // disque 20 kg — volume, hypertrophie, eau
-  jaune: "#F2C230",   // disque 15 kg — énergie, glucides
-  vert: "#43A06E",    // disque 10 kg — récupération, dans la cible
-  blanc: "#E9E6DF",   // disque 5 kg — protéines
+/* Deux ambiances, un seul vocabulaire. Les clés gardent leur rôle d'origine :
+   « noir » est le fond, « craie » l'encre. Les teintes de THEME se lisent comme
+   du texte sur le fond ; les aplats vifs des disques sont dans DISQUE. */
+const AMBIANCES = {
+  sombre: {
+    noir: "#000000", fonte: "#141414", surface: "#1A1A1A", surface2: "#2A2A2A", rule: "#3A3A3A",
+    craie: "#F4F5F5", gris: "#A9ADB0", gris2: "#7F8487",
+    rouge: "#FF5A4F", bleu: "#6FA3FF", jaune: "#FFCB2E", vert: "#4CC583", blanc: "#DDE1E3",
+  },
+  clair: {
+    noir: "#E8ECEE", fonte: "#F6F8F9", surface: "#FFFFFF", surface2: "#DCE2E5", rule: "#C6CED2",
+    craie: "#101314", gris: "#4F585C", gris2: "#6C767A",
+    rouge: "#C4231B", bleu: "#1D58BD", jaune: "#805900", vert: "#1C6E43", blanc: "#4F585C",
+  },
+};
+const THEME = { ...AMBIANCES.sombre };
+let ambianceActive = "sombre";
+function poserAmbiance(choix) {
+  const auto = typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: light)").matches ? "clair" : "sombre";
+  ambianceActive = AMBIANCES[choix] ? choix : auto;
+  Object.assign(THEME, AMBIANCES[ambianceActive]);
+  return ambianceActive;
+}
+
+/* Les disques de compétition : rouge 25, bleu 20, jaune 15, vert 10, blanc 5.
+   Identiques dans les deux ambiances, comme en salle. */
+const DISQUE = {
+  rouge: { fond: "#D72A21", encre: "#FFFFFF" }, bleu: { fond: "#2B66D9", encre: "#FFFFFF" },
+  jaune: { fond: "#F7C81E", encre: "#101314" }, vert: { fond: "#1F8A54", encre: "#FFFFFF" },
+  blanc: { fond: "#FFFFFF", encre: "#101314" },
 };
 
-const FONTS = `
-@import url('https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Archivo+Black&family=JetBrains+Mono:wght@400;500;700&display=swap');
-`;
+/* Mélange de deux couleurs hexadécimales : sert aux fonds teintés. */
+function melange(a, b, part) {
+  const lire = (h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16));
+  const A = lire(a), B = lire(b);
+  return "#" + A.map((v, k) => Math.round(v * (1 - part) + B[k] * part).toString(16).padStart(2, "0")).join("");
+}
 
 const FF = {
-  display: "'Archivo Black', 'Helvetica Neue', system-ui, sans-serif",
-  body: "'Archivo', system-ui, -apple-system, sans-serif",
-  data: "'JetBrains Mono', ui-monospace, 'SF Mono', monospace",
+  display: "'Archivo Variable', 'Archivo', 'Helvetica Neue', system-ui, sans-serif",
+  body: "'Archivo Variable', 'Archivo', system-ui, -apple-system, sans-serif",
+  data: "'Archivo Variable', 'Archivo', system-ui, -apple-system, sans-serif",
 };
 
 /* --------------------------------------------------------------------------
@@ -3828,65 +3847,50 @@ function diagnostiquerStagnation(app) {
    SYSTÈME D'INTERFACE
    ========================================================================== */
 
-const CSS = `
-${FONTS}
-:root { color-scheme: dark; }
+const feuille = () => `
+:root { color-scheme: ${ambianceActive === "clair" ? "light" : "dark"}; }
+html, body, #root { background: ${THEME.noir}; }
 * { -webkit-tap-highlight-color: transparent; }
-.fit-root { font-family: ${FF.body}; background: ${THEME.noir}; color: ${THEME.craie};
-  min-height: 100vh; min-height: 100dvh; overscroll-behavior-y: contain; }
+.fit-root { font-family: ${FF.body}; background: ${THEME.noir}; color: ${THEME.craie}; font-size: 100%;
+  min-height: 100vh; min-height: 100dvh; overscroll-behavior-y: contain; -webkit-font-smoothing: antialiased; }
 .fit-root ::-webkit-scrollbar { width: 0; height: 0; }
 .fit-scroll { -webkit-overflow-scrolling: touch; scroll-behavior: smooth; }
-.fit-display { font-family: ${FF.display}; letter-spacing: -0.02em; }
-.fit-data { font-family: ${FF.data}; font-variant-numeric: tabular-nums; }
-.fit-eyebrow { font-family: ${FF.data}; font-size: max(11px, 0.69rem); letter-spacing: 0.14em;
-  text-transform: uppercase; color: ${THEME.gris}; font-weight: 500; }
-/* Dynamic Type : les tailles suivent le réglage système, avec un plancher
-   lisible. Sous 11 px, un texte devient inconfortable pour beaucoup de monde. */
-.fit-root { font-size: 100%; }
+/* Une seule famille : large et grasse pour les titres, serrée pour les grands
+   nombres, normale pour lire. Les chiffres gardent tous la même chasse. */
+.fit-display { font-family: ${FF.display}; font-weight: 780; font-stretch: 112%; letter-spacing: -0.022em; text-wrap: balance; }
+.fit-nombre { font-family: ${FF.display}; font-weight: 800; font-stretch: 78%; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: .86; }
+.fit-data { font-family: ${FF.data}; font-variant-numeric: tabular-nums; font-weight: 520; }
+.fit-eyebrow { font-family: ${FF.body}; font-size: max(12.5px, 0.79rem); font-weight: 600; color: ${THEME.gris}; line-height: 1.3; }
 .fit-min { font-size: max(11px, 0.7rem) !important; }
-@media (prefers-contrast: more) {
-  .fit-root { --contraste: 1; }
-  .fit-eyebrow { color: ${THEME.craie}; }
-}
+@media (prefers-contrast: more) { .fit-eyebrow { color: ${THEME.craie}; } }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-.fit-input { font-size: 16px; font-family: ${FF.data}; background: ${THEME.surface2};
-  border: 1px solid ${THEME.rule}; border-radius: 10px; color: ${THEME.craie};
-  padding: 12px 14px; width: 100%; outline: none; }
-.fit-input:focus-visible { border-color: ${THEME.craie}; box-shadow: 0 0 0 2px rgba(237,234,227,.25); }
-button:focus-visible, [role="button"]:focus-visible { outline: 2px solid ${THEME.craie}; outline-offset: 2px; }
+.fit-input { font-size: 16px; font-family: ${FF.data}; font-variant-numeric: tabular-nums; background: ${THEME.surface2};
+  border: 1px solid transparent; border-radius: 12px; color: ${THEME.craie}; padding: 12px 14px; width: 100%; outline: none; }
+.fit-input::placeholder { color: ${THEME.gris}; opacity: 1; }
+.fit-input:focus-visible { border-color: ${THEME.craie}; box-shadow: 0 0 0 1px ${THEME.craie}; }
+button:focus-visible, [role="button"]:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid ${THEME.craie}; outline-offset: 2px; }
 .fit-tap { min-height: 44px; min-width: 44px; }
+.fit-tap:active { transform: scale(.985); }
 .fit-sheet { animation: fitUp .22s cubic-bezier(.2,.8,.2,1); }
-@keyframes fitUp { from { transform: translateY(14px); opacity: 0 } to { transform: none; opacity: 1 } }
+@keyframes fitUp { from { transform: translateY(28px); opacity: 0 } to { transform: none; opacity: 1 } }
 .fit-fade { animation: fitFade .18s ease-out; }
 @keyframes fitFade { from { opacity: 0 } to { opacity: 1 } }
 @keyframes glypheMonte { from { transform: scaleY(.15); opacity: 0 } to { transform: none; opacity: 1 } }
-@keyframes fitEcran { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
-.fit-ecran { animation: fitEcran .26s cubic-bezier(.2,.8,.2,1) }
-/* Verre fumé sur fonte : la profondeur vient de la lumière rasante en haut de
-   carte, pas d'une teinte pastel. Le fond reste noir OLED. */
-.fit-verre { background: linear-gradient(158deg, rgba(255,255,255,.062), rgba(255,255,255,.014) 46%, rgba(0,0,0,.20));
-  backdrop-filter: blur(22px) saturate(1.25); -webkit-backdrop-filter: blur(22px) saturate(1.25);
-  border: 1px solid rgba(255,255,255,.10); box-shadow: 0 18px 44px -22px rgba(0,0,0,.95), inset 0 1px 0 rgba(255,255,255,.11) }
+/* Le seul mouvement d'ouverture : les disques glissent sur la barre. */
+@keyframes disqueGlisse { from { transform: translateX(110vw) } to { transform: none } }
+.fit-disque { animation: disqueGlisse .62s cubic-bezier(.16,.9,.28,1) both; }
+.fit-verre { background: ${THEME.surface}; }
 .fit-scene { perspective: 1400px; perspective-origin: 50% 42% }
-.fit-piste { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory;
-  transform-style: preserve-3d; padding: 22px 0 26px; scrollbar-width: none }
-.fit-piste > * { scroll-snap-align: center; flex: 0 0 auto; transform-style: preserve-3d;
-  transition: transform .42s cubic-bezier(.2,.8,.2,1), opacity .42s, filter .42s }
-.fit-atmo { position: fixed; inset: 0; pointer-events: none; z-index: 0;
-  background:
-    radial-gradient(84% 50% at 14% -6%, rgba(228,50,43,.13), transparent 62%),
-    radial-gradient(76% 46% at 92% 4%, rgba(53,119,214,.11), transparent 60%),
-    radial-gradient(120% 62% at 50% 108%, rgba(242,194,48,.055), transparent 66%) }
-.fit-grain { position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: .17;
-  background-image: repeating-linear-gradient(0deg, rgba(255,255,255,.035) 0 1px, transparent 1px 3px) }
-.fit-lueur { position: relative }
-.fit-lueur::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-  background: radial-gradient(120% 90% at 50% 0%, rgba(237,234,227,.055), transparent 62%) }
+.fit-piste { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 14px 0 22px; scrollbar-width: none }
+.fit-piste > * { scroll-snap-align: center; flex: 0 0 auto; }
+.fit-onglets { display: flex; gap: 22px; overflow-x: auto; scrollbar-width: none; padding: 0 20px; }
+.fit-onglets > button { flex: 0 0 auto; min-height: 44px; font-size: 16px; white-space: nowrap; position: relative; }
+.fit-onglets > button[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 4px; height: 4px; border-radius: 2px; background: ${DISQUE.rouge.fond}; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important } }
-input[type=range] { -webkit-appearance: none; height: 4px; background: ${THEME.rule}; border-radius: 2px; }
-input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px;
-  border-radius: 50%; background: ${THEME.craie}; border: 3px solid ${THEME.noir}; }
+input[type=range] { -webkit-appearance: none; height: 6px; background: ${THEME.surface2}; border-radius: 3px; }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px;
+  border-radius: 50%; background: ${THEME.craie}; border: 4px solid ${THEME.surface}; }
 `;
 
 const haptic = (ms = 8) => { try { navigator.vibrate?.(ms); } catch (e) { /* vibreur absent, iOS notamment */ } };
@@ -3912,19 +3916,10 @@ const JOURS_FR = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi",
 
 /* Carte de verre — même API que Card, traitement de surface différent */
 function CarteVerre({ children, style, onClick, accent, className = "" }) {
-  const interactif = !!onClick;
-  return (
-    <div onClick={onClick} role={interactif ? "button" : undefined} tabIndex={interactif ? 0 : undefined}
-      onKeyDown={interactif ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onClick(); } } : undefined}
-      className={`fit-verre rounded-2xl overflow-hidden ${className}`}
-      style={{ borderLeft: accent ? `3px solid ${C(accent)}` : undefined, ...style }}>
-      {children}
-    </div>
-  );
+  return <Card onClick={onClick} accent={accent} className={className} style={style}>{children}</Card>;
 }
 
-/* Carrousel en perspective — les cartes latérales pivotent et reculent,
-   celle du centre revient de face. Le défilement reste natif, donc fluide
+/* Carrousel à plat. Le défilement reste natif, donc fluide
    au doigt, et chaque carte s'aimante au centre. */
 function Carrousel({ enfants, largeur = 232, titre, sousTitre }) {
   const piste = useRef(null);
@@ -3937,11 +3932,6 @@ function Carrousel({ enfants, largeur = 232, titre, sousTitre }) {
     Array.from(el.children).forEach((carte, i) => {
       const c = carte.offsetLeft + carte.offsetWidth / 2;
       const d = c - milieu;
-      const norm = Math.max(-1.6, Math.min(1.6, d / (largeur * 0.94)));
-      carte.style.transform = `rotateY(${norm * -26}deg) translateZ(${-Math.abs(norm) * 108}px) scale(${1 - Math.abs(norm) * 0.055})`;
-      carte.style.opacity = String(Math.max(0.34, 1 - Math.abs(norm) * 0.46));
-      carte.style.filter = `saturate(${Math.max(0.5, 1 - Math.abs(norm) * 0.45)})`;
-      carte.style.zIndex = String(100 - Math.round(Math.abs(norm) * 50));
       if (Math.abs(d) < ecartMin) { ecartMin = Math.abs(d); meilleur = i; }
     });
     setCentre(meilleur);
@@ -3964,7 +3954,7 @@ function Carrousel({ enfants, largeur = 232, titre, sousTitre }) {
             <h2 className="fit-display" style={{ fontSize: 21, lineHeight: 1.1 }}>{titre}</h2>
             {sousTitre && <div className="fit-eyebrow" style={{ marginTop: 4 }}>{sousTitre}</div>}
           </div>
-          <span className="fit-data" style={{ fontSize: 11, color: THEME.gris }}>{centre + 1}/{enfants.length}</span>
+          <span className="fit-data" style={{ fontSize: 12.5, color: THEME.gris }}>{centre + 1}/{enfants.length}</span>
         </div>
       )}
       <div className="fit-scene" style={{ marginLeft: -20, marginRight: -20 }}>
@@ -3999,7 +3989,7 @@ function Graphique({ hauteur = 160, rendu, aria }) {
     </div>
   );
   if (!R) return (
-    <div style={{ height: hauteur, borderRadius: 12, background: "linear-gradient(90deg, rgba(255,255,255,.03), rgba(255,255,255,.06), rgba(255,255,255,.03))" }}
+    <div style={{ height: hauteur, borderRadius: 12, background: THEME.surface2 }}
       aria-busy="true" aria-label="Chargement du graphique" />
   );
   return (
@@ -4011,24 +4001,24 @@ function Graphique({ hauteur = 160, rendu, aria }) {
 
 function Eyebrow({ children, right }) {
   return (
-    <div className="flex items-end gap-3 mb-3">
-      <span className="fit-eyebrow whitespace-nowrap">{children}</span>
-      <span className="flex-1 h-px" style={{ background: THEME.rule }} />
+    <div className="flex items-baseline justify-between gap-3 mb-3">
+      <h3 className="fit-display" style={{ fontSize: 18, lineHeight: 1.15 }}>{children}</h3>
       {right}
     </div>
   );
 }
 
-function Card({ children, style, onClick, accent }) {
+/* L'accent teinte tout le fond de la carte : il se voit d'un coup d'œil et ne
+   dépend pas d'un filet de trois pixels. */
+const fondAccent = (c) => melange(THEME.surface, (DISQUE[c] || DISQUE.blanc).fond, c === "blanc" || c === "craie" ? 0 : ambianceActive === "clair" ? 0.13 : 0.2);
+function Card({ children, style, onClick, accent, className = "" }) {
   const interactif = !!onClick;
   return (
     <div onClick={onClick}
       role={interactif ? "button" : undefined} tabIndex={interactif ? 0 : undefined}
       onKeyDown={interactif ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onClick(); } } : undefined}
-      className="rounded-2xl overflow-hidden"
-      style={{ background: "linear-gradient(158deg, rgba(255,255,255,.045), rgba(255,255,255,.008) 52%, rgba(0,0,0,.16))",
-        border: `1px solid ${THEME.rule}`, boxShadow: "0 12px 30px -20px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.055)",
-        borderLeft: accent ? `3px solid ${C(accent)}` : `1px solid ${THEME.rule}`, ...style }}>
+      className={`overflow-hidden ${className}`}
+      style={{ borderRadius: 18, background: accent ? fondAccent(accent) : THEME.surface, ...style }}>
       {children}
     </div>
   );
@@ -4037,16 +4027,16 @@ function Card({ children, style, onClick, accent }) {
 function Btn({ children, onClick, variant = "primary", full, small, disabled, icon: Icon, style, ariaLabel }) {
   const v = {
     primary: { background: THEME.craie, color: THEME.noir, border: "none" },
-    ghost: { background: "transparent", color: THEME.craie, border: `1px solid ${THEME.rule}` },
+    ghost: { background: THEME.surface2, color: THEME.craie, border: "none" },
     danger: { background: "transparent", color: THEME.rouge, border: `1px solid ${THEME.rouge}` },
-    solidAccent: { background: THEME.rouge, color: "#fff", border: "none" },
+    solidAccent: { background: DISQUE.rouge.fond, color: "#fff", border: "none" },
   }[variant];
   return (
     <button onClick={() => { if (!disabled) { haptic(); onClick?.(); } }} disabled={disabled}
       aria-label={ariaLabel || (React.Children.toArray(children).some((c) => typeof c !== "string" || c.trim()) ? undefined : "Action")}
-      className={`fit-tap rounded-xl font-semibold flex items-center justify-center gap-2 ${full ? "w-full" : ""}`}
-      style={{ ...v, opacity: disabled ? 0.4 : 1, padding: small ? "8px 14px" : "13px 18px",
-        fontSize: small ? 13 : 15, ...style }}>
+      className={`fit-tap font-semibold flex items-center justify-center gap-2 ${full ? "w-full" : ""}`}
+      style={{ ...v, opacity: disabled ? 0.4 : 1, padding: small ? "9px 16px" : "15px 20px", borderRadius: small ? 12 : 16,
+        fontSize: small ? 14 : 16.5, fontWeight: 680, ...style }}>
       {Icon && <Icon size={small ? 15 : 17} />}{children}
     </button>
   );
@@ -4082,17 +4072,42 @@ function TextField({ label, value, onChange, placeholder, multi }) {
 
 function Segmented({ options, value, onChange, cols }) {
   return (
-    <div className={`grid gap-1.5`} style={{ gridTemplateColumns: `repeat(${cols || Math.min(options.length, 3)}, minmax(0,1fr))` }}>
+    <div className="grid gap-1 p-1" style={{ borderRadius: 14, background: THEME.surface2, gridTemplateColumns: `repeat(${cols || Math.min(options.length, 3)}, minmax(0,1fr))` }}>
       {options.map((o) => {
         const on = value === o.v;
         return (
-          <button key={o.v} onClick={() => { haptic(); onChange(o.v); }} className="fit-tap rounded-lg px-2 text-center"
-            style={{ background: on ? THEME.craie : THEME.surface2, color: on ? THEME.noir : THEME.gris,
-              border: `1px solid ${on ? THEME.craie : THEME.rule}`, fontSize: 13, fontWeight: on ? 700 : 500, lineHeight: 1.2, padding: "10px 6px" }}>
+          <button key={o.v} onClick={() => { haptic(); onChange(o.v); }} aria-pressed={on} className="fit-tap text-center"
+            style={{ borderRadius: 10, background: on ? THEME.craie : "transparent", color: on ? THEME.noir : THEME.craie,
+              fontSize: 13.5, fontWeight: on ? 700 : 540, lineHeight: 1.2, padding: "8px 5px" }}>
             {o.l}
           </button>
         );
       })}
+    </div>
+  );
+}
+
+/* Titre d'écran et sous-parties : même place, même geste sur chaque onglet. */
+function TeteEcran({ titre, options, value, onChange, droite }) {
+  const rangee = useRef(null);
+  useEffect(() => {
+    const el = rangee.current, a = el?.querySelector('[aria-selected="true"]');
+    if (a) el.scrollLeft = a.offsetLeft - 20 - (el.clientWidth - a.offsetWidth) / 3;
+  }, [value]);
+  return (
+    <div>
+      <div className="px-5 pt-2 flex items-end justify-between gap-3">
+        <h1 className="fit-display" style={{ fontSize: 34, lineHeight: 1.05 }}>{titre}</h1>
+        {droite}
+      </div>
+      {options && (
+        <div ref={rangee} className="fit-onglets mt-2" role="tablist" aria-label={titre}>
+          {options.map((o) => (
+            <button key={o.v} role="tab" aria-selected={value === o.v} onClick={() => { haptic(6); onChange(o.v); }}
+              style={{ color: value === o.v ? THEME.craie : THEME.gris, fontWeight: value === o.v ? 720 : 540 }}>{o.l}</button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -4103,14 +4118,14 @@ function Pourquoi({ titre = "Le pourquoi", couleur = "craie", children, ouvertPa
   const [open, setOpen] = useState(!!ouvertParDefaut);
   return (
     <div className="mt-2.5">
-      <button onClick={() => { haptic(6); setOpen(!open); }} className="flex items-center gap-2 py-1"
-        style={{ color: C(couleur) }}>
-        <span className="fit-eyebrow" style={{ color: C(couleur) }}>{titre}</span>
-        <ChevronDown size={13} style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform .2s" }} />
+      <button onClick={() => { haptic(6); setOpen(!open); }} className="flex items-center gap-1.5 text-left" aria-expanded={open}
+        style={{ color: C(couleur), minHeight: 40 }}>
+        <span style={{ fontSize: 14.5, fontWeight: 640, color: C(couleur) }}>{titre}</span>
+        <ChevronDown size={15} style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform .2s" }} />
       </button>
       {open && (
-        <div className="fit-fade pl-3 mt-1" style={{ borderLeft: `2px solid ${C(couleur)}` }}>
-          <div style={{ fontSize: 13.5, lineHeight: 1.55, color: THEME.craie, opacity: 0.88 }}>{children}</div>
+        <div className="fit-fade mt-1 px-3.5 py-3" style={{ borderRadius: 14, background: THEME.surface2 }}>
+          <div style={{ fontSize: 14.5, lineHeight: 1.55, color: THEME.craie }}>{children}</div>
         </div>
       )}
     </div>
@@ -4122,21 +4137,21 @@ function Pourquoi({ titre = "Le pourquoi", couleur = "craie", children, ouvertPa
 function PlateStack({ total, barre = 20 }) {
   const { possible, cote, reste } = chargerBarre(total, barre);
   if (!possible) return <div className="fit-data text-xs" style={{ color: THEME.gris }}>Sous le poids de la barre ({barre} kg)</div>;
-  const H = { 25: 34, 20: 32, 15: 29, 10: 25, 5: 20, 2.5: 15, 1.25: 12 };
+  const H = { 25: 44, 20: 42, 15: 37, 10: 31, 5: 24, 2.5: 18, 1.25: 14 };
   return (
     <div>
-      <div className="flex items-center gap-0.5 h-9">
+      <div className="flex items-center gap-0.5" style={{ height: 46 }}>
         <div style={{ width: 26, height: 5, background: THEME.gris2, borderRadius: 2 }} />
         {cote.map((d, i) => (
           <div key={i} title={`${d.kg} kg`} style={{
-            width: d.kg >= 15 ? 9 : d.kg >= 5 ? 7 : 5, height: H[d.kg],
-            background: d.c === "gris" ? THEME.gris2 : C(d.c), borderRadius: 2,
+            width: d.kg >= 15 ? 12 : d.kg >= 5 ? 9 : 6, height: H[d.kg],
+            background: d.c === "gris" ? THEME.gris2 : DISQUE[d.c]?.fond || C(d.c), borderRadius: 3,
             border: d.c === "blanc" ? `1px solid ${THEME.gris2}` : "none",
           }} />
         ))}
         <div style={{ width: 8, height: 8, background: THEME.gris2, borderRadius: 2, marginLeft: 2 }} />
-        <span className="fit-data ml-2.5" style={{ fontSize: 11, color: THEME.gris }}>
-          {cote.map((d) => d.kg).join(" · ") || "barre nue"} <span style={{ opacity: .6 }}>par côté</span>
+        <span className="fit-data ml-2.5" style={{ fontSize: 13.5, color: THEME.craie }}>
+          {cote.map((d) => String(d.kg).replace(".", ",")).join(" + ") || "barre nue"} <span style={{ opacity: .6 }}>par côté</span>
         </span>
       </div>
       {reste > 0 && <div className="fit-data text-xs mt-0.5" style={{ color: THEME.jaune }}>
@@ -4155,17 +4170,17 @@ function MacroBar({ label, val, cible, unite = "g", couleur }) {
     <div>
       <div className="flex items-baseline justify-between mb-1">
         <span className="fit-eyebrow">{label}</span>
-        <span className="fit-data" style={{ fontSize: 12, color: dansCible ? THEME.vert : THEME.craie }}>
+        <span className="fit-data" style={{ fontSize: 14, color: dansCible ? THEME.vert : THEME.craie }}>
           {Math.round(val)}<span style={{ color: THEME.gris }}>/{Math.round(cible)} {unite}</span>
           {/* Redondance textuelle : la couleur seule exclut les daltoniens,
               soit environ huit pour cent des hommes. */}
           {dansCible && <span aria-label="dans la cible" style={{ color: THEME.vert, marginLeft: 5 }}>✓</span>}
         </span>
       </div>
-      <div className="relative h-1.5 rounded-full overflow-hidden" style={{ background: THEME.surface2 }}>
-        <div className="absolute inset-y-0 left-0 rounded-full" style={{
-          width: `${w}%`, background: dansCible ? THEME.vert : C(couleur), transition: "width .35s cubic-bezier(.2,.8,.2,1)" }} />
-        <div className="absolute inset-y-0" style={{ left: "95%", width: "10%", background: "rgba(237,234,227,.10)" }} />
+      <div className="relative overflow-hidden" style={{ height: 10, borderRadius: 3, background: THEME.surface2 }}>
+        <div className="absolute inset-y-0 left-0" style={{
+          borderRadius: 3, width: `${w}%`, background: DISQUE[couleur]?.fond || C(couleur), transition: "width .35s cubic-bezier(.2,.8,.2,1)" }} />
+        <div className="absolute inset-y-0" style={{ left: "95%", width: 2, background: THEME.craie, opacity: .55 }} />
       </div>
     </div>
   );
@@ -4196,10 +4211,10 @@ function Sheet({ open, onClose, titre, children, plein }) {
   return (
     <div className="fixed inset-0 z-50 flex flex-col justify-end" style={{ background: "rgba(0,0,0,.72)" }} onClick={onClose}>
       <div ref={panneau} role="dialog" aria-modal="true" aria-label={titre}
-        className="fit-sheet rounded-t-2xl flex flex-col" onClick={(e) => e.stopPropagation()}
-        style={{ background: THEME.fonte, borderTop: `1px solid ${THEME.rule}`, maxHeight: plein ? "94dvh" : "86dvh" }}>
-        <div className="flex items-center justify-between px-5 pt-4 pb-3 shrink-0" style={{ borderBottom: `1px solid ${THEME.rule}` }}>
-          <span className="fit-display" style={{ fontSize: 16 }}>{titre}</span>
+        className="fit-sheet flex flex-col" onClick={(e) => e.stopPropagation()}
+        style={{ background: THEME.fonte, borderRadius: "26px 26px 0 0", maxHeight: plein ? "94dvh" : "86dvh" }}>
+        <div className="flex items-center justify-between px-5 pt-4 pb-1 shrink-0">
+          <span className="fit-display" style={{ fontSize: 22 }}>{titre}</span>
           <button onClick={onClose} className="fit-tap flex items-center justify-center" style={{ color: THEME.gris }}><X size={20} /></button>
         </div>
         <div className="fit-scroll overflow-y-auto px-5 py-4" style={{ paddingBottom: "calc(24px + env(safe-area-inset-bottom))" }}>{children}</div>
@@ -4221,8 +4236,8 @@ function Vide({ titre, action, onAction, icone: Icone }) {
 function Ligne({ g, d, couleur }) {
   return (
     <div className="flex items-baseline justify-between py-1.5" style={{ borderBottom: `1px solid ${THEME.rule}` }}>
-      <span style={{ fontSize: 13, color: THEME.gris }}>{g}</span>
-      <span className="fit-data" style={{ fontSize: 13, color: couleur ? C(couleur) : THEME.craie }}>{d}</span>
+      <span style={{ fontSize: 14, color: THEME.gris }}>{g}</span>
+      <span className="fit-data" style={{ fontSize: 14, color: couleur ? C(couleur) : THEME.craie }}>{d}</span>
     </div>
   );
 }
@@ -4242,8 +4257,8 @@ const MARQUE = {
 
 function Glyphe({ taille = 24, anime }) {
   const barres = [
-    { h: 0.38, c: THEME.craie }, { h: 0.58, c: THEME.jaune },
-    { h: 0.80, c: THEME.rouge }, { h: 1.0, c: THEME.rouge },
+    { h: 0.38, c: DISQUE.vert.fond }, { h: 0.58, c: DISQUE.jaune.fond },
+    { h: 0.80, c: DISQUE.bleu.fond }, { h: 1.0, c: DISQUE.rouge.fond },
   ];
   return (
     <svg width={taille * 1.25} height={taille} viewBox="0 0 50 40" aria-hidden="true" style={{ display: "block", flexShrink: 0 }}>
@@ -4300,9 +4315,9 @@ function Anneau({ pct, taille = 176, epaisseur = 9, couleur = "craie", enfant, s
 function EcranLancement() {
   return (
     <div className="fit-root flex flex-col items-center justify-center gap-5" style={{ minHeight: "100dvh" }}>
-      <style>{CSS}</style>
+      <style>{feuille()}</style>
       <Glyphe taille={54} anime />
-      <div className="fit-display" style={{ fontSize: 15, letterSpacing: "0.14em", opacity: .82 }}>WONNA GROW UP</div>
+      <div className="fit-display" style={{ fontSize: 24 }}>Wonna Grow Up</div>
     </div>
   );
 }
@@ -4378,10 +4393,10 @@ function Onboarding({ profil, setProfil, terminer, app }) {
           ].map(([t, d2]) => (
             <Card key={t} style={{ padding: 14 }}>
               <div className="fit-display" style={{ fontSize: 14 }}>{t}</div>
-              <div style={{ fontSize: 12.5, color: THEME.gris, marginTop: 5, lineHeight: 1.5 }}>{d2}</div>
+              <div style={{ fontSize: 14, color: THEME.gris, marginTop: 5, lineHeight: 1.5 }}>{d2}</div>
             </Card>
           ))}
-          <div style={{ fontSize: 11.5, color: THEME.gris2, lineHeight: 1.5 }}>
+          <div style={{ fontSize: 13, color: THEME.gris2, lineHeight: 1.5 }}>
             Outil d'aide et de pédagogie, pas un dispositif médical. Il ne pose aucun diagnostic et ne remplace ni médecin, ni diététicien, ni kinésithérapeute.
           </div>
         </div>
@@ -4426,15 +4441,15 @@ function Onboarding({ profil, setProfil, terminer, app }) {
                 <span className="fit-display" style={{ fontSize: 15 }}>{n.nom}</span>
                 {p.niveau === k && <Check size={16} style={{ color: C(n.couleur) }} />}
               </div>
-              <div className="fit-data" style={{ fontSize: 11, color: THEME.gris, marginTop: 3 }}>{n.duree}</div>
+              <div className="fit-data" style={{ fontSize: 12.5, color: THEME.gris, marginTop: 3 }}>{n.duree}</div>
               {p.niveau === k && (
                 <div className="fit-fade mt-3">
-                  <div style={{ fontSize: 12.5, lineHeight: 1.55 }}>{n.principe}</div>
+                  <div style={{ fontSize: 14, lineHeight: 1.55 }}>{n.principe}</div>
                   <div className="mt-2.5">
                     {n.changements.map((c, i) => (
                       <div key={i} className="flex gap-2 py-1">
-                        <span style={{ color: C(n.couleur), fontSize: 12 }}>—</span>
-                        <span style={{ fontSize: 12, lineHeight: 1.45, opacity: .85 }}>{c}</span>
+                        <span style={{ color: C(n.couleur), fontSize: 13.5 }}>—</span>
+                        <span style={{ fontSize: 13.5, lineHeight: 1.45, opacity: .85 }}>{c}</span>
                       </div>
                     ))}
                   </div>
@@ -4456,7 +4471,7 @@ function Onboarding({ profil, setProfil, terminer, app }) {
                 <span className="fit-display" style={{ fontSize: 14 }}>{o.nom}</span>
                 {p.objectif === k && <Check size={16} style={{ color: C(o.couleur) }} />}
               </div>
-              <div style={{ fontSize: 12.5, color: THEME.gris, marginTop: 6, lineHeight: 1.45 }}>{o.logique.split(".")[0]}.</div>
+              <div style={{ fontSize: 14, color: THEME.gris, marginTop: 6, lineHeight: 1.45 }}>{o.logique.split(".")[0]}.</div>
             </Card>
           ))}
         </div>
@@ -4473,8 +4488,8 @@ function Onboarding({ profil, setProfil, terminer, app }) {
                 <span className="fit-display" style={{ fontSize: 14 }}>{o.nom}</span>
                 {p.objNutrition === k && <Check size={16} style={{ color: C(o.couleur) }} />}
               </div>
-              <div style={{ fontSize: 12.5, color: THEME.gris, marginTop: 6, lineHeight: 1.45 }}>{o.vitesse}</div>
-              {p.objNutrition === k && <div className="fit-fade mt-2" style={{ fontSize: 12, color: THEME.jaune, lineHeight: 1.45 }}>Compromis — {o.compromis}</div>}
+              <div style={{ fontSize: 14, color: THEME.gris, marginTop: 6, lineHeight: 1.45 }}>{o.vitesse}</div>
+              {p.objNutrition === k && <div className="fit-fade mt-2" style={{ fontSize: 13.5, color: THEME.jaune, lineHeight: 1.45 }}>Compromis — {o.compromis}</div>}
             </Card>
           ))}
           <div>
@@ -4496,14 +4511,14 @@ function Onboarding({ profil, setProfil, terminer, app }) {
             <div className="fit-eyebrow mb-2">Moment habituel de la séance</div>
             <Segmented cols={3} value={p.horaireSeance} onChange={(v) => set("horaireSeance", v)}
               options={[{ v: "matin", l: "Matin" }, { v: "midi", l: "Midi" }, { v: "soir", l: "Soir" }]} />
-            <div style={{ fontSize: 12, color: THEME.gris, marginTop: 8, lineHeight: 1.45 }}>
+            <div style={{ fontSize: 13.5, color: THEME.gris, marginTop: 8, lineHeight: 1.45 }}>
               Sert à placer les glucides : rapides autour de la séance, lents à distance. Les recettes proposées suivent ce repère.
             </div>
           </div>
           <div>
             <div className="fit-eyebrow mb-2">Métier / activité professionnelle</div>
             <Segmented cols={2} value={p.metier} onChange={(v) => set("metier", v)} options={Object.entries(METIERS).map(([k, m]) => ({ v: k, l: m.nom }))} />
-            <div style={{ fontSize: 12, color: THEME.gris, marginTop: 8, lineHeight: 1.45 }}>{METIERS[p.metier].desc}</div>
+            <div style={{ fontSize: 13.5, color: THEME.gris, marginTop: 8, lineHeight: 1.45 }}>{METIERS[p.metier].desc}</div>
           </div>
           <div className="grid grid-cols-2 gap-2">
             <NumField label="Pas quotidiens moyens" value={p.pasMoyens} onChange={(v) => set("pasMoyens", v)} suffix="pas/j" />
@@ -4526,13 +4541,13 @@ function Onboarding({ profil, setProfil, terminer, app }) {
               return (
                 <button key={k} onClick={() => { haptic(); set("materiel", on ? p.materiel.filter((x) => x !== k) : [...p.materiel, k]); }}
                   className="fit-tap rounded-lg px-3 text-left" style={{ background: on ? THEME.surface2 : "transparent",
-                    border: `1px solid ${on ? THEME.craie : THEME.rule}`, color: on ? THEME.craie : THEME.gris, fontSize: 13 }}>
+                    border: `1px solid ${on ? THEME.craie : THEME.rule}`, color: on ? THEME.craie : THEME.gris, fontSize: 14 }}>
                   {on && <Check size={13} className="inline mr-1.5" />}{l}
                 </button>
               );
             })}
           </div>
-          <div className="fit-data mt-3" style={{ fontSize: 11.5, color: THEME.gris }}>
+          <div className="fit-data mt-3" style={{ fontSize: 13, color: THEME.gris }}>
             {EXERCICES.filter((e) => p.materiel.includes(e.materiel) || e.materiel === "aucun").length} exercices disponibles sur {EXERCICES.length}
           </div>
         </div>
@@ -4548,7 +4563,7 @@ function Onboarding({ profil, setProfil, terminer, app }) {
               return (
                 <button key={k} onClick={() => { haptic(); const l = p.zonesSensibles || []; set("zonesSensibles", on ? l.filter((x) => x !== k) : [...l, k]); }}
                   className="fit-tap rounded-lg px-3 text-left" style={{ background: on ? THEME.surface2 : "transparent",
-                    border: `1px solid ${on ? THEME.rouge : THEME.rule}`, color: on ? THEME.craie : THEME.gris, fontSize: 13 }}>
+                    border: `1px solid ${on ? THEME.rouge : THEME.rule}`, color: on ? THEME.craie : THEME.gris, fontSize: 14 }}>
                   {on && <Check size={13} className="inline mr-1.5" style={{ color: THEME.rouge }} />}{z.nom}
                 </button>
               );
@@ -4556,10 +4571,10 @@ function Onboarding({ profil, setProfil, terminer, app }) {
           </div>
           {(p.zonesSensibles || []).length > 0 && (
             <Card accent="rouge" style={{ padding: 13 }}>
-              <div className="fit-data" style={{ fontSize: 12 }}>
+              <div className="fit-data" style={{ fontSize: 13.5 }}>
                 {EXERCICES.filter((e) => exerciceDeconseille(e, p.zonesSensibles)).length} exercices écartés du programme
               </div>
-              <div style={{ fontSize: 12, color: THEME.gris, marginTop: 6, lineHeight: 1.5 }}>
+              <div style={{ fontSize: 13.5, color: THEME.gris, marginTop: 6, lineHeight: 1.5 }}>
                 Ce filtre repose sur les contre-indications décrites dans chaque fiche. Il ne remplace pas l'avis d'un kinésithérapeute : une douleur qui persiste plus de quelques jours se fait évaluer.
               </div>
             </Card>
@@ -4589,7 +4604,7 @@ function Onboarding({ profil, setProfil, terminer, app }) {
             </div>
             <NumField label="Temps de cuisine" value={p.tempsCuisine} onChange={(v) => set("tempsCuisine", v)} suffix="min" />
           </div>
-          <div className="fit-data" style={{ fontSize: 11.5, color: THEME.gris }}>
+          <div className="fit-data" style={{ fontSize: 13, color: THEME.gris }}>
             {recettesCompatibles(p).length} recettes compatibles sur {RECETTES.length}
           </div>
         </div>
@@ -4619,7 +4634,7 @@ function Onboarding({ profil, setProfil, terminer, app }) {
               <div className="fit-eyebrow mb-2">Étape {etape} sur {etapes.length - 1}{e.option ? " · facultatif" : ""}</div>
               <h1 className="fit-display" style={{ fontSize: 27, lineHeight: 1.08 }}>{e.titre}</h1>
             </>}
-        <p style={{ fontSize: 13.5, color: THEME.gris, marginTop: 9, lineHeight: 1.5 }}>{e.sous}</p>
+        <p style={{ fontSize: 14.5, color: THEME.gris, marginTop: 9, lineHeight: 1.5 }}>{e.sous}</p>
       </div>
       <div className="fit-scroll flex-1 overflow-y-auto px-5 pb-4">{e.contenu}</div>
       <div className="px-5 pt-3 flex gap-2" style={{ paddingBottom: "calc(16px + env(safe-area-inset-bottom))", borderTop: `1px solid ${THEME.rule}` }}>
@@ -4658,10 +4673,10 @@ function Recapitulatif({ p }) {
       <Card accent={OBJECTIFS_ENTRAINEMENT[p.objectif].couleur} style={{ padding: 14 }}>
         <div className="fit-eyebrow mb-1">Ton programme</div>
         <div className="fit-display" style={{ fontSize: 18 }}>{prog?.splitNom}</div>
-        <div className="fit-data mt-1.5" style={{ fontSize: 11.5, color: THEME.gris }}>
+        <div className="fit-data mt-1.5" style={{ fontSize: 13, color: THEME.gris }}>
           {p.frequence} séances · {OBJECTIFS_ENTRAINEMENT[p.objectif].nom} · progression {niv.progression === "lineaire" ? "linéaire" : niv.progression === "double" ? "en double palier" : "ondulatoire"}
         </div>
-        <div style={{ fontSize: 12.5, color: THEME.gris, marginTop: 8, lineHeight: 1.5 }}>{prog?.pourquoiSplit}</div>
+        <div style={{ fontSize: 14, color: THEME.gris, marginTop: 8, lineHeight: 1.5 }}>{prog?.pourquoiSplit}</div>
       </Card>
       <Card accent={obj.obj.couleur} style={{ padding: 14 }}>
         <div className="fit-eyebrow mb-2">Tes besoins</div>
@@ -4683,10 +4698,10 @@ function Recapitulatif({ p }) {
       {obj.alerte && (
         <Card accent="rouge" style={{ padding: 14 }}>
           <div className="flex gap-2.5"><AlertTriangle size={16} style={{ color: THEME.rouge, flexShrink: 0, marginTop: 2 }} />
-            <div style={{ fontSize: 12.5, lineHeight: 1.5 }}>{obj.alerte}</div></div>
+            <div style={{ fontSize: 14, lineHeight: 1.5 }}>{obj.alerte}</div></div>
         </Card>
       )}
-      <div style={{ fontSize: 11.5, color: THEME.gris2, lineHeight: 1.5 }}>
+      <div style={{ fontSize: 13, color: THEME.gris2, lineHeight: 1.5 }}>
         Tout reste modifiable à tout moment depuis Profil, et chaque valeur calculée peut être surchargée à la main.
       </div>
     </div>
@@ -4701,11 +4716,11 @@ function ConnexionCoach({ app }) {
       <Card accent="vert" style={{ padding: 14 }}>
         <div className="flex gap-2.5">
           <Check size={16} style={{ color: THEME.vert, flexShrink: 0, marginTop: 2 }} />
-          <div style={{ fontSize: 13, lineHeight: 1.55 }}>
+          <div style={{ fontSize: 14, lineHeight: 1.55 }}>
             Le coach est déjà connecté : l'application tourne dans l'atelier Claude, l'accès au modèle est fourni directement. Rien à configurer.
           </div>
         </div>
-        <div style={{ fontSize: 12, color: THEME.gris, marginTop: 10, lineHeight: 1.5 }}>
+        <div style={{ fontSize: 13.5, color: THEME.gris, marginTop: 10, lineHeight: 1.5 }}>
           Si tu installes ensuite l'application sur ton écran d'accueil, il faudra renseigner un accès ici même : Profil puis iPhone.
         </div>
       </Card>
@@ -4714,7 +4729,7 @@ function ConnexionCoach({ app }) {
   return (
     <div className="space-y-4">
       <Card style={{ padding: 13 }}>
-        <div style={{ fontSize: 12.5, lineHeight: 1.55 }}>
+        <div style={{ fontSize: 14, lineHeight: 1.55 }}>
           Anthropic ne propose pas de bouton de connexion pour les applications tierces : l'accès au modèle passe par une clé. Deux façons de la fournir, et elles ne se valent pas.
         </div>
       </Card>
@@ -4722,20 +4737,20 @@ function ConnexionCoach({ app }) {
       {choix === "proxy" ? (
         <div className="space-y-3">
           <TextField label="Adresse du proxy" value={reglages.proxy} onChange={(v) => setReglages({ ...reglages, proxy: v })} placeholder="https://mon-proxy.workers.dev" />
-          <div style={{ fontSize: 12, color: THEME.gris, lineHeight: 1.5 }}>
+          <div style={{ fontSize: 13.5, color: THEME.gris, lineHeight: 1.5 }}>
             La clé reste sur le serveur, jamais dans le téléphone ni dans le code de la page. Le fichier worker.js du paquet se déploie sur Cloudflare en quelques minutes.
           </div>
         </div>
       ) : (
         <div className="space-y-3">
           <TextField label="Clé API Anthropic" value={reglages.cle} onChange={(v) => setReglages({ ...reglages, cle: v })} placeholder="sk-ant-…" />
-          <div style={{ fontSize: 12, color: THEME.jaune, lineHeight: 1.5 }}>
+          <div style={{ fontSize: 13.5, color: THEME.jaune, lineHeight: 1.5 }}>
             Elle est stockée sur cet appareil et repart dans chaque requête depuis le navigateur. Quiconque atteint l'adresse de ton site peut la lire. À réserver à un essai, pas à un usage durable.
           </div>
         </div>
       )}
       <TestConnexion app={app} />
-      <div style={{ fontSize: 11.5, color: THEME.gris2, lineHeight: 1.5 }}>
+      <div style={{ fontSize: 13, color: THEME.gris2, lineHeight: 1.5 }}>
         Tu peux passer cette étape et connecter le coach plus tard depuis Profil.
       </div>
     </div>
@@ -4746,34 +4761,170 @@ function ConnexionCoach({ app }) {
    ÉCRAN — TABLEAU DE BORD
    ========================================================================== */
 
+/* La séance qui vient : la première de la semaine de programme qui n'est pas
+   encore faite. */
+const seanceFaite = (entrainement, sc, i) => entrainement.seances.some((x) => x.jourKey === sc.jourKey && x.semaine === entrainement.programme.semaine && (x.rang == null || x.rang === i));
+function prochaineSeance(entrainement) {
+  const prog = entrainement.programme;
+  if (!prog) return null;
+  const rang = prog.seances.findIndex((sc, i) => !seanceFaite(entrainement, sc, i));
+  return rang < 0 ? null : { seance: prog.seances[rang], rang };
+}
+const departSeance = (prog, rang) => ({
+  seance: { ...prog.seances[rang], semaine: prog.semaine, deload: !!prog.deload, rang, splitId: prog.splitId }, idx: 0, logs: {}, notes: "", date: todayKey() });
+const seancesDeLaSemaine = (entrainement, jour) => {
+  const debut = new Date(jour + "T12:00"); debut.setDate(debut.getDate() - ((debut.getDay() + 6) % 7));
+  const k = todayKey(debut);
+  return entrainement.seances.filter((s) => s.date >= k && s.date <= jour).length;
+};
+
+/* Repères des disques sommeil et eau. Sommeil : au moins 7 h chez l'adulte.
+   Eau : environ 2 L de boissons par jour chez l'homme, 1,6 L chez la femme. */
+const REPERE_SOMMEIL = 7;
+const repereEau = (profil) => (profil.sexe === "F" ? 1600 : 2000);
+const nb = (v, d = 0) => Number(v || 0).toLocaleString("fr-FR", { maximumFractionDigits: d });
+
+function disquesDuJour({ profil, jour, entrainement, dateKey }, obj, tot) {
+  const faite = entrainement.seances.some((s) => s.date === dateKey);
+  const freq = entrainement.programme?.frequence || profil.frequence || 4;
+  const repos = !faite && seancesDeLaSemaine(entrainement, dateKey) >= freq;
+  const eau = jour.eau || 0, cibleEau = repereEau(profil), dodo = +jour.sommeilNuit || 0;
+  const part = (a, b) => (b > 0 ? Math.min(1, a / b) : 0);
+  return [
+    { id: "seance", nom: "Séance", c: "rouge", h: 208, l: 62, part: faite || repos ? 1 : 0,
+      valeur: faite ? "Séance faite" : repos ? "Repos mérité" : "Séance à faire", detail: repos ? "Tes séances de la semaine sont toutes faites." : null },
+    { id: "prot", nom: "Protéines", c: "bleu", h: 194, l: 58, part: part(tot.prot, obj.prot), valeur: `${nb(tot.prot)} g de protéines`, detail: `sur ${nb(obj.prot)} g` },
+    { id: "kcal", nom: "Énergie", c: "jaune", h: 172, l: 52, part: part(tot.kcal, obj.kcal), valeur: `${nb(tot.kcal)} kcal`, detail: `sur ${nb(obj.kcal)} kcal` },
+    { id: "sommeil", nom: "Sommeil", c: "vert", h: 146, l: 46, part: part(dodo, REPERE_SOMMEIL), valeur: dodo ? `${nb(dodo, 1)} h de sommeil` : "Sommeil à noter", detail: `repère : ${REPERE_SOMMEIL} h ou plus` },
+    { id: "eau", nom: "Eau", c: "blanc", h: 112, l: 40, part: part(eau, cibleEau), valeur: `${nb(eau / 1000, 2)} L d'eau`, detail: `repère : ${nb(cibleEau / 1000, 1)} L` },
+  ].map((d) => ({ ...d, pose: d.part >= 0.95 }));
+}
+
+/* SIGNATURE — la barre du jour. Chaque habitude est un disque : sa taille dit
+   son poids dans la journée, son remplissage dit où tu en es. */
+function BarreDuJour({ app, obj, tot, lancer }) {
+  const { jour, setJour, aller } = app;
+  const disques = disquesDuJour(app, obj, tot);
+  const [choix, setChoix] = useState(null);
+  const poses = disques.filter((d) => d.pose).length;
+  const actif = disques.find((d) => d.id === choix) || disques.find((d) => !d.pose) || disques[0];
+  const lettre = (d, couleur) => (
+    <span className="absolute inset-x-0 bottom-0 flex items-center justify-center" style={{ height: d.h }}>
+      <span className="fit-display" style={{ writingMode: "vertical-rl", transform: "rotate(180deg)", fontSize: Math.min(22, d.l * 0.38), color: couleur, whiteSpace: "nowrap" }}>{d.nom}</span>
+    </span>
+  );
+  return (
+    <section aria-label={`Barre du jour : ${poses} disque${poses > 1 ? "s" : ""} posé${poses > 1 ? "s" : ""} sur 5`}>
+      <div className="relative overflow-hidden" style={{ height: 224 }}>
+        <span className="absolute" style={{ left: 0, right: 20, top: 104, height: 16, background: THEME.gris2, borderRadius: "0 5px 5px 0" }} />
+        <span className="absolute" style={{ left: 22, width: 12, top: 88, height: 48, background: THEME.gris2, borderRadius: 4 }} />
+        <div className="relative flex items-center" style={{ height: 224, paddingLeft: 38, paddingRight: 44, gap: 6 }}>
+          {disques.map((d, i) => (
+            <button key={d.id} onClick={() => { haptic(); setChoix(d.id); }} aria-pressed={actif.id === d.id} aria-label={`${d.nom} : ${d.valeur}${d.detail ? ", " + d.detail : ""}`}
+              className="fit-disque relative overflow-hidden" style={{ flex: `${d.l} 1 0`, minWidth: 0, height: d.h, borderRadius: 11, background: THEME.surface2, animationDelay: `${i * 0.07}s`,
+                boxShadow: actif.id === d.id ? `0 0 0 3px ${THEME.noir}, 0 0 0 6px ${THEME.craie}` : "none", zIndex: actif.id === d.id ? 2 : 1 }}>
+              {lettre(d, THEME.craie)}
+              <span className="absolute inset-x-0 bottom-0 overflow-hidden" style={{ height: `${Math.round(d.part * 100)}%`, background: DISQUE[d.c].fond, transition: "height .5s cubic-bezier(.2,.8,.2,1)" }}>
+                {lettre(d, DISQUE[d.c].encre)}
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="px-5 mt-3 flex items-center justify-between gap-3" style={{ minHeight: 56 }}>
+        <div>
+          <div className="fit-display" style={{ fontSize: 21, lineHeight: 1.1 }}>{actif.valeur}</div>
+          <div style={{ fontSize: 14, color: THEME.gris, marginTop: 3 }}>{actif.detail || `${poses} disque${poses > 1 ? "s" : ""} posé${poses > 1 ? "s" : ""} sur 5 aujourd'hui`}</div>
+        </div>
+        {actif.id === "seance" && !actif.pose && <Btn small onClick={lancer} style={{ whiteSpace: "nowrap" }}>Voir</Btn>}
+        {(actif.id === "prot" || actif.id === "kcal") && <Btn small icon={Plus} onClick={() => aller("nutrition")}>Un repas</Btn>}
+        {actif.id === "eau" && (
+          <div className="flex gap-2">
+            <Btn small variant="ghost" ariaLabel="Retirer 25 cl" disabled={!jour.eau} onClick={() => setJour({ ...jour, eau: Math.max(0, (jour.eau || 0) - 250) })}>−</Btn>
+            <Btn small onClick={() => setJour({ ...jour, eau: (jour.eau || 0) + 250 })}>+ 25 cl</Btn>
+          </div>
+        )}
+        {actif.id === "sommeil" && (
+          <div style={{ width: 112 }}><NumField value={jour.sommeilNuit} onChange={(v) => setJour({ ...jour, sommeilNuit: v })} suffix="h" placeholder={String(app.profil.sommeil)} /></div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/* Le bloc de séance : la seule grande surface de couleur de l'accueil. */
+function BlocSeance({ app }) {
+  const { entrainement, dateKey, aller, brouillon } = app;
+  const prog = entrainement.programme;
+  const b = brouillon.current;
+  const enCours = seanceBrouillonValide(b) ? b : null;
+  const suite = useMemo(() => prochaineSeance(entrainement), [entrainement]);
+  const faite = entrainement.seances.find((s) => s.date === dateKey);
+  if (!prog) return <div className="px-5"><Card><Vide titre="Aucun programme pour l'instant. Il se crée à partir de ton profil." action="Créer mon programme" onAction={() => aller("entrainement")} icone={Dumbbell} /></Card></div>;
+  const lancer = () => { if (!enCours) brouillon.current = departSeance(prog, suite.rang); aller("entrainement"); };
+  if (enCours) return (
+    <BlocCouleur c="jaune" titre={enCours.seance.nom} sous={`Commencée le ${dateFr(enCours.date)}, ${nbSeriesBrouillon(enCours)} série${nbSeriesBrouillon(enCours) > 1 ? "s" : ""} notée${nbSeriesBrouillon(enCours) > 1 ? "s" : ""}`} action="Reprendre" onAction={() => aller("entrainement")} />
+  );
+  if (faite) return (
+    <BlocCouleur c="vert" titre={`${faite.nom} : fait`} sous={suite ? `La prochaine : ${suite.seance.nom}` : "Toute la semaine est faite."} action="Voir la semaine" onAction={() => aller("entrainement")} />
+  );
+  if (!suite) return <BlocCouleur c="vert" titre="Semaine bouclée" sous="Récupère, puis passe à la semaine suivante." action="Voir la semaine" onAction={() => aller("entrainement")} />;
+  const noms = suite.seance.exos.map((e) => exById(e.exId)?.nom).filter(Boolean);
+  return <BlocCouleur c="rouge" titre={suite.seance.nom} sous={`${noms.slice(0, 2).join(", ")}${noms.length > 2 ? ` et ${noms.length - 2} autre${noms.length > 3 ? "s" : ""}` : ""}`} action="Commencer la séance" onAction={lancer} />;
+}
+
+function BlocCouleur({ c, titre, sous, action, onAction, children }) {
+  const { fond, encre } = DISQUE[c];
+  return (
+    <div className="mx-5 p-5" style={{ background: fond, color: encre, borderRadius: 24 }}>
+      <div className="fit-display" style={{ fontSize: 32, lineHeight: 1.02, overflowWrap: "anywhere" }}>{titre}</div>
+      {sous && <div style={{ fontSize: 15, lineHeight: 1.4, marginTop: 8 }}>{sous}</div>}
+      {children}
+      <button onClick={() => { haptic(14); onAction(); }} className="fit-tap w-full flex items-center justify-center gap-2 mt-4"
+        style={{ background: encre, color: encre === "#FFFFFF" ? "#101314" : "#FFFFFF", borderRadius: 14, minHeight: 54, fontSize: 17, fontWeight: 720 }}>
+        <Play size={18} fill="currentColor" />{action}
+      </button>
+    </div>
+  );
+}
+
+/* Ce qu'il reste à manger : partagé par l'accueil et le journal. */
+function BilanNutrition({ obj, tot }) {
+  const restant = Math.round(obj.kcal - tot.kcal);
+  return (
+    <div>
+      <div className="flex items-end gap-3">
+        <span className="fit-nombre" style={{ fontSize: 76, color: restant < -100 ? THEME.rouge : THEME.craie }}>{nb(Math.abs(restant))}</span>
+        <span style={{ fontSize: 15, lineHeight: 1.25, paddingBottom: 5 }}>kcal {restant >= 0 ? "à manger" : "au-dessus"}<br /><span style={{ color: THEME.gris }}>sur {nb(obj.kcal)}</span></span>
+      </div>
+      <div className="grid grid-cols-2 gap-x-5 gap-y-4 mt-5">
+        <MacroBar label="Protéines" val={tot.prot} cible={obj.prot} couleur="bleu" />
+        <MacroBar label="Glucides" val={tot.gluc} cible={obj.gluc} couleur="jaune" />
+        <MacroBar label="Lipides" val={tot.lip} cible={obj.lip} couleur="rouge" />
+        <MacroBar label="Fibres" val={tot.fibres} cible={28} couleur="vert" />
+      </div>
+      <div className="fit-data mt-4" style={{ fontSize: 13.5, color: THEME.gris }}>
+        {nb(tot.kcal)} kcal mangées. Ton poids se maintient autour de {nb(obj.maintenance)} kcal.{obj.surcharge ? " Cibles réglées à la main." : ""}
+      </div>
+    </div>
+  );
+}
+
 function Dashboard({ app }) {
-  const { profil, jour, setJour, dateKey, entrainement, poidsHist, aller, journalMois } = app;
+  const { profil, jour, setJour, dateKey, entrainement, aller, journalMois } = app;
   const obj = useMemo(() => objectifsDuJour(profil, jour), [profil, jour]);
   const tot = useMemo(() => totauxJour(jour), [jour]);
-  const restant = Math.round(obj.kcal - tot.kcal);
-  const restantAccroche = restant;
-  const seanceDuJour = useMemo(() => {
-    if (!entrainement.programme) return null;
-    const idx = (new Date(dateKey).getDay() + 6) % 7;
-    const s = entrainement.programme.seances;
-    return s[idx % s.length];
-  }, [entrainement.programme, dateKey]);
   const faite = entrainement.seances.some((s) => s.date === dateKey);
-
-  const tendance = useMemo(() => {
-    const jours = Object.keys(journalMois).sort().slice(-7);
-    return jours.map((k) => ({ j: dateFr(k), kcal: Math.round(totauxJour(journalMois[k]).kcal) }));
-  }, [journalMois]);
 
   const accroche = useMemo(() => {
     const prog = entrainement.programme;
-    if (!prog) return "Ton programme n'est pas encore généré : quelques réglages et il est prêt.";
-    if (faite) return "Séance faite. Le reste de la journée se joue dans l'assiette et sur le sommeil.";
-    if (prog.deload) return "Semaine de décharge : le volume baisse, c'est là que l'adaptation s'exprime.";
-    if (prog.adaptation) return "Semaine de repérage : note tes charges, elles serviront de référence à tout le cycle.";
-    if (tot.kcal > 0 && restantAccroche < 0) return "Tu es au-dessus de ta cible du jour. Ce qui compte est la moyenne de la semaine, pas une journée isolée.";
-    return "Ta séance est prête. Chaque prescription porte sa raison, ouvre-la si tu veux savoir pourquoi.";
-  }, [entrainement.programme, faite, tot.kcal, restantAccroche]);
+    if (!prog) return "Ton programme n'est pas encore créé.";
+    if (faite) return "Séance faite. Le reste se joue dans l'assiette et sur le sommeil.";
+    if (prog.deload) return "Semaine de décharge : le volume baisse pour laisser redescendre la fatigue.";
+    if (prog.adaptation) return "Semaine de repérage : note tes charges, elles serviront de référence.";
+    if (tot.kcal > obj.kcal) return "Au-dessus de ta cible aujourd'hui. C'est la moyenne de la semaine qui compte.";
+    return null;
+  }, [entrainement.programme, faite, tot.kcal, obj.kcal]);
 
   const alertes = useMemo(() => {
     const jours = Object.keys(journalMois).sort().slice(-7).map((k) => {
@@ -4781,169 +4932,171 @@ function Dashboard({ app }) {
     }).filter(Boolean);
     return analyseCarences(jours, obj, profil);
   }, [journalMois, obj, profil]);
+  const blocSeance = useRef(null);
+  const date = new Date(dateKey + "T12:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
 
   return (
-    <div className="px-5 pb-6 space-y-6">
-      <BandeauInstallation app={app} />
-
-      {/* Accroche : on s'adresse à la personne avant de lui montrer des chiffres */}
-      <div className="pt-4">
-        <div className="fit-eyebrow">{JOURS_FR[new Date(dateKey).getDay()]} {dateFr(dateKey)}{obj.surcharge ? " · valeurs surchargées" : ""}</div>
-        <h1 className="fit-display" style={{ fontSize: 27, lineHeight: 1.08, marginTop: 6 }}>
-          {salutation()}{profil.prenom ? `, ${profil.prenom}` : ""}
-        </h1>
-        <div style={{ fontSize: 13, color: THEME.gris, marginTop: 6, lineHeight: 1.5 }}>{accroche}</div>
+    <div className="pb-6 space-y-8">
+      <div>
+        <div className="px-5 pt-1">
+          <h1 className="fit-display" style={{ fontSize: 34, lineHeight: 1.05 }}>{salutation()}{profil.prenom ? ` ${profil.prenom}` : ""}</h1>
+          <div style={{ fontSize: 15, color: THEME.gris, marginTop: 5, lineHeight: 1.45 }}>{date[0].toUpperCase() + date.slice(1)}{accroche ? `. ${accroche}` : ""}</div>
+        </div>
+        <div className="mt-4"><BarreDuJour app={app} obj={obj} tot={tot} lancer={() => blocSeance.current?.scrollIntoView({ behavior: "smooth", block: "center" })} /></div>
       </div>
 
-      <Serie journalMois={journalMois} entrainement={entrainement} />
+      <div ref={blocSeance}><BlocSeance app={app} /></div>
 
-      <CarteReadiness app={app} />
+      <div className="px-5"><CarteReadiness app={app} /></div>
 
-      {/* Hero : l'anneau porte le chiffre du jour, les macros l'entourent */}
-      <div>
-        <div className="flex items-center gap-4 mt-3">
-          <Anneau pct={obj.kcal > 0 ? (tot.kcal / obj.kcal) * 100 : 0} taille={158} epaisseur={10}
-            couleur={restant < -100 ? "rouge" : Math.abs(restant) <= obj.kcal * 0.05 ? "vert" : "craie"}
-            enfant={
-              <>
-                <span className="fit-display" style={{ fontSize: 40, lineHeight: 0.9, color: restant < -100 ? THEME.rouge : THEME.craie }}>
-                  {Math.abs(restant)}
-                </span>
-                <span className="fit-eyebrow" style={{ marginTop: 5 }}>kcal {restant >= 0 ? "restantes" : "au-dessus"}</span>
-              </>
-            } />
-          <div className="flex-1 space-y-3">
-            <MacroBar label="Protéines" val={tot.prot} cible={obj.prot} couleur="blanc" />
-            <MacroBar label="Glucides" val={tot.gluc} cible={obj.gluc} couleur="jaune" />
-            <MacroBar label="Lipides" val={tot.lip} cible={obj.lip} couleur="rouge" />
-            <MacroBar label="Fibres" val={tot.fibres} cible={28} couleur="vert" />
-          </div>
-        </div>
-        <div className="fit-data mt-3" style={{ fontSize: 11.5, color: THEME.gris }}>
-          {Math.round(tot.kcal)} consommées · cible {obj.kcal} · maintenance {obj.maintenance}
-        </div>
+      <div className="px-5">
+        <Eyebrow right={<button onClick={() => aller("nutrition")} style={{ fontSize: 15, fontWeight: 640, color: THEME.bleu, minHeight: 32, whiteSpace: "nowrap" }}>Journal</button>}>À manger aujourd'hui</Eyebrow>
+        <BilanNutrition obj={obj} tot={tot} />
       </div>
 
       {obj.alerte && (
-        <Card accent="rouge" style={{ padding: 14 }}>
+        <div className="px-5"><Card accent="rouge" style={{ padding: 16 }}>
           <div className="flex gap-2.5">
-            <AlertTriangle size={16} style={{ color: THEME.rouge, flexShrink: 0, marginTop: 2 }} />
-            <div style={{ fontSize: 13, lineHeight: 1.5 }}>{obj.alerte}</div>
+            <AlertTriangle size={18} style={{ color: THEME.rouge, flexShrink: 0, marginTop: 2 }} />
+            <div style={{ fontSize: 14.5, lineHeight: 1.5 }}>{obj.alerte}</div>
           </div>
-        </Card>
+        </Card></div>
       )}
 
-      {/* Collecte quotidienne */}
-      <div>
-        <Eyebrow>Aujourd'hui</Eyebrow>
-        <div className="grid grid-cols-2 gap-2.5">
-          <Card style={{ padding: 12 }}>
-            <div className="flex items-center gap-1.5 mb-1.5"><Footprints size={13} style={{ color: THEME.gris }} /><span className="fit-eyebrow">Pas</span></div>
-            <NumField value={jour.pas} onChange={(v) => setJour({ ...jour, pas: v })} placeholder={String(profil.pasMoyens)} />
-            {jour.pas != null && <div className="fit-data mt-1.5" style={{ fontSize: 11, color: THEME.gris }}>≈ {kcalPas(jour.pas, profil.poids)} kcal</div>}
-          </Card>
-          <Card style={{ padding: 12 }}>
-            <div className="flex items-center gap-1.5 mb-1.5"><Droplet size={13} style={{ color: THEME.bleu }} /><span className="fit-eyebrow">Eau</span></div>
-            <div className="flex items-center gap-2">
-              <span className="fit-data" style={{ fontSize: 20 }}>{((jour.eau || 0) / 1000).toFixed(1)}<span style={{ fontSize: 11, color: THEME.gris }}> L</span></span>
-              <button onClick={() => { haptic(); setJour({ ...jour, eau: (jour.eau || 0) + 250 }); }}
-                className="fit-tap rounded-lg px-3 ml-auto" style={{ border: `1px solid ${THEME.rule}`, color: THEME.craie }}>+25cl</button>
-            </div>
-          </Card>
+      <div className="px-5"><Serie journalMois={journalMois} entrainement={entrainement} /></div>
+      {!app.installe && store.hote !== "artefact" && <div className="px-5"><BandeauInstallation app={app} /></div>}
+
+      <div className="px-5 space-y-4">
+        <Eyebrow>Activité du jour</Eyebrow>
+        <div>
+          <NumField label="Pas" value={jour.pas} onChange={(v) => setJour({ ...jour, pas: v })} placeholder={String(profil.pasMoyens)} suffix={jour.pas != null ? `≈ ${kcalPas(jour.pas, profil.poids)} kcal` : "pas"} />
         </div>
-        <Card style={{ padding: 12, marginTop: 10 }}>
-          <div className="fit-eyebrow mb-2">Entraînement prévu — ajuste les calories du jour</div>
+        <div>
+          <div className="fit-eyebrow mb-1.5">Entraînement prévu, pour ajuster tes calories</div>
           <Segmented cols={4} value={jour.entrainementPrevu} onChange={(v) => setJour({ ...jour, entrainementPrevu: jour.entrainementPrevu === v ? null : v })}
             options={[{ v: "leger", l: "Léger" }, { v: "muscu", l: "Muscu" }, { v: "cardio", l: "Cardio" }, { v: "sortie", l: "Sortie" }]} />
-          {jour.entrainementPrevu && <div className="fit-data mt-2" style={{ fontSize: 11, color: THEME.jaune }}>
-            +{obj.kSeance} kcal ajoutées à la cible du jour, majoritairement en glucides autour de la séance.
+          {jour.entrainementPrevu && <div className="mt-2" style={{ fontSize: 14, color: THEME.jaune }}>
+            +{obj.kSeance} kcal ajoutées à ta cible, surtout en glucides autour de la séance.
           </div>}
-        </Card>
+        </div>
       </div>
 
-      {/* Séance du jour */}
-      <div>
-        <Eyebrow right={<button className="fit-eyebrow" onClick={() => aller("entrainement")} style={{ color: THEME.craie }}>Ouvrir</button>}>Séance</Eyebrow>
-        {seanceDuJour ? (
-          <CarteVerre accent={faite ? "vert" : OBJECTIFS_ENTRAINEMENT[profil.objectif].couleur} onClick={() => aller("entrainement")} style={{ padding: 0, cursor: "pointer" }}>
-            <div className="flex items-center gap-3" style={{ padding: "14px 16px" }}>
-              <div className="flex-1">
-                <div className="fit-display" style={{ fontSize: 17, lineHeight: 1.1 }}>{seanceDuJour.nom}</div>
-                <div className="fit-data mt-1.5" style={{ fontSize: 11.5, color: THEME.gris }}>
-                  {seanceDuJour.exos.length} exercices · {entrainement.programme.deload ? "semaine de décharge" : `semaine ${entrainement.programme.semaine}`}
-                </div>
-              </div>
-              {faite ? <Check size={22} style={{ color: THEME.vert }} /> : <Play size={22} style={{ color: THEME.craie }} />}
-            </div>
-            {exById(seanceDuJour.exos[0]?.exId) && (
-              <div style={{ padding: "0 10px 12px" }}>
-                <Execution exercice={exById(seanceDuJour.exos[0].exId)} hauteur={210}
-                  nom={exById(seanceDuJour.exos[0].exId).nom} />
-              </div>
-            )}
-          </CarteVerre>
-        ) : <Vide titre="Aucun programme généré pour l'instant." action="Générer" onAction={() => aller("entrainement")} icone={Dumbbell} />}
-      </div>
-
-      {/* Alertes carences */}
       {alertes.length > 0 && (
-        <div>
+        <div className="px-5">
           <Eyebrow>Points de vigilance</Eyebrow>
-          <div className="space-y-2.5">
-            {alertes.slice(0, 3).map((a) => <AlerteCarence key={a.cle} a={a} />)}
-          </div>
+          <div className="space-y-2.5">{alertes.slice(0, 3).map((a) => <AlerteCarence key={a.cle} a={a} />)}</div>
         </div>
       )}
 
-      {/* Tendance */}
-      {tendance.length >= 2 && (
+      <div className="px-5">
+        <Eyebrow>Aller à</Eyebrow>
         <div>
-          <Eyebrow>Apport sur 7 jours</Eyebrow>
-          <Graphique hauteur={130} rendu={(R) => (
-              <R.BarChart data={tendance}>
-                  <R.CartesianGrid stroke={THEME.rule} vertical={false} />
-                  <R.XAxis dataKey="j" tick={{ fill: THEME.gris, fontSize: 11, fontFamily: FF.data }} axisLine={false} tickLine={false} />
-                  <R.YAxis tick={{ fill: THEME.gris, fontSize: 11, fontFamily: FF.data }} axisLine={false} tickLine={false} width={34} />
-                  <R.Tooltip contentStyle={{ background: THEME.surface, border: `1px solid ${THEME.rule}`, borderRadius: 8, fontFamily: FF.data, fontSize: 12 }} />
-                  <R.Bar dataKey="kcal" fill={THEME.jaune} radius={[3, 3, 0, 0]} />
-                </R.BarChart>
-            )} />
-          <div style={{ fontSize: 12, color: THEME.gris, marginTop: 8, lineHeight: 1.5 }}>
-            La moyenne hebdomadaire est plus pertinente qu'un jour isolé : le poids et les totaux varient avec l'eau, la digestion et le sel.
-          </div>
-        </div>
-      )}
-
-      <div>
-        <Eyebrow>Aller directement à</Eyebrow>
-        <div className="grid grid-cols-2 gap-2">
-          {[["Semainier & budget", "nutrition", Calendar], ["Muscles en 3D", "entrainement", Dumbbell],
-            ["Plan de recomposition", "profil", TrendingUp, "plan"], ["Glossaire", "profil", Info, "glossaire"],
-            ["Pôle scientifique", "profil", Search, "science"]].map(([l, t, I, sec]) => (
-            <button key={l} onClick={() => { haptic(); app.sectionProfil.current = sec || null; aller(t); }} className="fit-tap rounded-xl px-3 py-3 text-left flex items-center gap-2.5"
-              style={{ background: THEME.surface, border: `1px solid ${THEME.rule}` }}>
-              <I size={16} style={{ color: THEME.gris, flexShrink: 0 }} />
-              <span style={{ fontSize: 12.5, lineHeight: 1.25 }}>{l}</span>
+          {[["Semainier et budget", "semainier", Calendar], ["Liste de courses", "courses", ShoppingCart], ["Muscles en 3D", "muscles", Dumbbell],
+            ["Plan de recomposition", "plan", TrendingUp], ["Pôle scientifique", "science", Search], ["Glossaire", "glossaire", Info]].map(([l, t, I]) => (
+            <button key={l} onClick={() => { haptic(); aller(t); }} className="fit-tap w-full text-left flex items-center gap-3"
+              style={{ borderBottom: `1px solid ${THEME.rule}`, minHeight: 54 }}>
+              <I size={19} style={{ color: THEME.gris, flexShrink: 0 }} />
+              <span className="flex-1" style={{ fontSize: 16, fontWeight: 560 }}>{l}</span>
+              <ChevronRight size={18} style={{ color: THEME.gris2 }} />
             </button>
           ))}
         </div>
       </div>
+    </div>
+  );
+}
 
-      {poidsHist.length >= 2 && (
+/* --------------------------------------------------------------------------
+   ÉCRAN — PROGRÈS : ce que les mesures disent, au même endroit
+   -------------------------------------------------------------------------- */
+function Progres({ app }) {
+  const [vue, setVue] = useState(app.sousEcran.current || "force");
+  return (
+    <div className="pb-6">
+      <TeteEcran titre="Progrès" value={vue} onChange={setVue} options={[{ v: "force", l: "Performances" }, { v: "corps", l: "Corps" }, { v: "plan", l: "Recomposition" }]} />
+      {vue === "force" && <Progression app={app} />}
+      {vue === "corps" && <Corps app={app} />}
+      {vue === "plan" && <div className="px-5 pt-5"><PlanRecomposition app={app} /></div>}
+    </div>
+  );
+}
+
+function usePesee({ profil, setProfil, poidsHist, setPoidsHist, dateKey }) {
+  return (v) => {
+    if (!v) return;
+    setPoidsHist([...poidsHist.filter((x) => x.d !== dateKey), { d: dateKey, poids: +v, taille: profil.tourTaille }].sort((a, b) => a.d.localeCompare(b.d)));
+    setProfil({ ...profil, poids: +v }); haptic(14);
+  };
+}
+
+function Corps({ app }) {
+  const { profil, jour, poidsHist, journalMois, aller } = app;
+  const obj = useMemo(() => objectifsDuJour(profil, jour), [profil, jour]);
+  const [saisie, setSaisie] = useState(null);
+  const peser = usePesee(app);
+  const dernier = poidsHist.at(-1), premier = poidsHist.slice(-30)[0];
+  const ecart = dernier && premier && dernier !== premier ? dernier.poids - premier.poids : null;
+  const tendance = useMemo(() => Object.keys(journalMois).sort().slice(-7).map((k) => ({ j: dateFr(k), kcal: Math.round(totauxJour(journalMois[k]).kcal) })), [journalMois]);
+  const axe = { fill: THEME.gris, fontSize: 12, fontFamily: FF.data };
+  const bulle = { background: THEME.surface, border: "none", borderRadius: 10, fontFamily: FF.data, fontSize: 13, color: THEME.craie };
+  return (
+    <div className="px-5 pt-5 space-y-8">
+      <div>
+        <div className="flex items-end gap-3">
+          <span className="fit-nombre" style={{ fontSize: 76 }}>{nb(dernier?.poids ?? profil.poids, 1)}</span>
+          <span style={{ fontSize: 15, lineHeight: 1.25, paddingBottom: 5 }}>kg<br /><span style={{ color: THEME.gris }}>{ecart != null ? `${ecart > 0 ? "+" : ecart < 0 ? "−" : ""}${nb(Math.abs(ecart), 1)} kg depuis le ${dateFr(premier.d)}` : "première mesure"}</span></span>
+        </div>
+        <div className="flex gap-2 mt-4 items-stretch">
+          <div className="flex-1"><NumField value={saisie ?? ""} onChange={setSaisie} suffix="kg" placeholder={`Poids du jour, ex. ${nb(profil.poids, 1)}`} /></div>
+          <Btn onClick={() => { peser(saisie); setSaisie(null); }} disabled={!saisie}>Noter</Btn>
+        </div>
+      </div>
+      {poidsHist.length >= 2 ? (
         <div>
-          <Eyebrow>Poids</Eyebrow>
-          <Graphique hauteur={120} rendu={(R) => (
-              <R.LineChart data={poidsHist.slice(-30).map((x) => ({ j: dateFr(x.d), p: x.poids }))}>
-                  <R.CartesianGrid stroke={THEME.rule} vertical={false} />
-                  <R.XAxis dataKey="j" tick={{ fill: THEME.gris, fontSize: 11, fontFamily: FF.data }} axisLine={false} tickLine={false} />
-                  <R.YAxis domain={["dataMin - 1", "dataMax + 1"]} tick={{ fill: THEME.gris, fontSize: 11, fontFamily: FF.data }} axisLine={false} tickLine={false} width={34} />
-                  <R.Tooltip contentStyle={{ background: THEME.surface, border: `1px solid ${THEME.rule}`, borderRadius: 8, fontFamily: FF.data, fontSize: 12 }} />
-                  <R.Line type="monotone" dataKey="p" stroke={THEME.craie} strokeWidth={2} dot={{ r: 2, fill: THEME.craie }} />
-                </R.LineChart>
-            )} />
+          <Eyebrow>Évolution du poids</Eyebrow>
+          <Graphique hauteur={170} aria="Courbe du poids" rendu={(R) => (
+            <R.LineChart data={poidsHist.slice(-30).map((x) => ({ j: dateFr(x.d), p: x.poids }))}>
+              <R.CartesianGrid stroke={THEME.rule} vertical={false} />
+              <R.XAxis dataKey="j" tick={axe} axisLine={false} tickLine={false} />
+              <R.YAxis domain={["dataMin - 1", "dataMax + 1"]} tick={axe} tickFormatter={(v) => nb(v, 1)} axisLine={false} tickLine={false} width={40} />
+              <R.Tooltip contentStyle={bulle} formatter={(v) => [`${nb(v, 1)} kg`, "Poids"]} />
+              <R.Line type="monotone" dataKey="p" stroke={THEME.craie} strokeWidth={3} dot={{ r: 3.5, fill: THEME.craie }} />
+            </R.LineChart>
+          )} />
           <BoucleAjustement poidsHist={poidsHist} obj={obj} profil={profil} />
         </div>
+      ) : <p style={{ fontSize: 14.5, color: THEME.gris, lineHeight: 1.5 }}>La courbe apparaît à partir de deux pesées.</p>}
+      {tendance.length >= 2 && (
+        <div>
+          <Eyebrow>Calories sur 7 jours</Eyebrow>
+          <Graphique hauteur={150} aria="Calories des sept derniers jours" rendu={(R) => (
+            <R.BarChart data={tendance}>
+              <R.CartesianGrid stroke={THEME.rule} vertical={false} />
+              <R.XAxis dataKey="j" tick={axe} axisLine={false} tickLine={false} />
+              <R.YAxis tick={axe} axisLine={false} tickLine={false} width={40} />
+              <R.Tooltip contentStyle={bulle} cursor={{ fill: THEME.surface2 }} />
+              <R.Bar dataKey="kcal" name="kcal" fill={DISQUE.jaune.fond} radius={[4, 4, 0, 0]} />
+            </R.BarChart>
+          )} />
+          <p style={{ fontSize: 14, color: THEME.gris, marginTop: 8, lineHeight: 1.5 }}>Regarde la moyenne plutôt qu'un jour isolé : le poids et les totaux varient avec l'eau, la digestion et le sel.</p>
+        </div>
       )}
+      <Btn full variant="ghost" onClick={() => aller("profil")}>Mettre à jour mes mensurations</Btn>
+    </div>
+  );
+}
+
+/* --------------------------------------------------------------------------
+   ÉCRAN — COACH : poser une question ou vérifier par soi-même
+   -------------------------------------------------------------------------- */
+function EspaceCoach({ app }) {
+  const [vue, setVue] = useState(app.sousEcran.current || "coach");
+  return (
+    <div className="pb-2">
+      <TeteEcran titre="Coach" value={vue} onChange={setVue} options={[{ v: "coach", l: "Discussion" }, { v: "science", l: "Science" }, { v: "glossaire", l: "Glossaire" }]} />
+      {vue === "coach" && <Coach app={app} />}
+      {vue === "science" && <div className="px-5 pt-4 space-y-5"><Science /></div>}
+      {vue === "glossaire" && <div className="px-5 pt-4 space-y-5"><Glossaire /></div>}
     </div>
   );
 }
@@ -4952,16 +5105,16 @@ function BandeauInstallation({ app }) {
   const [masque, setMasque] = useState(false);
   if (masque || app.installe || store.hote === "artefact") return null;
   return (
-    <Card accent="jaune" style={{ padding: 13, marginTop: 8 }}>
+    <Card accent="jaune" style={{ padding: 16 }}>
       <div className="flex items-start gap-2.5">
-        <div className="flex-1" style={{ fontSize: 12.5, lineHeight: 1.5 }}>
+        <div className="flex-1" style={{ fontSize: 14.5, lineHeight: 1.5 }}>
           {estIOS()
             ? <>Ajoute FIT à ton écran d'accueil : <strong>Partager</strong> puis <strong>Sur l'écran d'accueil</strong>. Tu gagnes le plein écran, le fonctionnement hors-ligne et les notifications de fin de repos.</>
             : <>Ouvre cette page sur ton iPhone pour l'installer sur l'écran d'accueil.</>}
         </div>
-        <button onClick={() => { haptic(); setMasque(true); }} className="fit-tap flex items-start justify-center" style={{ color: THEME.gris2, minHeight: 24, minWidth: 24 }}><X size={15} /></button>
+        <button onClick={() => { haptic(); setMasque(true); }} className="fit-tap flex items-start justify-center" aria-label="Masquer ce conseil" style={{ color: THEME.gris2, minHeight: 32, minWidth: 32 }}><X size={18} /></button>
       </div>
-      <button onClick={() => app.aller("profil")} className="fit-eyebrow mt-2" style={{ color: THEME.jaune }}>Voir tous les réglages iPhone</button>
+      <button onClick={() => app.aller("installation")} className="fit-tap text-left" style={{ color: THEME.jaune, fontSize: 14.5, fontWeight: 640 }}>Voir tous les réglages iPhone</button>
     </Card>
   );
 }
@@ -4998,34 +5151,20 @@ function Serie({ journalMois, entrainement }) {
   }, [journalMois, entrainement]);
 
   return (
-    <Card style={{ padding: 14 }}>
-      <div className="flex items-baseline justify-between mb-3">
-        <div>
-          <div className="fit-eyebrow">Cette semaine</div>
-          <div className="fit-data" style={{ fontSize: 15, marginTop: 4 }}>
-            {stats.sem} <span style={{ color: THEME.gris }}>/ {stats.cible} séances</span>
-          </div>
-        </div>
-        {stats.serie > 1 && (
-          <div className="text-right">
-            <div className="fit-eyebrow">Régularité</div>
-            <div className="fit-data" style={{ fontSize: 15, marginTop: 4, color: THEME.jaune }}>{stats.serie} jours</div>
-          </div>
-        )}
-      </div>
+    <div>
+      <Eyebrow right={<span className="fit-data" style={{ fontSize: 15 }}>{stats.sem} séance{stats.sem > 1 ? "s" : ""} sur {stats.cible}</span>}>Cette semaine</Eyebrow>
       <div className="flex gap-1.5">
         {stats.jours.map((j, i) => (
-          <div key={i} className="flex-1 text-center">
-            <div style={{ height: 34, borderRadius: 8, background: j.fait ? THEME.vert : THEME.surface2,
-              border: `1px solid ${j.fait ? THEME.vert : THEME.rule}`, opacity: j.futur ? 0.45 : 1,
-              display: "flex", alignItems: "center", justifyContent: "center" }}>
-              {j.fait && <Check size={14} color={THEME.noir} />}
-            </div>
-            <div className="fit-eyebrow" style={{ marginTop: 4, fontSize: 11 }}>{j.l}</div>
+          <div key={i} className="flex-1 flex flex-col items-center gap-1.5" aria-label={`${["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"][i]} : ${j.fait ? "séance faite" : j.futur ? "à venir" : "pas de séance"}`}>
+            <span className="w-full flex items-center justify-center" style={{ height: 44, borderRadius: 10, background: j.fait ? DISQUE.rouge.fond : THEME.surface2, opacity: j.futur ? 0.5 : 1 }}>
+              {j.fait && <Check size={18} strokeWidth={3} color="#fff" />}
+            </span>
+            <span style={{ fontSize: 13, color: THEME.gris }}>{j.l}</span>
           </div>
         ))}
       </div>
-    </Card>
+      {stats.serie > 1 && <div style={{ fontSize: 14.5, color: THEME.gris, marginTop: 10 }}>{stats.serie} jours d'affilée avec une séance ou des repas notés.</div>}
+    </div>
   );
 }
 
@@ -5040,11 +5179,10 @@ function CarteReadiness({ app }) {
     <CarteVerre accent={couleur} style={{ padding: 0 }}>
       <button onClick={() => { haptic(6); setOuvert(!ouvert); }} className="w-full text-left" style={{ padding: "14px 16px" }}>
         <div className="flex items-center gap-4">
-          <Anneau pct={r.score} taille={64} epaisseur={6} couleur={couleur}
-            enfant={<span className="fit-data" style={{ fontSize: 19 }}>{r.score}</span>} />
+          <span className="fit-nombre" style={{ fontSize: 54, minWidth: 62, color: C(couleur) }}>{r.score}</span>
           <div className="flex-1">
-            <div className="fit-eyebrow">Readiness</div>
-            <div className="fit-display" style={{ fontSize: 15, marginTop: 3 }}>{libelleDecision}</div>
+            <div className="fit-eyebrow">Forme du jour</div>
+            <div className="fit-display" style={{ fontSize: 18, lineHeight: 1.15, marginTop: 3 }}>{libelleDecision}</div>
           </div>
           <ChevronDown size={16} style={{ color: THEME.gris2, transform: ouvert ? "rotate(180deg)" : "none", transition: "transform .2s" }} />
         </div>
@@ -5053,13 +5191,13 @@ function CarteReadiness({ app }) {
         <div className="fit-fade" style={{ padding: "0 16px 16px" }}>
           {r.facteurs.map((f) => (
             <div key={f.cle} className="flex items-baseline justify-between py-1.5" style={{ borderTop: `1px solid ${THEME.rule}` }}>
-              <span style={{ fontSize: 12.5 }}>{f.nom}</span>
-              <span className="fit-data" style={{ fontSize: 11.5, color: THEME.gris, textAlign: "right", maxWidth: "62%" }}>{f.etat} — {f.detail}</span>
+              <span style={{ fontSize: 14 }}>{f.nom}</span>
+              <span className="fit-data" style={{ fontSize: 13, color: THEME.gris, textAlign: "right", maxWidth: "62%" }}>{f.etat} — {f.detail}</span>
             </div>
           ))}
           {r.adaptation && (
             <div className="mt-3 pt-3" style={{ borderTop: `1px solid ${THEME.rule}` }}>
-              <div style={{ fontSize: 12.5, lineHeight: 1.5 }}>{r.adaptation.message}</div>
+              <div style={{ fontSize: 14, lineHeight: 1.5 }}>{r.adaptation.message}</div>
             </div>
           )}
           <div className="mt-3 pt-3 space-y-3" style={{ borderTop: `1px solid ${THEME.rule}` }}>
@@ -5081,17 +5219,17 @@ function AlerteCarence({ a }) {
   return (
     <Card accent={a.couleur} style={{ padding: 14 }}>
       <div className="flex items-start justify-between gap-3">
-        <span className="fit-display" style={{ fontSize: 13.5, lineHeight: 1.3 }}>{a.titre}</span>
+        <span className="fit-display" style={{ fontSize: 14.5, lineHeight: 1.3 }}>{a.titre}</span>
         {a.prioritaire && <AlertTriangle size={15} style={{ color: THEME.rouge, flexShrink: 0 }} />}
       </div>
-      <div className="fit-data mt-1" style={{ fontSize: 11.5, color: C(a.couleur) }}>{a.chiffre}</div>
+      <div className="fit-data mt-1" style={{ fontSize: 13, color: C(a.couleur) }}>{a.chiffre}</div>
       <Pourquoi titre="Conséquences et sources" couleur={a.couleur}>
         <p>{a.consequence}</p>
         <p className="mt-2">{a.action}</p>
         <div className="mt-2.5 pt-2" style={{ borderTop: `1px solid ${THEME.rule}` }}>
           <div className="fit-eyebrow mb-1">Sources</div>
-          {a.sources.map((s, i) => <div key={i} style={{ fontSize: 11.5, color: THEME.gris, lineHeight: 1.45 }}>{s}</div>)}
-          <div style={{ fontSize: 11.5, color: THEME.gris, marginTop: 6, fontStyle: "italic", lineHeight: 1.45 }}>Niveau de certitude — {a.certitude}</div>
+          {a.sources.map((s, i) => <div key={i} style={{ fontSize: 13, color: THEME.gris, lineHeight: 1.45 }}>{s}</div>)}
+          <div style={{ fontSize: 13, color: THEME.gris, marginTop: 6, fontStyle: "italic", lineHeight: 1.45 }}>Niveau de certitude — {a.certitude}</div>
         </div>
       </Pourquoi>
     </Card>
@@ -5127,11 +5265,11 @@ function BoucleAjustement({ poidsHist, obj, profil }) {
   }
   return (
     <Card accent={dans ? "vert" : "jaune"} style={{ padding: 14, marginTop: 10 }}>
-      <div className="fit-eyebrow mb-1">Boucle d'ajustement — {Math.round(sem * 10) / 10} semaines observées</div>
-      <div className="fit-data" style={{ fontSize: 13 }}>
-        {parSem > 0 ? "+" : ""}{(Math.round(parSem * 100) / 100).toFixed(2)} kg/sem · {pctSem > 0 ? "+" : ""}{pctSem.toFixed(2)} % du poids de corps
+      <div className="fit-eyebrow mb-1">Tendance sur {nb(sem, 1)} semaines</div>
+      <div className="fit-data" style={{ fontSize: 14 }}>
+        {parSem > 0 ? "+" : parSem < 0 ? "−" : ""}{nb(Math.abs(parSem), 2)} kg par semaine, soit {nb(Math.abs(pctSem), 2)} % de ton poids
       </div>
-      {qualite && <div className="fit-data mt-2" style={{ fontSize: 11.5, color: qualite.ok ? THEME.vert : THEME.jaune, lineHeight: 1.5 }}>{qualite.t}</div>}
+      {qualite && <div className="fit-data mt-2" style={{ fontSize: 13, color: THEME.craie, lineHeight: 1.5 }}>{qualite.t.replace(/(\d)\.(\d)/g, "$1,$2")}</div>}
       <Pourquoi couleur={dans ? "vert" : "jaune"} titre={dans ? "Tendance conforme" : "Ajustement proposé"}>
         {dans
           ? <p>La tendance correspond à l'objectif ({o.vitesse}). Rien à changer : laisse tourner et continue de mesurer.</p>
@@ -5147,7 +5285,7 @@ function BoucleAjustement({ poidsHist, obj, profil }) {
 
 function Nutrition({ app }) {
   const { profil, jour, setJour, dateKey, setDateKey, cuisine, setCuisine, journalMois } = app;
-  const [onglet, setOnglet] = useState("journal");
+  const [onglet, setOnglet] = useState(app.sousEcran.current || "journal");
   const [ajout, setAjout] = useState(null); // repas ciblé
   const foods = useMemo(() => [...cuisine.customFoods, ...BASE_FOODS], [cuisine.customFoods]);
   const obj = useMemo(() => objectifsDuJour(profil, jour), [profil, jour]);
@@ -5172,44 +5310,49 @@ function Nutrition({ app }) {
 
   return (
     <div className="pb-6">
-      <div className="px-5 pt-2">
-        <Segmented cols={5} value={onglet} onChange={setOnglet} options={[
-          { v: "journal", l: "Journal" }, { v: "base", l: "Aliments" }, { v: "recettes", l: "Recettes" }, { v: "semaine", l: "Semaine" }, { v: "avance", l: "Avancé" }]} />
-      </div>
+      <TeteEcran titre="Nutrition" value={onglet} onChange={setOnglet} options={[
+        { v: "journal", l: "Journal" }, { v: "recettes", l: "Recettes" }, { v: "courses", l: "Courses" }, { v: "semaine", l: "Semaine" }, { v: "base", l: "Aliments" }, { v: "avance", l: "Détails" }]} />
 
       {onglet === "journal" && (
-        <div className="px-5 pt-5 space-y-5">
+        <div className="px-5 pt-3 space-y-6">
           <div className="flex items-center justify-between">
-            <button className="fit-tap flex items-center" onClick={() => setDateKey(todayKey(new Date(new Date(dateKey).getTime() - 864e5)))} style={{ color: THEME.gris }}><ChevronLeft size={20} /></button>
-            <div className="text-center">
-              <div className="fit-display" style={{ fontSize: 15 }}>{JOURS_FR[new Date(dateKey).getDay()]} {dateFr(dateKey)}</div>
-              <div className="fit-data" style={{ fontSize: 11, color: THEME.gris }}>{Math.round(tot.kcal)} / {obj.kcal} kcal</div>
-            </div>
-            <button className="fit-tap flex items-center" disabled={dateKey >= todayKey()} onClick={() => setDateKey(todayKey(new Date(new Date(dateKey).getTime() + 864e5)))}
-              style={{ color: dateKey >= todayKey() ? THEME.rule : THEME.gris }}><ChevronRight size={20} /></button>
+            <button className="fit-tap flex items-center" aria-label="Jour précédent" onClick={() => setDateKey(todayKey(new Date(new Date(dateKey).getTime() - 864e5)))}><ChevronLeft size={22} /></button>
+            <div style={{ fontSize: 16, fontWeight: 680 }}>{dateKey === todayKey() ? "Aujourd'hui" : `${JOURS_FR[new Date(dateKey).getDay()]} ${dateFr(dateKey)}`}</div>
+            <button className="fit-tap flex items-center justify-end" aria-label="Jour suivant" disabled={dateKey >= todayKey()} onClick={() => setDateKey(todayKey(new Date(new Date(dateKey).getTime() + 864e5)))}
+              style={{ opacity: dateKey >= todayKey() ? .25 : 1 }}><ChevronRight size={22} /></button>
           </div>
+          <BilanNutrition obj={obj} tot={tot} />
 
-          {Object.entries(REPAS_LABELS).map(([k, label]) => {
-            const items = jour.repas[k] || [];
-            const kcalRepas = items.reduce((s, it) => s + (it.kcal100 * it.g) / 100, 0);
-            return (
-              <div key={k}>
-                <Eyebrow right={<span className="fit-data" style={{ fontSize: 11, color: THEME.gris }}>{Math.round(kcalRepas)} kcal</span>}>{label}</Eyebrow>
-                <div className="space-y-1.5">
-                  {items.map((it, i) => <ItemJournal key={i} it={it} onDelete={() => supprimerItem(k, i)} jour={jour} />)}
-                  <div className="flex gap-2">
-                    <button onClick={() => { haptic(); setAjout(k); }} className="fit-tap flex-1 rounded-lg flex items-center justify-center gap-1.5"
-                      style={{ border: `1px dashed ${THEME.rule}`, color: THEME.gris, fontSize: 13 }}><Plus size={14} />Ajouter</button>
-                    <button onClick={() => dupliquerRepas(k)} className="fit-tap rounded-lg px-3" title="Reprendre le même repas qu'hier"
-                      style={{ border: `1px dashed ${THEME.rule}`, color: THEME.gris, fontSize: 12 }}>Comme hier</button>
+          <div className="space-y-2.5">
+            {Object.entries(REPAS_LABELS).map(([k, label]) => {
+              const items = jour.repas[k] || [];
+              const kcalRepas = items.reduce((s, it) => s + (it.kcal100 * it.g) / 100, 0);
+              return (
+                <Card key={k} style={{ padding: "14px 16px" }}>
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h3 className="fit-display" style={{ fontSize: 19, lineHeight: 1.15 }}>{label}</h3>
+                      {items.length > 0 && <div className="fit-data" style={{ fontSize: 14, color: THEME.gris, marginTop: 2 }}>{nb(kcalRepas)} kcal</div>}
+                    </div>
+                    <div className="flex gap-2">
+                      {!items.length && <Btn small variant="ghost" onClick={() => dupliquerRepas(k)} ariaLabel={`Reprendre le ${label.toLowerCase()} d'hier`}>Comme hier</Btn>}
+                      <Btn small icon={Plus} onClick={() => setAjout(k)} ariaLabel={`Ajouter au ${label.toLowerCase()}`}>{""}</Btn>
+                    </div>
                   </div>
-                </div>
-              </div>
-            );
-          })}
+                  {items.length > 0 && (
+                    <div className="mt-2">
+                      {items.map((it, i) => <ItemJournal key={i} it={it} onDelete={() => supprimerItem(k, i)} jour={jour} />)}
+                      <button onClick={() => dupliquerRepas(k)} className="fit-tap" style={{ fontSize: 14, fontWeight: 600, color: THEME.gris }}>Ajouter aussi le repas d'hier</button>
+                    </div>
+                  )}
+                </Card>
+              );
+            })}
+          </div>
         </div>
       )}
 
+      {onglet === "courses" && <div className="pt-3"><Courses app={app} /></div>}
       {onglet === "base" && <BaseAliments foods={foods} cuisine={cuisine} setCuisine={setCuisine} onAjout={(item) => ajouterItem(item, "collation")} jour={jour} />}
       {onglet === "recettes" && <Recettes app={app} foods={foods} obj={obj} tot={tot} ajouterItem={ajouterItem} />}
       {onglet === "semaine" && <Semainier app={app} obj={obj} foods={foods} />}
@@ -5229,17 +5372,17 @@ function ItemJournal({ it, onDelete, jour }) {
     sucres: it.sucres100 || 0, lip: it.lip100, sat: it.sat100 || 0, fibres: it.fibres100 || 0, micros: it.micros || {},
   }, it.g, { seance: jour.entrainementPrevu }), [it, jour.entrainementPrevu]);
   return (
-    <div className="rounded-lg" style={{ background: THEME.surface, border: `1px solid ${THEME.rule}` }}>
-      <div className="flex items-center px-3 py-2.5 gap-3">
+    <div style={{ borderTop: `1px solid ${THEME.rule}` }}>
+      <div className="flex items-center py-2 gap-3">
         <button onClick={() => { haptic(6); setOpen(!open); }} className="flex-1 text-left">
-          <div style={{ fontSize: 13.5 }}>{it.nom}</div>
-          <div className="fit-data" style={{ fontSize: 11, color: THEME.gris, marginTop: 2 }}>
-            {it.g} g · {Math.round(it.kcal100 * f)} kcal · P {Math.round(it.prot100 * f)} G {Math.round(it.gluc100 * f)} L {Math.round(it.lip100 * f)}
+          <div style={{ fontSize: 14.5 }}>{it.nom}</div>
+          <div className="fit-data" style={{ fontSize: 12.5, color: THEME.gris, marginTop: 2 }}>
+            {it.g} g, {Math.round(it.kcal100 * f)} kcal. P {Math.round(it.prot100 * f)}, G {Math.round(it.gluc100 * f)}, L {Math.round(it.lip100 * f)}
           </div>
         </button>
-        <button onClick={() => { haptic(); onDelete(); }} className="fit-tap flex items-center justify-center" style={{ color: THEME.gris2 }}><Trash2 size={15} /></button>
+        <button onClick={() => { haptic(); onDelete(); }} aria-label={`Supprimer ${it.nom}`} className="fit-tap flex items-center justify-end" style={{ color: THEME.gris }}><Trash2 size={17} /></button>
       </div>
-      {open && <div className="px-3 pb-3 fit-fade"><AvisBloc avis={avis} /></div>}
+      {open && <div className="pb-3 fit-fade"><AvisBloc avis={avis} /></div>}
     </div>
   );
 }
@@ -5249,16 +5392,16 @@ function AvisBloc({ avis }) {
     ["Points forts", avis.forts, "vert"], ["Points d'attention", avis.attention, "jaune"],
     ["Moment de la journée", avis.moment, "bleu"], ["Pour aller plus loin", avis.suggestions, "craie"],
   ].filter(([, l]) => l.length);
-  if (!blocs.length) return <div style={{ fontSize: 12, color: THEME.gris }}>Rien de particulier à signaler sur cet aliment.</div>;
+  if (!blocs.length) return <div style={{ fontSize: 13.5, color: THEME.gris }}>Rien de particulier à signaler sur cet aliment.</div>;
   return (
     <div className="space-y-2.5">
       {blocs.map(([t, lignes, c]) => (
         <div key={t} className="pl-2.5" style={{ borderLeft: `2px solid ${C(c)}` }}>
           <div className="fit-eyebrow" style={{ color: C(c) }}>{t}</div>
-          {lignes.map((l, i) => <div key={i} style={{ fontSize: 12.5, lineHeight: 1.5, marginTop: 3, opacity: .9 }}>{l}</div>)}
+          {lignes.map((l, i) => <div key={i} style={{ fontSize: 14, lineHeight: 1.5, marginTop: 3, opacity: .9 }}>{l}</div>)}
         </div>
       ))}
-      <div style={{ fontSize: 11, color: THEME.gris2, fontStyle: "italic" }}>
+      <div style={{ fontSize: 12.5, color: THEME.gris2, fontStyle: "italic" }}>
         Aucun aliment n'est interdit : c'est l'ensemble de la journée et de la semaine qui compte.
       </div>
     </div>
@@ -5309,10 +5452,10 @@ function SheetAjout({ open, onClose, repas, foods, cuisine, setCuisine, onAjout,
               <div className="space-y-1">
                 {resultats.map((f) => (
                   <button key={f.id} onClick={() => { haptic(); setSel(f); setG(f.pg || 100); }} className="w-full text-left rounded-lg px-3 py-2.5 flex items-center justify-between"
-                    style={{ background: THEME.surface, border: `1px solid ${THEME.rule}` }}>
+                    style={{ background: THEME.surface }}>
                     <div>
-                      <div style={{ fontSize: 13.5 }}>{f.nom}</div>
-                      <div className="fit-data" style={{ fontSize: 11, color: THEME.gris, marginTop: 2 }}>
+                      <div style={{ fontSize: 14.5 }}>{f.nom}</div>
+                      <div className="fit-data" style={{ fontSize: 12.5, color: THEME.gris, marginTop: 2 }}>
                         {f.kcal} kcal · P {f.prot} · G {f.gluc} · L {f.lip} <span style={{ opacity: .6 }}>/100 g</span>
                       </div>
                     </div>
@@ -5330,7 +5473,7 @@ function SheetAjout({ open, onClose, repas, foods, cuisine, setCuisine, onAjout,
           <button onClick={() => setSel(null)} className="fit-eyebrow flex items-center gap-1"><ChevronLeft size={12} />Changer d'aliment</button>
           <div>
             <div className="fit-display" style={{ fontSize: 19 }}>{sel.nom}</div>
-            {sel.incomplet && <div className="fit-data mt-1.5 flex items-start gap-1.5" style={{ fontSize: 11.5, color: THEME.jaune }}>
+            {sel.incomplet && <div className="fit-data mt-1.5 flex items-start gap-1.5" style={{ fontSize: 13, color: THEME.jaune }}>
               <AlertTriangle size={13} style={{ flexShrink: 0, marginTop: 1 }} />Données produit incomplètes dans la base ouverte : vérifie l'emballage avant de te fier à ces valeurs.
             </div>}
           </div>
@@ -5377,21 +5520,21 @@ function BlocEquivalences({ food, grammes, foods, onChoisir }) {
       </button>
       {open && (
         <div className="fit-fade mt-2">
-          <div style={{ fontSize: 12, color: THEME.gris, lineHeight: 1.5, marginBottom: 10 }}>
+          <div style={{ fontSize: 13.5, color: THEME.gris, lineHeight: 1.5, marginBottom: 10 }}>
             Équivalences calculées à {eq.cible} g de {LABEL_CRITERE[eq.critere]}, l'apport dominant de cet aliment. Le total calorique bouge un peu d'une ligne à l'autre : c'est normal, deux aliments ne sont jamais identiques. Varier les sources est ce qui couvre le mieux les micronutriments.
           </div>
           <div className="space-y-1.5">
             {eq.liste.map((x) => (
               <button key={x.f.id} onClick={() => { haptic(); onChoisir(x.f, x.g); }}
                 className="w-full text-left rounded-lg px-3 py-2.5 flex items-center justify-between"
-                style={{ background: THEME.surface, border: `1px solid ${THEME.rule}` }}>
+                style={{ background: THEME.surface }}>
                 <div>
-                  <div style={{ fontSize: 13 }}>{x.f.nom}</div>
-                  <div className="fit-data" style={{ fontSize: 11, color: THEME.gris, marginTop: 2 }}>
+                  <div style={{ fontSize: 14 }}>{x.f.nom}</div>
+                  <div className="fit-data" style={{ fontSize: 12.5, color: THEME.gris, marginTop: 2 }}>
                     {x.kcal} kcal · P {x.prot} · G {x.gluc} · L {x.lip}
                   </div>
                 </div>
-                <span className="fit-data" style={{ fontSize: 13, color: THEME.craie, whiteSpace: "nowrap" }}>{x.g} g</span>
+                <span className="fit-data" style={{ fontSize: 14, color: THEME.craie, whiteSpace: "nowrap" }}>{x.g} g</span>
               </button>
             ))}
           </div>
@@ -5402,8 +5545,8 @@ function BlocEquivalences({ food, grammes, foods, onChoisir }) {
 }
 
 function Chip({ children, onClick, actif }) {
-  return <button onClick={() => { haptic(6); onClick?.(); }} className="rounded-full px-3 py-1.5 fit-data"
-    style={{ fontSize: 11, background: actif ? THEME.craie : THEME.surface2, color: actif ? THEME.noir : THEME.gris, border: `1px solid ${THEME.rule}`, minHeight: 32 }}>{children}</button>;
+  return <button onClick={() => { haptic(6); onClick?.(); }} aria-pressed={actif} className="px-3.5 text-left"
+    style={{ fontSize: 13.5, fontWeight: actif ? 680 : 540, borderRadius: 11, background: actif ? THEME.craie : THEME.surface2, color: actif ? THEME.noir : THEME.craie, minHeight: 38, paddingTop: 7, paddingBottom: 7 }}>{children}</button>;
 }
 
 /* Scan de code-barres — A.1.2. Détection native si disponible, sinon saisie du code. */
@@ -5475,7 +5618,7 @@ function ScanCodeBarres({ cuisine, setCuisine, onTrouve }) {
         </>
       ) : (
         <Card accent="jaune" style={{ padding: 12 }}>
-          <div style={{ fontSize: 12.5, lineHeight: 1.5 }}>
+          <div style={{ fontSize: 14, lineHeight: 1.5 }}>
             La lecture par caméra n'est pas disponible sur ce navigateur — Safari iOS n'expose pas encore le détecteur de codes-barres aux applications web. Saisis le code à la main ici ; la lecture caméra arrivera avec la version native.
           </div>
         </Card>
@@ -5486,8 +5629,8 @@ function ScanCodeBarres({ cuisine, setCuisine, onTrouve }) {
           {etat === "charge" ? <Loader2 size={16} className="animate-spin" /> : "Chercher"}
         </Btn>
       </div>
-      {msg && <div style={{ fontSize: 12.5, color: THEME.jaune, lineHeight: 1.5 }}>{msg}</div>}
-      <div style={{ fontSize: 11.5, color: THEME.gris2, lineHeight: 1.5 }}>
+      {msg && <div style={{ fontSize: 14, color: THEME.jaune, lineHeight: 1.5 }}>{msg}</div>}
+      <div style={{ fontSize: 13, color: THEME.gris2, lineHeight: 1.5 }}>
         Source produit : Open Food Facts, base ouverte et collaborative. Couverture large en France, mais les valeurs sont saisies par des contributeurs : en cas de doute, l'emballage fait foi.
       </div>
     </div>
@@ -5551,7 +5694,7 @@ function BaseAliments({ foods, cuisine, setCuisine, jour }) {
         </div>
         {fnActive && (
           <Card accent={fnActive.couleur} style={{ padding: 12, marginTop: 10 }}>
-            <div style={{ fontSize: 12.5, lineHeight: 1.5 }}>{fnActive.pourquoi}</div>
+            <div style={{ fontSize: 14, lineHeight: 1.5 }}>{fnActive.pourquoi}</div>
           </Card>
         )}
       </div>
@@ -5562,7 +5705,7 @@ function BaseAliments({ foods, cuisine, setCuisine, jour }) {
         </div>
       </div>
       <div className="space-y-1.5">
-        <Eyebrow right={<span className="fit-data" style={{ fontSize: 11, color: THEME.gris }}>{liste.length}</span>}>Aliments</Eyebrow>
+        <Eyebrow right={<span className="fit-data" style={{ fontSize: 12.5, color: THEME.gris }}>{liste.length}</span>}>Aliments</Eyebrow>
         {liste.map((f) => <CarteAliment key={f.id} f={f} jour={jour} />)}
       </div>
     </div>
@@ -5572,16 +5715,16 @@ function BaseAliments({ foods, cuisine, setCuisine, jour }) {
 function CarteAliment({ f, jour }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="rounded-lg" style={{ background: THEME.surface, border: `1px solid ${THEME.rule}` }}>
+    <div className="rounded-lg" style={{ background: THEME.surface }}>
       <button onClick={() => { haptic(6); setOpen(!open); }} className="w-full text-left px-3 py-2.5">
         <div className="flex items-center justify-between">
-          <span style={{ fontSize: 13.5 }}>{f.nom}</span>
-          <span className="fit-data" style={{ fontSize: 11, color: THEME.gris }}>{f.kcal} kcal</span>
+          <span style={{ fontSize: 14.5 }}>{f.nom}</span>
+          <span className="fit-data" style={{ fontSize: 12.5, color: THEME.gris }}>{f.kcal} kcal</span>
         </div>
-        <div className="fit-data" style={{ fontSize: 11, color: THEME.gris, marginTop: 2 }}>
+        <div className="fit-data" style={{ fontSize: 12.5, color: THEME.gris, marginTop: 2 }}>
           P {f.prot} · G {f.gluc} · L {f.lip} · F {f.fibres} <span style={{ opacity: .6 }}>/100 g · {f.portion} ≈ {f.pg} g</span>
         </div>
-        {IG[f.nom] != null && <div className="fit-data" style={{ fontSize: 11, color: C(IG_LABEL[igNiveau(IG[f.nom])].c), marginTop: 2 }}>
+        {IG[f.nom] != null && <div className="fit-data" style={{ fontSize: 12.5, color: C(IG_LABEL[igNiveau(IG[f.nom])].c), marginTop: 2 }}>
           IG {IG[f.nom]} · CG {chargeGlycemique(f, f.pg || 100).cg} pour {f.pg} g
         </div>}
       </button>
@@ -5627,7 +5770,7 @@ function DetailMicro({ tot, obj, profil, journalMois, nu }) {
             const v = tot.micros[k] || 0; const pct = Math.round((v / m.rda) * 100);
             return <Ligne key={k} g={m.n} d={`${Math.round(v * 10) / 10} ${m.u} · ${pct} % AR`} couleur={pct >= 70 ? "vert" : pct >= 35 ? "jaune" : "gris"} />;
           })}
-          <div style={{ fontSize: 11.5, color: THEME.gris2, marginTop: 10, lineHeight: 1.5 }}>
+          <div style={{ fontSize: 13, color: THEME.gris2, marginTop: 10, lineHeight: 1.5 }}>
             Estimation calculée uniquement sur les micronutriments renseignés dans la base : la valeur réelle est presque toujours supérieure. À lire comme un ordre de grandeur, pas comme un dosage.
           </div>
         </Card>
@@ -5646,16 +5789,16 @@ function FicheComplement({ c }) {
   const [open, setOpen] = useState(false);
   const pr = PREUVE[c.preuve];
   return (
-    <div className="rounded-lg" style={{ background: THEME.surface, border: `1px solid ${THEME.rule}`, borderLeft: `3px solid ${C(c.couleur)}` }}>
+    <div className="rounded-lg" style={{ background: THEME.surface, borderLeft: `3px solid ${C(c.couleur)}` }}>
       <button onClick={() => { haptic(6); setOpen(!open); }} className="w-full text-left px-3 py-2.5">
         <div className="flex items-center justify-between gap-2">
-          <span style={{ fontSize: 13.5, fontWeight: 600 }}>{c.nom}</span>
+          <span style={{ fontSize: 14.5, fontWeight: 600 }}>{c.nom}</span>
           <span className="fit-eyebrow" style={{ color: C(pr.c) }}>{pr.l}</span>
         </div>
-        {c.dose !== "—" && <div className="fit-data" style={{ fontSize: 11, color: THEME.gris, marginTop: 3 }}>{c.dose}</div>}
+        {c.dose !== "—" && <div className="fit-data" style={{ fontSize: 12.5, color: THEME.gris, marginTop: 3 }}>{c.dose}</div>}
       </button>
       {open && (
-        <div className="px-3 pb-3 fit-fade space-y-2" style={{ fontSize: 12.5, lineHeight: 1.55 }}>
+        <div className="px-3 pb-3 fit-fade space-y-2" style={{ fontSize: 14, lineHeight: 1.55 }}>
           <p>{c.quoi}</p>
           <div className="pl-2.5" style={{ borderLeft: `2px solid ${C(c.couleur)}` }}>
             <div className="fit-eyebrow" style={{ color: C(c.couleur) }}>Verdict</div>
@@ -5672,21 +5815,21 @@ function PlanJournee({ profil, obj }) {
   const plan = useMemo(() => planJournee(profil, obj), [profil, obj]);
   return (
     <div>
-      <Eyebrow right={<span className="fit-data" style={{ fontSize: 11, color: THEME.gris }}>séance vers {plan.seance}</span>}>Placement des repas</Eyebrow>
+      <Eyebrow right={<span className="fit-data" style={{ fontSize: 12.5, color: THEME.gris }}>séance vers {plan.seance}</span>}>Placement des repas</Eyebrow>
       <Card style={{ padding: 14 }}>
-        <div style={{ fontSize: 12.5, color: THEME.gris, lineHeight: 1.5, marginBottom: 12 }}>{plan.principe}</div>
+        <div style={{ fontSize: 14, color: THEME.gris, lineHeight: 1.5, marginBottom: 12 }}>{plan.principe}</div>
         {plan.repas.map(([h, titre, d], i) => (
           <div key={i} className="flex gap-3 py-2.5" style={{ borderTop: i ? `1px solid ${THEME.rule}` : "none" }}>
-            <span className="fit-data" style={{ fontSize: 11.5, color: THEME.jaune, minWidth: 46, paddingTop: 2 }}>{h}</span>
+            <span className="fit-data" style={{ fontSize: 13, color: THEME.jaune, minWidth: 46, paddingTop: 2 }}>{h}</span>
             <div className="flex-1">
-              <div style={{ fontSize: 13, fontWeight: 600 }}>{titre}</div>
-              <div style={{ fontSize: 12, color: THEME.gris, marginTop: 3, lineHeight: 1.5 }}>{d}</div>
+              <div style={{ fontSize: 14, fontWeight: 600 }}>{titre}</div>
+              <div style={{ fontSize: 13.5, color: THEME.gris, marginTop: 3, lineHeight: 1.5 }}>{d}</div>
             </div>
           </div>
         ))}
         <div className="mt-3 pt-3" style={{ borderTop: `1px solid ${THEME.rule}` }}>
           <Ligne g="Cible d'hydratation" d={`≈ ${plan.hydratation} L par jour`} couleur="bleu" />
-          <div style={{ fontSize: 11.5, color: THEME.gris2, marginTop: 8, lineHeight: 1.5 }}>
+          <div style={{ fontSize: 13, color: THEME.gris2, marginTop: 8, lineHeight: 1.5 }}>
             Environ 35 ml par kilo, majorés selon ton volume d'entraînement. La couleur des urines reste le meilleur indicateur au quotidien : claires, c'est bon.
           </div>
         </div>
@@ -5719,7 +5862,7 @@ function NutritionAvancee({ app, tot, obj }) {
         <div className="flex items-start justify-between gap-3">
           <div className="flex-1">
             <div className="fit-display" style={{ fontSize: 14.5 }}>Aller plus loin</div>
-            <div style={{ fontSize: 12.5, color: THEME.gris, marginTop: 6, lineHeight: 1.5 }}>
+            <div style={{ fontSize: 14, color: THEME.gris, marginTop: 6, lineHeight: 1.5 }}>
               Active le suivi de quatre nutriments ciblés et l'accès aux mécanismes avancés. Rien de tout cela ne remplace les bases : total calorique, protéines, sommeil. C'est le dernier pourcentage, pas le premier.
             </div>
           </div>
@@ -5729,7 +5872,7 @@ function NutritionAvancee({ app, tot, obj }) {
 
       {avance && (
         <div>
-          <Eyebrow right={<span className="fit-data" style={{ fontSize: 11, color: THEME.gris }}>{serie.jours} derniers jours</span>}>Nutriments ciblés — aujourd'hui</Eyebrow>
+          <Eyebrow right={<span className="fit-data" style={{ fontSize: 12.5, color: THEME.gris }}>{serie.jours} derniers jours</span>}>Nutriments ciblés — aujourd'hui</Eyebrow>
           <div className="space-y-2.5">
             {CIBLES_AVANCEES.map((c) => {
               const on = !!cibles[c.id];
@@ -5745,15 +5888,15 @@ function NutritionAvancee({ app, tot, obj }) {
                       </span>
                     </button>
                     <button className="flex-1 text-left" onClick={() => { haptic(6); setOuvert(ouvert === c.id ? null : c.id); }}>
-                      <div style={{ fontSize: 13.5 }}>{c.nom}</div>
-                      <div className="fit-data" style={{ fontSize: 11, color: THEME.gris, marginTop: 2 }}>
+                      <div style={{ fontSize: 14.5 }}>{c.nom}</div>
+                      <div className="fit-data" style={{ fontSize: 12.5, color: THEME.gris, marginTop: 2 }}>
                         {n} / {serie.jours} jours · {c.dose}
                       </div>
                     </button>
                     <ChevronDown size={14} style={{ color: THEME.gris2, transform: ouvert === c.id ? "rotate(180deg)" : "none", transition: "transform .2s" }} />
                   </div>
                   {ouvert === c.id && (
-                    <div className="fit-fade mt-3 space-y-2.5" style={{ fontSize: 12.5, lineHeight: 1.55 }}>
+                    <div className="fit-fade mt-3 space-y-2.5" style={{ fontSize: 14, lineHeight: 1.55 }}>
                       <div className="pl-2.5" style={{ borderLeft: `2px solid ${C(c.couleur)}` }}>
                         <div className="fit-eyebrow" style={{ color: C(c.couleur) }}>Pour l'entraînement</div>
                         <p className="mt-1">{c.entrainement}</p>
@@ -5773,7 +5916,7 @@ function NutritionAvancee({ app, tot, obj }) {
               );
             })}
           </div>
-          <div style={{ fontSize: 11.5, color: THEME.gris2, marginTop: 10, lineHeight: 1.5 }}>
+          <div style={{ fontSize: 13, color: THEME.gris2, marginTop: 10, lineHeight: 1.5 }}>
             Cocher une case enregistre une prise, rien de plus : l'application ne dose rien et ne recommande aucun produit. Une supplémentation se décide avec un professionnel de santé, idéalement après un dosage sanguin.
           </div>
         </div>
@@ -5796,8 +5939,8 @@ function NutritionAvancee({ app, tot, obj }) {
       <div>
         <Eyebrow>Index et charge glycémiques</Eyebrow>
         <Card style={{ padding: 14 }}>
-          <div style={{ fontSize: 12.5, lineHeight: 1.55 }}>{PEDAGO_IG.texte}</div>
-          <div className="fit-data mt-3" style={{ fontSize: 11.5, color: THEME.jaune }}>{PEDAGO_IG.reperes}</div>
+          <div style={{ fontSize: 14, lineHeight: 1.55 }}>{PEDAGO_IG.texte}</div>
+          <div className="fit-data mt-3" style={{ fontSize: 13, color: THEME.jaune }}>{PEDAGO_IG.reperes}</div>
           <Pourquoi couleur="jaune" titre="Les limites de ces chiffres">
             <p>{PEDAGO_IG.nuances}</p>
             <p className="mt-2">{PEDAGO_IG.usage}</p>
@@ -5815,7 +5958,7 @@ function NutritionAvancee({ app, tot, obj }) {
                   <span className="fit-display" style={{ fontSize: 14.5 }}>{sec.titre}</span>
                   <ChevronDown size={15} style={{ color: THEME.gris2, transform: ouvert === sec.id ? "rotate(180deg)" : "none", transition: "transform .2s" }} />
                 </div>
-                <div style={{ fontSize: 12.5, color: THEME.gris, marginTop: 6, lineHeight: 1.5 }}>{sec.intro}</div>
+                <div style={{ fontSize: 14, color: THEME.gris, marginTop: 6, lineHeight: 1.5 }}>{sec.intro}</div>
               </button>
               {ouvert === sec.id && (
                 <div className="fit-fade mt-4 space-y-4">
@@ -5824,11 +5967,11 @@ function NutritionAvancee({ app, tot, obj }) {
                     return (
                       <div key={pt.t} className="pl-3" style={{ borderLeft: `2px solid ${C(pr.c)}` }}>
                         <div className="flex items-baseline justify-between gap-2 flex-wrap">
-                          <span style={{ fontSize: 13.5, fontWeight: 600 }}>{pt.t}</span>
+                          <span style={{ fontSize: 14.5, fontWeight: 600 }}>{pt.t}</span>
                           <span className="fit-eyebrow" style={{ color: C(pr.c) }}>{pr.l}</span>
                         </div>
-                        <p style={{ fontSize: 12.5, lineHeight: 1.55, marginTop: 5 }}>{pt.texte}</p>
-                        <p style={{ fontSize: 12.5, lineHeight: 1.55, marginTop: 6, color: THEME.craie, opacity: .75 }}>
+                        <p style={{ fontSize: 14, lineHeight: 1.55, marginTop: 5 }}>{pt.texte}</p>
+                        <p style={{ fontSize: 14, lineHeight: 1.55, marginTop: 6, color: THEME.craie, opacity: .75 }}>
                           <span style={{ color: THEME.gris }}>En pratique — </span>{pt.pratique}
                         </p>
                       </div>
@@ -5836,7 +5979,7 @@ function NutritionAvancee({ app, tot, obj }) {
                   })}
                   <div className="pt-2" style={{ borderTop: `1px solid ${THEME.rule}` }}>
                     <div className="fit-eyebrow mb-1">Sources</div>
-                    {sec.sources.map((x, i) => <div key={i} style={{ fontSize: 11.5, color: THEME.gris, lineHeight: 1.45 }}>{x}</div>)}
+                    {sec.sources.map((x, i) => <div key={i} style={{ fontSize: 13, color: THEME.gris, lineHeight: 1.45 }}>{x}</div>)}
                   </div>
                 </div>
               )}
@@ -5848,7 +5991,7 @@ function NutritionAvancee({ app, tot, obj }) {
           {Object.values(PREUVE).map((pr) => (
             <div key={pr.l} className="flex gap-2.5 py-1.5" style={{ borderBottom: `1px solid ${THEME.rule}` }}>
               <span className="fit-eyebrow" style={{ color: C(pr.c), minWidth: 96 }}>{pr.l}</span>
-              <span style={{ fontSize: 11.5, color: THEME.gris, lineHeight: 1.45, flex: 1 }}>{pr.d}</span>
+              <span style={{ fontSize: 13, color: THEME.gris, lineHeight: 1.45, flex: 1 }}>{pr.d}</span>
             </div>
           ))}
         </Card>
@@ -5863,10 +6006,10 @@ function NutritionAvancee({ app, tot, obj }) {
             <Card key={z.id} accent={z.couleur} style={{ padding: 14 }}>
               <div className="flex items-baseline justify-between gap-2 flex-wrap">
                 <span className="fit-display" style={{ fontSize: 14.5 }}>{z.nom}</span>
-                <span className="fit-data" style={{ fontSize: 11, color: C(z.couleur) }}>{z.pct}</span>
+                <span className="fit-data" style={{ fontSize: 12.5, color: C(z.couleur) }}>{z.pct}</span>
               </div>
-              <div className="fit-data" style={{ fontSize: 11, color: THEME.gris, marginTop: 4 }}>{z.duree} · {z.freq}</div>
-              <div style={{ fontSize: 12.5, lineHeight: 1.55, marginTop: 8 }}>{z.quoi}</div>
+              <div className="fit-data" style={{ fontSize: 12.5, color: THEME.gris, marginTop: 4 }}>{z.duree} · {z.freq}</div>
+              <div style={{ fontSize: 14, lineHeight: 1.55, marginTop: 8 }}>{z.quoi}</div>
               <Pourquoi couleur={z.couleur} titre="Ce que ça développe">
                 <p>{z.pourquoi}</p>
                 <p className="mt-2" style={{ color: THEME.jaune }}>À savoir — {z.attention}</p>
@@ -5877,8 +6020,8 @@ function NutritionAvancee({ app, tot, obj }) {
             <div className="fit-eyebrow mb-2">Règles de placement</div>
             {REGLES_CARDIO.map((x, i) => (
               <div key={i} className="py-2" style={{ borderBottom: i < REGLES_CARDIO.length - 1 ? `1px solid ${THEME.rule}` : "none" }}>
-                <div style={{ fontSize: 13, fontWeight: 600 }}>{x.r}</div>
-                <div style={{ fontSize: 12, color: THEME.gris, marginTop: 4, lineHeight: 1.5 }}>{x.d}</div>
+                <div style={{ fontSize: 14, fontWeight: 600 }}>{x.r}</div>
+                <div style={{ fontSize: 13.5, color: THEME.gris, marginTop: 4, lineHeight: 1.5 }}>{x.d}</div>
               </div>
             ))}
           </Card>
@@ -5890,7 +6033,7 @@ function NutritionAvancee({ app, tot, obj }) {
         <div className="space-y-2">
           {COMPLEMENTS.map((c) => <FicheComplement key={c.nom} c={c} />)}
         </div>
-        <div style={{ fontSize: 11.5, color: THEME.gris2, marginTop: 10, lineHeight: 1.5 }}>
+        <div style={{ fontSize: 13, color: THEME.gris2, marginTop: 10, lineHeight: 1.5 }}>
           Aucun produit ni marque n'est recommandé ici, et cette application ne touche aucune commission. Un complément ne compense jamais une alimentation, un entraînement ou un sommeil mal réglés — c'est là que se joue l'essentiel.
         </div>
       </div>
@@ -5902,11 +6045,11 @@ function NutritionAvancee({ app, tot, obj }) {
             <Card key={i} style={{ padding: 13 }}>
               <div className="flex gap-2.5">
                 <X size={15} style={{ color: THEME.rouge, flexShrink: 0, marginTop: 2 }} />
-                <div style={{ fontSize: 13, textDecoration: "line-through", opacity: .6 }}>{x.faux}</div>
+                <div style={{ fontSize: 14, textDecoration: "line-through", opacity: .6 }}>{x.faux}</div>
               </div>
               <div className="flex gap-2.5 mt-2">
                 <Check size={15} style={{ color: THEME.vert, flexShrink: 0, marginTop: 2 }} />
-                <div style={{ fontSize: 12.5, lineHeight: 1.55 }}>{x.vrai}</div>
+                <div style={{ fontSize: 14, lineHeight: 1.55 }}>{x.vrai}</div>
               </div>
             </Card>
           ))}
@@ -5984,7 +6127,7 @@ Propose 2 recettes utilisant en priorité ce qui est disponible. Réponds UNIQUE
           <div className="flex flex-wrap gap-1.5">
             {frigo.map((x, i) => (
               <button key={i} onClick={() => { haptic(); setCuisine({ ...cuisine, frigo: frigo.filter((_, j) => j !== i) }); }}
-                className="rounded-full px-3 py-2 flex items-center gap-1.5" style={{ background: THEME.surface2, border: `1px solid ${THEME.rule}`, fontSize: 12.5 }}>
+                className="rounded-full px-3 py-2 flex items-center gap-1.5" style={{ background: THEME.surface2, border: `1px solid ${THEME.rule}`, fontSize: 14 }}>
                 {x}<X size={12} style={{ color: THEME.gris2 }} />
               </button>
             ))}
@@ -5996,30 +6139,30 @@ Propose 2 recettes utilisant en priorité ce qui est disponible. Réponds UNIQUE
           <Card accent="jaune" style={{ padding: 14 }}>
             <div className="fit-eyebrow mb-1">Reste à couvrir aujourd'hui</div>
             <div className="fit-data" style={{ fontSize: 15 }}>{restant.kcal} kcal · {restant.prot} g de protéines</div>
-            <div style={{ fontSize: 12, color: THEME.gris, marginTop: 6, lineHeight: 1.45 }}>Les recettes sont classées par disponibilité dans ton frigo, puis par adéquation avec ce qu'il te reste.</div>
+            <div style={{ fontSize: 13.5, color: THEME.gris, marginTop: 6, lineHeight: 1.45 }}>Les recettes sont classées par disponibilité dans ton frigo, puis par adéquation avec ce qu'il te reste.</div>
           </Card>
 
           <Btn full variant="ghost" icon={chargeIa ? Loader2 : Refrigerator} onClick={genererIa} disabled={chargeIa || apiEtat === "hs"}>
             {chargeIa ? "Le coach compose…" : "Générer 2 recettes sur mesure"}
           </Btn>
-          {ia === "erreur" && <div style={{ fontSize: 12.5, color: THEME.jaune }}>Réponse illisible. Relance la génération.</div>}
+          {ia === "erreur" && <div style={{ fontSize: 14, color: THEME.jaune }}>Réponse illisible. Relance la génération.</div>}
           {Array.isArray(ia) && ia.map((r, i) => (
             <Card key={i} accent="bleu" style={{ padding: 14 }}>
               <div className="flex items-baseline justify-between">
                 <span className="fit-display" style={{ fontSize: 15 }}>{r.nom}</span>
-                <span className="fit-data" style={{ fontSize: 11, color: THEME.gris }}>{r.temps} min · {r.difficulte}</span>
+                <span className="fit-data" style={{ fontSize: 12.5, color: THEME.gris }}>{r.temps} min · {r.difficulte}</span>
               </div>
-              <div className="fit-data mt-1.5" style={{ fontSize: 11.5, color: THEME.jaune }}>
+              <div className="fit-data mt-1.5" style={{ fontSize: 13, color: THEME.jaune }}>
                 ≈ {r.nutrition?.kcal} kcal · P {r.nutrition?.prot} · G {r.nutrition?.gluc} · L {r.nutrition?.lip}
               </div>
               <div className="mt-2.5">
                 {(r.ingredients || []).map((x, j) => <Ligne key={j} g={x.nom} d={`${x.grammes} g`} />)}
               </div>
               <ol className="mt-2.5 space-y-1.5">
-                {(r.etapes || []).map((e, j) => <li key={j} style={{ fontSize: 12.5, lineHeight: 1.5, color: THEME.craie, opacity: .9 }}>{j + 1}. {e}</li>)}
+                {(r.etapes || []).map((e, j) => <li key={j} style={{ fontSize: 14, lineHeight: 1.5, color: THEME.craie, opacity: .9 }}>{j + 1}. {e}</li>)}
               </ol>
-              {r.substitutions && <div style={{ fontSize: 12, color: THEME.gris, marginTop: 8, lineHeight: 1.45 }}>Substitutions — {r.substitutions}</div>}
-              <div style={{ fontSize: 11, color: THEME.gris2, marginTop: 8 }}>Valeurs générées : ordre de grandeur, à recouper si la précision compte.</div>
+              {r.substitutions && <div style={{ fontSize: 13.5, color: THEME.gris, marginTop: 8, lineHeight: 1.45 }}>Substitutions — {r.substitutions}</div>}
+              <div style={{ fontSize: 12.5, color: THEME.gris2, marginTop: 8 }}>Valeurs générées : ordre de grandeur, à recouper si la précision compte.</div>
             </Card>
           ))}
 
@@ -6030,14 +6173,14 @@ Propose 2 recettes utilisant en priorité ce qui est disponible. Réponds UNIQUE
                   {r.manque.length === 0 ? "Tout est dans ton frigo" : `${r.manque.length} ingrédient${r.manque.length > 1 ? "s" : ""} à acheter`}
                 </div>
                 <div className="fit-display" style={{ fontSize: 18, lineHeight: 1.1, marginTop: 7, minHeight: 40 }}>{r.nom}</div>
-                <div className="fit-data" style={{ fontSize: 24, marginTop: 12 }}>{r.nut.kcal}<span style={{ fontSize: 11, color: THEME.gris }}> kcal</span></div>
+                <div className="fit-data" style={{ fontSize: 24, marginTop: 12 }}>{r.nut.kcal}<span style={{ fontSize: 12.5, color: THEME.gris }}> kcal</span></div>
                 <div className="flex gap-3 mt-2">
                   {[["P", r.nut.prot, "blanc"], ["G", r.nut.gluc, "jaune"], ["L", r.nut.lip, "rouge"]].map(([l, v, c]) => (
                     <div key={l}><span className="fit-eyebrow" style={{ color: C(c) }}>{l}</span>
-                      <span className="fit-data" style={{ fontSize: 12, marginLeft: 4 }}>{v}</span></div>
+                      <span className="fit-data" style={{ fontSize: 13.5, marginLeft: 4 }}>{v}</span></div>
                   ))}
                 </div>
-                <div className="fit-data mt-3" style={{ fontSize: 11, color: THEME.gris }}>{r.temps} min · {r.diff}</div>
+                <div className="fit-data mt-3" style={{ fontSize: 12.5, color: THEME.gris }}>{r.temps} min · {r.diff}</div>
               </CarteVerre>
             ))} />
           <div className="space-y-2.5">
@@ -6065,19 +6208,19 @@ function CarteRecette({ r, foods, ajouterItem, cuisine, setCuisine }) {
       <button className="w-full text-left" onClick={() => { haptic(6); setOpen(!open); }}>
         <div className="flex items-baseline justify-between gap-3">
           <span className="fit-display" style={{ fontSize: 14.5 }}>{r.nom}</span>
-          <span className="fit-data" style={{ fontSize: 11, color: THEME.gris, whiteSpace: "nowrap" }}>{r.temps} min</span>
+          <span className="fit-data" style={{ fontSize: 12.5, color: THEME.gris, whiteSpace: "nowrap" }}>{r.temps} min</span>
         </div>
-        <div className="fit-data mt-1" style={{ fontSize: 11.5, color: THEME.gris }}>
+        <div className="fit-data mt-1" style={{ fontSize: 13, color: THEME.gris }}>
           {r.nut.kcal} kcal · P {r.nut.prot} · G {r.nut.gluc} · L {r.nut.lip} · F {r.nut.fibres}
         </div>
         {r.manque.length > 0
-          ? <div style={{ fontSize: 11.5, color: THEME.jaune, marginTop: 5 }}>Manque : {r.manque.join(", ")}</div>
-          : <div style={{ fontSize: 11.5, color: THEME.vert, marginTop: 5 }}>Tout est dans ton frigo</div>}
+          ? <div style={{ fontSize: 13, color: THEME.jaune, marginTop: 5 }}>Manque : {r.manque.join(", ")}</div>
+          : <div style={{ fontSize: 13, color: THEME.vert, marginTop: 5 }}>Tout est dans ton frigo</div>}
       </button>
       {open && (
         <div className="fit-fade mt-3 space-y-3">
           <div>{r.ing.map(([n, g], i) => <Ligne key={i} g={n.includes("|") ? n.split("|")[0] : n} d={`${g} g`} />)}</div>
-          <ol className="space-y-1.5">{r.etapes.map((e, i) => <li key={i} style={{ fontSize: 12.5, lineHeight: 1.5, opacity: .9 }}>{i + 1}. {e}</li>)}</ol>
+          <ol className="space-y-1.5">{r.etapes.map((e, i) => <li key={i} style={{ fontSize: 14, lineHeight: 1.5, opacity: .9 }}>{i + 1}. {e}</li>)}</ol>
           <div className="flex gap-2">
             <Btn small full onClick={logger} icon={Plus}>Logger au déjeuner</Btn>
             <Btn small variant="ghost" icon={Star} onClick={() => setCuisine({ ...cuisine, favoris: fav ? cuisine.favoris.filter((x) => x !== r.id) : [...(cuisine.favoris || []), r.id] })}>
@@ -6100,7 +6243,7 @@ function CarteRecette({ r, foods, ajouterItem, cuisine, setCuisine }) {
 
 function Entrainement({ app }) {
   const { profil, setProfil, entrainement, setEntrainement } = app;
-  const [onglet, setOnglet] = useState("programme");
+  const [onglet, setOnglet] = useState(app.sousEcran.current || "programme");
   // Changer d'onglet ou fermer l'application démonte cet écran : la séance
   // repart de son brouillon au lieu d'être perdue.
   const [enCours, setEnCours] = useState(() => {
@@ -6123,18 +6266,18 @@ function Entrainement({ app }) {
 
   const splitsDispo = SPLITS.filter((s) => s.freq === profil.frequence);
 
-  if (enCours) return <SeanceEnCours depart={enCours} app={app} fermer={() => setEnCours(null)} />;
+  if (enCours) return <SeanceEnCours depart={enCours} app={app} fermer={() => { setEnCours(null); window.scrollTo(0, 0); }} />;
+
+  const suite = prochaineSeance(entrainement);
+  const ouvrir = (rang) => setEnCours(departSeance(prog, rang));
 
   return (
     <div className="pb-6">
-      <div className="px-5 pt-2">
-        <Segmented cols={4} value={onglet} onChange={setOnglet} options={[
-          { v: "programme", l: "Programme" }, { v: "progression", l: "Suivi" },
-          { v: "muscles", l: "Muscles" }, { v: "exos", l: "Exercices" }]} />
-      </div>
+      <TeteEcran titre="Séances" value={onglet} onChange={setOnglet} options={[
+        { v: "programme", l: "Ma semaine" }, { v: "exos", l: "Exercices" }, { v: "muscles", l: "Muscles" }]} />
 
       {onglet === "programme" && (
-        <div className="px-5 pt-5 space-y-5">
+        <div className="px-5 pt-4 space-y-8">
           {enPause && (
             <Card accent="jaune" style={{ padding: 14 }}>
               <div className="fit-eyebrow" style={{ color: THEME.jaune }}>Séance non terminée</div>
@@ -6152,23 +6295,49 @@ function Entrainement({ app }) {
           {prog && (
             <>
               <div>
-                <div className="fit-eyebrow">{obj.nom} · {prog.frequence} séances/semaine</div>
-                <h2 className="fit-display" style={{ fontSize: 24, lineHeight: 1.1, marginTop: 4 }}>{prog.splitNom}</h2>
-                <div className="fit-data mt-1.5" style={{ fontSize: 11.5, color: prog.deload ? THEME.vert : THEME.gris }}>
-                  Semaine {prog.semaine}{prog.deload ? " — décharge" : ""} · méthode {METHODES[prog.methode]?.court || "standard"}
+                <div className="fit-display" style={{ fontSize: 22, lineHeight: 1.12 }}>{prog.splitNom}</div>
+                <div style={{ fontSize: 15, color: prog.deload ? THEME.vert : THEME.gris, marginTop: 4, lineHeight: 1.45 }}>
+                  Semaine {prog.semaine}{prog.deload ? ", décharge" : ""}. {prog.frequence} séances, objectif {obj.nom.toLowerCase()}, méthode {(METHODES[prog.methode]?.court || "standard").toLowerCase()}.
                 </div>
-                <Pourquoi couleur={obj.couleur} titre="Pourquoi ce split">{prog.pourquoiSplit}</Pourquoi>
-                {METHODES[prog.methode] && (
-                  <Pourquoi couleur="jaune" titre={`Méthode — ${METHODES[prog.methode].nom}`}>
-                    <p>{METHODES[prog.methode].quoi}</p>
-                    <p className="mt-2" style={{ color: THEME.gris }}>{METHODES[prog.methode].quand}</p>
-                  </Pourquoi>
-                )}
-                <Pourquoi couleur={obj.couleur} titre={`La logique ${obj.nom.toLowerCase()}`}>
-                  <p>{obj.logique}</p>
-                  <p className="mt-2">{obj.comparaison}</p>
-                  <p className="mt-2" style={{ color: THEME.gris }}>{obj.frequenceMouvement}</p>
-                </Pourquoi>
+              </div>
+
+              {/* La semaine d'un seul regard : la prochaine séance est ouverte, les autres tiennent en une ligne. */}
+              <div className="space-y-2" style={{ marginTop: 18 }}>
+                {prog.seances.map((sc, i) => {
+                  const faite = seanceFaite(entrainement, sc, i);
+                  const noms = sc.exos.map((e) => exById(e.exId)?.nom).filter(Boolean);
+                  if (suite?.rang === i) return (
+                    <div key={i} className="p-5" style={{ background: DISQUE.rouge.fond, color: DISQUE.rouge.encre, borderRadius: 24 }}>
+                      <div className="fit-display" style={{ fontSize: 30, lineHeight: 1.04 }}>{sc.nom}</div>
+                      <ul style={{ fontSize: 15, lineHeight: 1.6, marginTop: 8 }}>
+                        {noms.map((n, k) => <li key={k} className="flex justify-between gap-3"><span>{n}</span><span className="fit-data whitespace-nowrap">{sc.exos[k].series} × {sc.exos[k].reps[0]}-{sc.exos[k].reps[1]}</span></li>)}
+                      </ul>
+                      <button disabled={!!enPause} onClick={() => { haptic(14); ouvrir(i); }} className="fit-tap w-full flex items-center justify-center gap-2 mt-4"
+                        style={{ background: "#fff", color: "#101314", borderRadius: 14, minHeight: 54, fontSize: 17, fontWeight: 720, opacity: enPause ? 0.5 : 1 }}>
+                        <Play size={18} fill="currentColor" />Commencer
+                      </button>
+                    </div>
+                  );
+                  return (
+                    <Card key={i} style={{ padding: "12px 12px 12px 16px" }}>
+                      <div className="flex items-center gap-3">
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2">
+                            {faite && <Check size={17} strokeWidth={3} aria-label="Terminée" style={{ color: THEME.vert, flexShrink: 0 }} />}
+                            <span className="fit-display" style={{ fontSize: 17, lineHeight: 1.15 }}>{sc.nom}</span>
+                          </div>
+                          <div style={{ fontSize: 13.5, color: THEME.gris, marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{noms.join(", ")}</div>
+                        </div>
+                        <Btn small variant="ghost" disabled={!!enPause} onClick={() => ouvrir(i)}>{faite ? "Refaire" : "Lancer"}</Btn>
+                      </div>
+                    </Card>
+                  );
+                })}
+              <div className="pt-2">
+                <Btn full variant={suite ? "ghost" : "primary"} icon={ChevronRight} onClick={() => {
+                  setEntrainement({ ...entrainement, programme: genererProgramme(profil, prog.splitId, prog.semaine + 1, prog, entrainement.cycle) }); haptic(14);
+                }}>Passer à la semaine {prog.semaine + 1}</Btn>
+              </div>
               </div>
 
               {prog.adaptation && (
@@ -6191,42 +6360,28 @@ function Entrainement({ app }) {
 
               <PlanCycle app={app} />
 
-              <Carrousel titre="Ta semaine" sousTitre={`${prog.frequence} séances · ${METHODES[prog.methode]?.court || "standard"}`} largeur={244}
-                enfants={prog.seances.map((sc, i) => {
-                  const faite = entrainement.seances.some((x) => x.jourKey === sc.jourKey && x.semaine === prog.semaine && (x.rang == null || x.rang === i));
-                  const premier = exById(sc.exos[0]?.exId);
-                  return (
-                    <CarteVerre key={i} accent={faite ? "vert" : obj.couleur} style={{ padding: 0 }}>
-                      <div style={{ padding: "14px 16px 0" }}>
-                        <div className="flex items-center justify-between">
-                          <span className="fit-eyebrow" style={{ color: faite ? THEME.vert : C(obj.couleur) }}>
-                            {faite ? "Terminée" : `Séance ${i + 1}`}
-                          </span>
-                          <span className="fit-data" style={{ fontSize: 11, color: THEME.gris }}>{sc.exos.length} exos</span>
-                        </div>
-                        <div className="fit-display" style={{ fontSize: 19, lineHeight: 1.08, marginTop: 6 }}>{sc.nom}</div>
-                      </div>
-                      {premier && <div style={{ padding: "6px 10px 0" }}><AnimExecution pattern={premier.pattern} hauteur={118} legende={premier.nom} /></div>}
-                      <div style={{ padding: "8px 16px 16px" }}>
-                        <div className="fit-data" style={{ fontSize: 11, color: THEME.gris, lineHeight: 1.5, minHeight: 30 }}>
-                          {sc.exos.map((e) => exById(e.exId)?.nom).filter(Boolean).slice(0, 3).join(" · ")}{sc.exos.length > 3 ? ` +${sc.exos.length - 3}` : ""}
-                        </div>
-                        <Btn small full disabled={!!enPause} onClick={() => setEnCours({
-                          seance: { ...sc, semaine: prog.semaine, deload: !!prog.deload, rang: i, splitId: prog.splitId }, idx: 0, logs: {}, notes: "", date: todayKey() })} icon={Play} style={{ marginTop: 10 }}>
-                          {faite ? "Refaire" : "Lancer"}
-                        </Btn>
-                      </div>
-                    </CarteVerre>
-                  );
-                })} />
+              <div>
+                <Eyebrow>Comprendre ce programme</Eyebrow>
+                <Pourquoi couleur={obj.couleur} titre="Pourquoi ce split">{prog.pourquoiSplit}</Pourquoi>
+                {METHODES[prog.methode] && (
+                  <Pourquoi couleur="jaune" titre={`Méthode — ${METHODES[prog.methode].nom}`}>
+                    <p>{METHODES[prog.methode].quoi}</p>
+                    <p className="mt-2" style={{ color: THEME.gris }}>{METHODES[prog.methode].quand}</p>
+                  </Pourquoi>
+                )}
+                <Pourquoi couleur={obj.couleur} titre={`La logique ${obj.nom.toLowerCase()}`}>
+                  <p>{obj.logique}</p>
+                  <p className="mt-2">{obj.comparaison}</p>
+                  <p className="mt-2" style={{ color: THEME.gris }}>{obj.frequenceMouvement}</p>
+                </Pourquoi>
+              </div>
 
               <div>
                 <Eyebrow>Conseils sur cet objectif</Eyebrow>
                 <Card style={{ padding: 14 }}>
                   {obj.conseils.map((c, i) => (
                     <div key={i} className="flex gap-2.5 py-1.5" style={{ borderBottom: i < obj.conseils.length - 1 ? `1px solid ${THEME.rule}` : "none" }}>
-                      <span className="fit-data" style={{ fontSize: 11, color: C(obj.couleur), paddingTop: 2 }}>{String(i + 1).padStart(2, "0")}</span>
-                      <span style={{ fontSize: 12.5, lineHeight: 1.5 }}>{c}</span>
+                      <span style={{ fontSize: 14.5, lineHeight: 1.5 }}>{c}</span>
                     </div>
                   ))}
                 </Card>
@@ -6249,18 +6404,12 @@ function Entrainement({ app }) {
                 </div>
               </div>
 
-              <div className="flex gap-2">
-                <Btn full variant="ghost" icon={RotateCcw} onClick={() => {
-                  setEntrainement({ ...entrainement, programme: genererProgramme(profil, prog.splitId, prog.semaine + 1, prog, entrainement.cycle) }); haptic(14);
-                }}>Passer à la semaine {prog.semaine + 1}</Btn>
-              </div>
             </>
           )}
           {!prog && <Vide icone={Dumbbell} titre="Pas encore de programme." action="Générer" onAction={() => generer()} />}
         </div>
       )}
 
-      {onglet === "progression" && <Progression app={app} />}
       {onglet === "muscles" && <Anatomie app={app} />}
       {onglet === "exos" && <BaseExercices profil={profil} />}
     </div>
@@ -6275,14 +6424,14 @@ function FriseCycle({ semaines, courante = -1 }) {
       <div className="flex items-end gap-1" style={{ height: 54 }} role="img"
         aria-label={`Plan de ${semaines.length} semaines${courante >= 0 ? `, semaine ${courante + 1} en cours` : ""}`}>
         {semaines.map((x, i) => (
-          <span key={i} className="flex-1 rounded-sm" style={{ height: `${Math.round((x.volume + x.plus * 0.12) * 72)}%`, background: C(PHASES[x.phase].couleur),
+          <span key={i} className="flex-1 rounded-sm" style={{ height: `${Math.round((x.volume + x.plus * 0.12) * 72)}%`, background: DISQUE[PHASES[x.phase].couleur]?.fond,
             opacity: courante >= 0 && i < courante ? 0.3 : 1, outline: i === courante ? `2px solid ${THEME.craie}` : "none", outlineOffset: 2 }} />
         ))}
       </div>
       <div className="flex flex-wrap gap-x-3 gap-y-1 mt-3">
         {Object.entries(PHASES).filter(([k]) => semaines.some((x) => x.phase === k)).map(([k, ph]) => (
-          <span key={k} className="flex items-center gap-1.5" style={{ fontSize: 11.5, color: THEME.gris }}>
-            <span style={{ width: 8, height: 8, borderRadius: 2, background: C(ph.couleur) }} />{ph.nom}
+          <span key={k} className="flex items-center gap-1.5" style={{ fontSize: 13, color: THEME.gris }}>
+            <span style={{ width: 8, height: 8, borderRadius: 2, background: DISQUE[ph.couleur]?.fond }} />{ph.nom}
           </span>
         ))}
       </div>
@@ -6314,7 +6463,7 @@ function PlanCycle({ app }) {
       <Segmented cols={4} value={duree} onChange={setDuree} options={DUREES_CYCLE.map((n) => ({ v: n, l: `${n} sem.` }))} />
       <FriseCycle semaines={apercu} />
       <div>
-        <div style={{ fontSize: 12.5, color: THEME.gris, marginBottom: 6 }}>Point faible à prioriser (facultatif) : une série de plus par exercice.</div>
+        <div style={{ fontSize: 14, color: THEME.gris, marginBottom: 6 }}>Point faible à prioriser (facultatif) : une série de plus par exercice.</div>
         <div className="flex flex-wrap gap-1.5">{GROUPES_PRIORITE.map((g) => <Chip key={g} actif={priorite === g} onClick={() => setPriorite(priorite === g ? null : g)}>{g}</Chip>)}</div>
       </div>
       <Btn full icon={Play} onClick={demarrer}>Démarrer ce plan</Btn>
@@ -6325,7 +6474,7 @@ function PlanCycle({ app }) {
   if (!cycle) return (
     <Card style={{ padding: 14 }}>
       <div className="fit-display" style={{ fontSize: 17 }}>Planifier sur plusieurs semaines</div>
-      <div style={{ fontSize: 12.5, color: THEME.gris, marginTop: 6, lineHeight: 1.5 }}>Des blocs qui alternent volume et charges lourdes, ajustés selon tes performances et toujours avec ton accord.</div>
+      <div style={{ fontSize: 14, color: THEME.gris, marginTop: 6, lineHeight: 1.5 }}>Des blocs qui alternent volume et charges lourdes, ajustés selon tes performances et toujours avec ton accord.</div>
       {ouvert ? choix : <Btn small variant="ghost" icon={Calendar} onClick={() => setOuvert(true)} style={{ marginTop: 10 }}>Choisir une durée</Btn>}
     </Card>
   );
@@ -6338,12 +6487,12 @@ function PlanCycle({ app }) {
         <div className="fit-display" style={{ fontSize: 17 }}>Plan terminé</div>
         {bilan.length ? bilan.map((b) => (
           <div key={b.exId} className="py-2" style={{ borderTop: `1px solid ${THEME.rule}`, marginTop: 6 }}>
-            <div className="flex items-baseline justify-between gap-3"><span style={{ fontSize: 13 }}>{exById(b.exId).nom}</span>
-              <span className="fit-data" style={{ fontSize: 13, color: b.pct > SEUIL_TENDANCE ? THEME.vert : THEME.gris, whiteSpace: "nowrap" }}>{b.pct >= 0 ? "+" : "−"}{Math.abs(b.pct).toFixed(1).replace(".", ",")} %</span></div>
-            <div className="fit-data" style={{ fontSize: 11.5, color: THEME.gris, marginTop: 2 }}>{b.debut.charge} kg × {b.debut.reps} au départ, {b.fin.charge} kg × {b.fin.reps} à la fin</div>
+            <div className="flex items-baseline justify-between gap-3"><span style={{ fontSize: 14 }}>{exById(b.exId).nom}</span>
+              <span className="fit-data" style={{ fontSize: 14, color: b.pct > SEUIL_TENDANCE ? THEME.vert : THEME.gris, whiteSpace: "nowrap" }}>{b.pct >= 0 ? "+" : "−"}{Math.abs(b.pct).toFixed(1).replace(".", ",")} %</span></div>
+            <div className="fit-data" style={{ fontSize: 13, color: THEME.gris, marginTop: 2 }}>{b.debut.charge} kg × {b.debut.reps} au départ, {b.fin.charge} kg × {b.fin.reps} à la fin</div>
           </div>
-        )) : <div style={{ fontSize: 12.5, color: THEME.gris, marginTop: 6 }}>Pas assez de séances enregistrées pour comparer le début et la fin.</div>}
-        {bilan.length > 0 && <div style={{ fontSize: 11.5, color: THEME.gris, marginTop: 6, lineHeight: 1.5 }}>Évolution du maximum estimé, calculée sur toutes les séances. En dessous de {String(SEUIL_TENDANCE).replace(".", ",")} %, l'écart peut venir du hasard.</div>}
+        )) : <div style={{ fontSize: 14, color: THEME.gris, marginTop: 6 }}>Pas assez de séances enregistrées pour comparer le début et la fin.</div>}
+        {bilan.length > 0 && <div style={{ fontSize: 13, color: THEME.gris, marginTop: 6, lineHeight: 1.5 }}>Évolution du maximum estimé, calculée sur toutes les séances. En dessous de {String(SEUIL_TENDANCE).replace(".", ",")} %, l'écart peut venir du hasard.</div>}
         {ouvert ? choix : <div className="flex gap-2 mt-3"><Btn small onClick={() => setOuvert(true)}>Nouveau plan</Btn><Btn small variant="ghost" onClick={arreter}>Continuer sans plan</Btn></div>}
       </Card>
     );
@@ -6357,12 +6506,12 @@ function PlanCycle({ app }) {
     <Card accent={ph?.couleur} style={{ padding: 14 }}>
       <div className="fit-eyebrow" style={{ color: ph ? C(ph.couleur) : THEME.gris }}>{s ? `Semaine ${i + 1} sur ${cycle.semaines.length}` : "Le plan commence la semaine prochaine"}</div>
       <div className="fit-display" style={{ fontSize: 19, marginTop: 4 }}>{ph ? ph.nom : `Plan de ${cycle.semaines.length} semaines`}</div>
-      {ph && <div style={{ fontSize: 12.5, color: THEME.gris, margin: "4px 0 12px", lineHeight: 1.5 }}>{ph.quoi}{cycle.priorite ? ` Priorité : ${cycle.priorite.toLowerCase()}.` : ""}</div>}
+      {ph && <div style={{ fontSize: 14, color: THEME.gris, margin: "4px 0 12px", lineHeight: 1.5 }}>{ph.quoi}{cycle.priorite ? ` Priorité : ${cycle.priorite.toLowerCase()}.` : ""}</div>}
       <div style={{ marginTop: ph ? 0 : 12 }}><FriseCycle semaines={cycle.semaines} courante={s ? i : -1} /></div>
-      {cycle.objectif !== objectif && <div style={{ fontSize: 12.5, color: THEME.jaune, marginTop: 10, lineHeight: 1.5 }}>Ton objectif a changé depuis le départ de ce plan. Arrête-le et crées-en un nouveau pour qu'il corresponde.</div>}
+      {cycle.objectif !== objectif && <div style={{ fontSize: 14, color: THEME.jaune, marginTop: 10, lineHeight: 1.5 }}>Ton objectif a changé depuis le départ de ce plan. Arrête-le et crées-en un nouveau pour qu'il corresponde.</div>}
 
       {point && (
-        <div className="mt-4 space-y-2.5" style={{ borderTop: `1px solid ${THEME.rule}`, paddingTop: 12, fontSize: 12.5, lineHeight: 1.5 }}>
+        <div className="mt-4 space-y-2.5" style={{ borderTop: `1px solid ${THEME.rule}`, paddingTop: 12, fontSize: 14, lineHeight: 1.5 }}>
           <div className="fit-eyebrow">Point de la semaine</div>
           {point.observe.length > 0 && <div><div style={{ color: THEME.gris }}>Observé</div>{point.observe.slice(0, 3).map((o) => <p key={o}>{o}</p>)}
             {point.observe.length > 3 && <details><summary style={{ color: THEME.gris, cursor: "pointer", padding: "6px 0" }}>{point.observe.length - 3} autre{point.observe.length > 4 ? "s" : ""} mesure{point.observe.length > 4 ? "s" : ""}</summary>{point.observe.slice(3).map((o) => <p key={o}>{o}</p>)}</details>}</div>}
@@ -6374,14 +6523,14 @@ function PlanCycle({ app }) {
       )}
       {cycle.journal.length > 0 && (
         <Pourquoi titre={`Décisions prises (${cycle.journal.length})`}>
-          {cycle.journal.map((x, k) => <p key={k} className="py-1" style={{ fontSize: 12.5 }}><span style={{ color: THEME.gris }}>{dateFr(x.date)} · </span>{x.texte} {x.accepte ? "Appliqué." : "Refusé."}</p>)}
+          {cycle.journal.map((x, k) => <p key={k} className="py-1" style={{ fontSize: 14 }}><span style={{ color: THEME.gris }}>{dateFr(x.date)} · </span>{x.texte} {x.accepte ? "Appliqué." : "Refusé."}</p>)}
         </Pourquoi>
       )}
       <Preuves ids={["periodisation", "autoregulation", "decharge"]} />
       {arret ? (
-        <div className="flex items-center gap-2 mt-3 flex-wrap"><span style={{ fontSize: 12.5 }}>Arrêter le plan ? Tes séances restent.</span>
+        <div className="flex items-center gap-2 mt-3 flex-wrap"><span style={{ fontSize: 14 }}>Arrêter le plan ? Tes séances restent.</span>
           <Btn small onClick={arreter}>Arrêter</Btn><Btn small variant="ghost" onClick={() => setArret(false)}>Annuler</Btn></div>
-      ) : <button onClick={() => setArret(true)} className="fit-tap mt-2" style={{ fontSize: 12.5, color: THEME.gris, textDecoration: "underline", textUnderlineOffset: 3 }}>Arrêter le plan</button>}
+      ) : <button onClick={() => setArret(true)} className="fit-tap mt-2" style={{ fontSize: 14, color: THEME.gris, textDecoration: "underline", textUnderlineOffset: 3 }}>Arrêter le plan</button>}
     </Card>
   );
 }
@@ -6411,7 +6560,7 @@ function SheetRemplacement({ open, onClose, exo, app, exclus, onChoisir }) {
   return (
     <Sheet open={open} onClose={onClose} titre="Remplacer l'exercice">
       <Segmented cols={2} value={duree} onChange={setDuree} options={[{ v: "jour", l: "Cette séance" }, { v: "programme", l: "Tout le programme" }]} />
-      <div style={{ fontSize: 12, color: THEME.gris, margin: "10px 0 14px", lineHeight: 1.5 }}>
+      <div style={{ fontSize: 13.5, color: THEME.gris, margin: "10px 0 14px", lineHeight: 1.5 }}>
         {duree === "jour" ? "Machine prise ou gêne passagère : ton programme ne change pas." : "Le nouvel exercice prend cette place chaque semaine, pour que ta progression s'y construise."}
       </div>
       <div className="space-y-2">
@@ -6419,9 +6568,9 @@ function SheetRemplacement({ open, onClose, exo, app, exclus, onChoisir }) {
           const der = (hist[e.id] || []).at(-1);
           return (
             <button key={e.id} onClick={() => { haptic(14); onChoisir(e.id, duree === "programme"); }} className="fit-tap w-full text-left rounded-xl px-3 py-3"
-              style={{ background: THEME.surface, border: `1px solid ${THEME.rule}` }}>
+              style={{ background: THEME.surface }}>
               <div style={{ fontSize: 14, fontWeight: 600 }}>{e.nom}</div>
-              <div className="fit-data" style={{ fontSize: 11, color: THEME.gris, marginTop: 3 }}>
+              <div className="fit-data" style={{ fontSize: 12.5, color: THEME.gris, marginTop: 3 }}>
                 {e.groupe} · {der ? `dernière fois ${der.charge} kg × ${der.reps}` : "jamais fait"}
               </div>
             </button>
@@ -6527,72 +6676,122 @@ function SeanceEnCours({ depart, app, fermer }) {
     haptic(30); fermer();
   };
 
+  const { setPleinEcran, aller } = app;
+  useEffect(() => { setPleinEcran(true); return () => setPleinEcran(false); }, [setPleinEcran]);
+  useLayoutEffect(() => { window.scrollTo(0, 0); }, [idx]);
+  const complet = series.length >= ex.series;
+  const saisir = !complet || enPlus === ex.exId;
+  const dernier = idx === seance.exos.length - 1;
+  const pas = exo.materiel === "halteres" ? 2 : 2.5;
+  const duree = (n) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
+
   return (
-    <div className="pb-8">
-      <div className="px-5 pt-2 flex items-center justify-between">
-        <button onClick={quitter} className="fit-tap flex items-center gap-1" style={{ color: THEME.gris, fontSize: 13 }}><ChevronLeft size={16} />Quitter</button>
-        <span className="fit-data" style={{ fontSize: 11, color: THEME.gris }}>{idx + 1} / {seance.exos.length}</span>
+    <div style={{ paddingBottom: `calc(${repos != null ? 196 : 108}px + env(safe-area-inset-bottom))` }}>
+      <div className="sticky top-0 z-30" style={{ background: THEME.noir, paddingTop: "env(safe-area-inset-top)", marginTop: "calc(-1 * env(safe-area-inset-top))" }}>
+        <div className="px-5 flex items-center justify-between" style={{ height: 48 }}>
+          <button onClick={() => aller("dashboard")} className="fit-tap flex items-center gap-1" style={{ fontSize: 15, fontWeight: 600 }}><ChevronDown size={18} />Réduire</button>
+          <span className="fit-data" style={{ fontSize: 14, color: THEME.gris }}>{idx + 1} sur {seance.exos.length}</span>
+          <button onClick={quitter} className="fit-tap" style={{ fontSize: 15, fontWeight: 600, color: THEME.gris }}>Quitter</button>
+        </div>
+        {/* Un segment par exercice : on voit l'avancée et on saute où l'on veut. */}
+        <div className="flex px-5" style={{ gap: 5 }}>
+          {seance.exos.map((e, i) => {
+            const n = (logs[e.exId] || []).length;
+            return (
+              <button key={i} onClick={() => { haptic(6); setIdx(i); setRecord(null); }} aria-current={i === idx ? "step" : undefined} className="flex-1 flex items-start" style={{ height: 28, paddingTop: 4 }}
+                aria-label={`Exercice ${i + 1} : ${exById(e.exId)?.nom}, ${n} série${n > 1 ? "s" : ""} sur ${e.series}`}>
+                <span className="block w-full overflow-hidden" style={{ height: i === idx ? 10 : 6, marginTop: i === idx ? 0 : 2, borderRadius: 3, background: THEME.surface2, boxShadow: i === idx ? `0 0 0 1.5px ${THEME.craie}` : "none" }}>
+                  <span className="block" style={{ height: "100%", width: `${Math.min(100, (n / e.series) * 100)}%`, background: DISQUE.rouge.fond, transition: "width .3s" }} />
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {record && (
-        <div className="px-5 pt-4">
-          <Card accent="rouge" style={{ padding: 13 }}>
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <div className="fit-eyebrow" style={{ color: THEME.rouge }}>Record battu</div>
-                <div style={{ fontSize: 12.5, marginTop: 5, lineHeight: 1.5 }}>{record.texte}</div>
-              </div>
-              <button onClick={() => setRecord(null)} className="fit-tap flex items-start justify-center"
-                aria-label="Masquer le record" style={{ color: THEME.gris2, minWidth: 26, minHeight: 26 }}><X size={15} /></button>
-            </div>
-          </Card>
+      <div className="px-5 pt-1">
+        <h2 className="fit-display" style={{ fontSize: 29, lineHeight: 1.05 }}>{exo.nom}</h2>
+        <div className="fit-data" style={{ fontSize: 15, color: THEME.gris, marginTop: 6, lineHeight: 1.45 }}>
+          {ex.series} séries de {ex.reps[0]} à {ex.reps[1]} {ex.unite === "s" ? "secondes" : "répétitions"}, RPE {ex.rpe[0]}-{ex.rpe[1]}, repos {duree(ex.repos)}
+          {ex.tempo && ex.tempo.code !== "—" && <>, tempo {ex.tempo.code}</>}
         </div>
-      )}
-
-      {repos != null && (
-        <div className="px-5 pt-4">
-          <Card accent={obj.couleur} style={{ padding: 16 }}>
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="fit-eyebrow">Repos</div>
-                <div className="fit-display" style={{ fontSize: 40, lineHeight: 1 }} aria-hidden="true">
-                  {Math.floor(repos / 60)}:{String(repos % 60).padStart(2, "0")}
-                </div>
-                {/* Annonce vocale à chaque palier, sans réciter chaque seconde */}
-                <div className="sr-only" role="timer" aria-live="polite" aria-atomic="true">
-                  {repos > 60 ? `${Math.ceil(repos / 60)} minutes de repos restantes`
-                    : repos > 10 ? `${Math.ceil(repos / 10) * 10} secondes de repos restantes`
-                    : `${repos} secondes`}
-                </div>
-              </div>
-              <div className="flex gap-2">
-                <Btn small variant="ghost" onClick={() => setRepos((repos || 0) + 30)}>+30 s</Btn>
-                <Btn small variant="ghost" onClick={() => setRepos(null)}>Passer</Btn>
-              </div>
-            </div>
-            <Pourquoi couleur={obj.couleur} titre="Pourquoi ce temps de repos">{ex.pourquoiRepos}</Pourquoi>
-            <Preuves ids={["repos"]} />
-          </Card>
-        </div>
-      )}
-
-      <div className="px-5 pt-5">
-        <div className="fit-eyebrow" style={{ color: C(obj.couleur) }}>{ROLE_LABEL[ex.role]} · {exo.groupe}</div>
-        <h2 className="fit-display" style={{ fontSize: 26, lineHeight: 1.08, marginTop: 4 }}>{exo.nom}</h2>
-        <button onClick={() => { haptic(6); setEchange(true); }} className="fit-tap flex items-center gap-1.5" style={{ color: THEME.gris, fontSize: 12.5 }}>
-          <RotateCcw size={13} />Remplacer cet exercice
-        </button>
         <SheetRemplacement open={echange} onClose={fermerEchange} exo={exo} app={app} exclus={idsSeance} onChoisir={remplacer} />
-        <div className="fit-data mt-2" style={{ fontSize: 13 }}>
-          {ex.series} × {ex.reps[0]}-{ex.reps[1]} {ex.unite === "s" ? "s" : "reps"} · RPE {ex.rpe[0]}-{ex.rpe[1]} · repos {Math.floor(ex.repos / 60)}′{ex.repos % 60 ? String(ex.repos % 60) + "″" : ""}
-          {ex.tempo && ex.tempo.code !== "—" && <> · tempo {ex.tempo.code}</>}
+
+        {record && (
+          <div className="p-4 mt-4 flex items-start justify-between gap-3" style={{ borderRadius: 18, background: DISQUE.jaune.fond, color: DISQUE.jaune.encre }}>
+            <div>
+              <div className="fit-display" style={{ fontSize: 21 }}>Record battu</div>
+              <div style={{ fontSize: 14.5, marginTop: 3, lineHeight: 1.45 }}>{record.texte.replace(/(\d)\.(\d)/g, "$1,$2")}</div>
+            </div>
+            <button onClick={() => setRecord(null)} className="flex items-start justify-center" aria-label="Masquer le record" style={{ minWidth: 32, minHeight: 32 }}><X size={18} /></button>
+          </div>
+        )}
+        {ex.alerte && (
+          <Card accent="rouge" style={{ padding: 16, marginTop: 10 }}>
+            <div style={{ fontSize: 14.5, lineHeight: 1.5 }}>
+              Cet exercice reste proposé faute d'alternative avec ton matériel, mais il figure parmi ceux à surveiller pour ta zone sensible ({ex.alerte}). Charge prudente, et remplace-le si la moindre douleur apparaît.
+            </div>
+          </Card>
+        )}
+
+        {ex.role === "principal" && !series.length && echauffement.length > 0 && (
+          <div className="mt-2"><Pourquoi titre="Échauffement avant la première série">
+            {echauffement.map((x) => <p key={x.charge} className="fit-data" style={{ fontSize: 16 }}>{nb(x.charge, 2)} kg × {x.reps}</p>)}
+            <p className="mt-1.5" style={{ fontSize: 14, color: THEME.gris }}>Repos court entre ces séries, sans les noter. Elles préparent le geste, elles ne doivent pas fatiguer.</p>
+          </Pourquoi></div>
+        )}
+
+        {series.length > 0 && (
+          <div className="mt-4">
+            {series.map((s, i) => (
+              <div key={i} className="flex items-center gap-3" style={{ minHeight: 46, borderBottom: `1px solid ${THEME.rule}` }}>
+                <span style={{ fontSize: 14.5, color: THEME.gris, width: 58 }}>Série {i + 1}</span>
+                <span className="fit-data flex-1" style={{ fontSize: 17, fontWeight: 680 }}>{nb(s.charge, 2)} kg × {s.reps}{ex.unite === "s" ? " s" : ""}</span>
+                <span className="fit-data" style={{ fontSize: 13, color: THEME.gris, textAlign: "right", lineHeight: 1.3 }}>RPE {String(s.rpe).replace(".", ",")}<br />1RM ≈ {nb(epley(s.charge, s.reps), 1)}</span>
+                <button onClick={() => supprimerSerie(i)} aria-label={`Supprimer la série ${i + 1}`} className="fit-tap flex items-center justify-center" style={{ color: THEME.gris, marginRight: -12 }}><X size={17} /></button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {saisir ? (
+          <SaisieSerie key={ex.exId} numero={series.length + 1} total={ex.series} pas={pas} barre={exo.materiel === "barre"}
+            defautCharge={series.at(-1)?.charge ?? suggestion.charge ?? 20} defautReps={series.at(-1)?.reps ?? suggestion.reps ?? ex.reps[0]}
+            onValider={(c, r, rpe) => { setEnPlus(null); validerSerie(c, r, rpe); }} unite={ex.unite} />
+        ) : (
+          <div className="flex items-center justify-between mt-3" style={{ minHeight: 48 }}>
+            <span className="flex items-center gap-2" style={{ fontSize: 16, fontWeight: 680, color: THEME.vert }}><Check size={19} strokeWidth={3} />Toutes les séries sont faites</span>
+            <Btn small variant="ghost" icon={Plus} onClick={() => setEnPlus(ex.exId)}>Une de plus</Btn>
+          </div>
+        )}
+
+        <div className="mt-2">
+          {suggestion.charge != null
+            ? <Pourquoi couleur={obj.couleur} titre={`Pourquoi ${nb(suggestion.charge, 2)} kg × ${suggestion.reps}`}>{suggestion.note}</Pourquoi>
+            : <Card style={{ padding: 16, marginTop: 10 }}><div style={{ fontSize: 14.5, lineHeight: 1.5 }}>{suggestion.note}</div></Card>}
         </div>
+        {stagnation && <Card accent="jaune" style={{ padding: 16, marginTop: 10 }}><div style={{ fontSize: 14.5, lineHeight: 1.5 }}>{stagnation}</div></Card>}
+
+        <div className="mt-6"><Execution exercice={exo} hauteur={280} nom={exo.nom} /></div>
+        <Btn full variant="ghost" icon={RotateCcw} style={{ marginTop: 14 }} onClick={() => setEchange(true)}>Remplacer cet exercice</Btn>
+
+        <div className="mt-5">
+        <Pourquoi couleur={obj.couleur} titre="Exécution et erreurs fréquentes">
+          <p>{exo.interet}</p>
+          <p className="mt-2"><span style={{ color: THEME.gris }}>Consignes — </span>{exo.consignes}</p>
+          <p className="mt-2"><span style={{ color: THEME.gris }}>Erreurs — </span>{exo.erreurs}</p>
+          {exo.contre && <p className="mt-2" style={{ color: THEME.rouge }}>Prudence — {exo.contre}</p>}
+        </Pourquoi>
+
         {ex.tempo && ex.tempo.code !== "—" && (
           <Pourquoi couleur={obj.couleur} titre={`Tempo ${ex.tempo.code}`}>
             <p>{ex.tempo.texte}</p>
             <p className="mt-2" style={{ color: THEME.gris }}>{ex.tempo.pourquoi}</p>
           </Pourquoi>
         )}
+        <Pourquoi couleur={obj.couleur} titre="Pourquoi ce temps de repos">{ex.pourquoiRepos}</Pourquoi>
+        <Preuves ids={["repos"]} />
+        </div>
         {ex.techniques?.length > 0 && (
           <div className="mt-3">
             <Eyebrow>Intensifier la dernière série</Eyebrow>
@@ -6605,78 +6804,46 @@ function SeanceEnCours({ depart, app, fermer }) {
           </div>
         )}
 
-        <div className="mt-4"><Execution exercice={exo} hauteur={300} nom={exo.nom} /></div>
 
-        {suggestion.charge != null && (
-          <Card style={{ padding: 14, marginTop: 14 }}>
-            <div className="fit-eyebrow mb-2">Charge de travail proposée</div>
-            <div className="flex items-baseline gap-2 mb-2.5">
-              <span className="fit-display" style={{ fontSize: 30 }}>{suggestion.charge}</span>
-              <span style={{ fontSize: 13, color: THEME.gris }}>kg × {suggestion.reps}</span>
-            </div>
-            {(exo.materiel === "barre") && <PlateStack total={suggestion.charge} />}
-            <Pourquoi couleur={obj.couleur} titre="Pourquoi cette charge">{suggestion.note}</Pourquoi>
-            {ex.role === "principal" && !series.length && echauffement.length > 0 && (
-              <Pourquoi titre="Échauffement avant la première série">
-                {echauffement.map((x) => <p key={x.charge} className="fit-data" style={{ fontSize: 13 }}>{x.charge} kg × {x.reps}</p>)}
-                <p className="mt-1.5" style={{ fontSize: 12.5, color: THEME.gris }}>Repos court entre ces séries, sans les noter. Elles préparent le geste, elles ne doivent pas fatiguer.</p>
-              </Pourquoi>
-            )}
-          </Card>
-        )}
-        {suggestion.charge == null && <Card style={{ padding: 14, marginTop: 14 }}><div style={{ fontSize: 12.5, lineHeight: 1.5 }}>{suggestion.note}</div></Card>}
-
-        {ex.alerte && (
-          <Card accent="rouge" style={{ padding: 13, marginTop: 10 }}>
-            <div style={{ fontSize: 12.5, lineHeight: 1.5 }}>
-              Cet exercice reste proposé faute d'alternative avec ton matériel, mais il figure parmi ceux à surveiller pour ta zone sensible ({ex.alerte}). Charge prudente, et remplace-le si la moindre douleur apparaît.
-            </div>
-          </Card>
-        )}
-        {stagnation && <Card accent="jaune" style={{ padding: 14, marginTop: 10 }}><div style={{ fontSize: 12.5, lineHeight: 1.5 }}>{stagnation}</div></Card>}
-
-        <div className="mt-5">
-          <Eyebrow>Séries</Eyebrow>
-          <div className="space-y-1.5">
-            {series.map((s, i) => (
-              <div key={i} className="flex items-center justify-between px-3 py-2.5 rounded-lg" style={{ background: THEME.surface, border: `1px solid ${THEME.rule}` }}>
-                <span className="fit-data" style={{ fontSize: 12, color: THEME.gris }}>Série {i + 1}</span>
-                <span className="fit-data" style={{ fontSize: 13 }}>{s.charge} kg × {s.reps} · RPE {s.rpe} <span style={{ color: THEME.gris }}>· 1RM ≈ {epley(s.charge, s.reps)}</span></span>
-                <button onClick={() => supprimerSerie(i)} aria-label={`Supprimer la série ${i + 1}`} className="fit-tap flex items-center justify-center" style={{ color: THEME.gris2, minHeight: 28, minWidth: 28 }}><X size={14} /></button>
-              </div>
-            ))}
-            {(series.length < ex.series || enPlus === ex.exId) && <SaisieSerie key={ex.exId} defautCharge={series.at(-1)?.charge ?? suggestion.charge ?? 20} defautReps={series.at(-1)?.reps ?? suggestion.reps ?? ex.reps[0]} onValider={(c, r, rpe) => { setEnPlus(null); validerSerie(c, r, rpe); }} unite={ex.unite} />}
-            {series.length >= ex.series && enPlus !== ex.exId && (
-              <div className="flex items-center justify-between py-2">
-                <span className="fit-data" style={{ fontSize: 12, color: THEME.vert }}>Séries prescrites terminées</span>
-                <Btn small variant="ghost" icon={Plus} onClick={() => setEnPlus(ex.exId)}>Une de plus</Btn>
-              </div>
-            )}
-          </div>
-        </div>
-
-        <Pourquoi couleur={obj.couleur} titre="Exécution et erreurs fréquentes">
-          <p>{exo.interet}</p>
-          <p className="mt-2"><span style={{ color: THEME.gris }}>Consignes — </span>{exo.consignes}</p>
-          <p className="mt-2"><span style={{ color: THEME.gris }}>Erreurs — </span>{exo.erreurs}</p>
-          {exo.contre && <p className="mt-2" style={{ color: THEME.rouge }}>Prudence — {exo.contre}</p>}
-        </Pourquoi>
-
-        <div className="flex gap-2 mt-5">
-          <Btn variant="ghost" disabled={idx === 0} onClick={() => setIdx(idx - 1)} icon={ChevronLeft}>{""}</Btn>
-          {idx < seance.exos.length - 1
-            ? <Btn full onClick={() => { setIdx(idx + 1); setRepos(null); }}>Exercice suivant</Btn>
-            : <Btn full onClick={terminer} icon={Check}>Terminer la séance</Btn>}
-        </div>
-        {idx < seance.exos.length - 1 && nbSeriesBrouillon(courant) > 0 && (
-          <Btn small full variant="ghost" icon={Check} onClick={terminer} style={{ marginTop: 8 }}>Terminer la séance ici</Btn>
-        )}
-
-        {idx === seance.exos.length - 1 && (
-          <div className="mt-4">
+        {dernier && (
+          <div className="mt-5">
             <TextField label="Notes libres — douleurs, sensations, contexte" multi value={notes} onChange={setNotes} placeholder="Épaule droite un peu sensible sur le développé, sommeil court." />
           </div>
         )}
+        {!dernier && nbSeriesBrouillon(courant) > 0 && (
+          <Btn full variant="ghost" icon={Check} onClick={terminer} style={{ marginTop: 16 }}>Terminer la séance ici</Btn>
+        )}
+      </div>
+
+      {/* Socle : repos et passage à la suite restent sous le pouce. */}
+      <div className="fixed left-0 right-0 bottom-0 z-40" style={{ background: THEME.fonte, paddingBottom: "env(safe-area-inset-bottom)" }}>
+        {repos != null && (
+          <div className="relative overflow-hidden" style={{ background: THEME.surface2 }}>
+            <span className="absolute inset-y-0 left-0" style={{ width: `${Math.min(100, (repos / Math.max(ex.repos, repos)) * 100)}%`, background: DISQUE.vert.fond, opacity: ambianceActive === "clair" ? .32 : .6, transition: "width .5s linear" }} />
+            <div className="relative px-5 flex items-center justify-between" style={{ height: 88 }}>
+              <div className="flex items-end gap-2.5">
+                <span className="fit-nombre" style={{ fontSize: 58 }} aria-hidden="true">{duree(repos)}</span>
+                <span style={{ fontSize: 15, paddingBottom: 3 }}>de repos</span>
+                {/* Annonce vocale à chaque palier, sans réciter chaque seconde */}
+                <span className="sr-only" role="timer" aria-live="polite" aria-atomic="true">
+                  {repos > 60 ? `${Math.ceil(repos / 60)} minutes de repos restantes`
+                    : repos > 10 ? `${Math.ceil(repos / 10) * 10} secondes de repos restantes`
+                    : `${repos} secondes`}
+                </span>
+              </div>
+              <div className="flex gap-2">
+                <Btn small onClick={() => setRepos((repos || 0) + 30)} style={{ background: THEME.surface, color: THEME.craie }}>+30 s</Btn>
+                <Btn small onClick={() => setRepos(null)}>Passer</Btn>
+              </div>
+            </div>
+          </div>
+        )}
+        <div className="flex gap-2 px-5 py-3">
+          <Btn variant="ghost" disabled={idx === 0} onClick={() => setIdx(idx - 1)} icon={ChevronLeft} ariaLabel="Exercice précédent">{""}</Btn>
+          {!dernier
+            ? <Btn full variant={complet ? "primary" : "ghost"} onClick={() => { setIdx(idx + 1); setRepos(null); }}>Exercice suivant</Btn>
+            : <Btn full variant={complet ? "primary" : "ghost"} onClick={terminer} icon={Check}>Terminer la séance</Btn>}
+        </div>
       </div>
     </div>
   );
@@ -6688,16 +6855,16 @@ function FicheTechnique({ id, ouvert }) {
   const pr = PREUVE[t.preuve];
   if (!t) return null;
   return (
-    <div className="rounded-lg" style={{ background: THEME.surface, border: `1px solid ${THEME.rule}`, borderLeft: `3px solid ${C(t.couleur)}` }}>
+    <div className="rounded-lg" style={{ background: THEME.surface, borderLeft: `3px solid ${C(t.couleur)}` }}>
       <button onClick={() => { haptic(6); setOpen(!open); }} className="w-full text-left px-3 py-2.5">
         <div className="flex items-center justify-between gap-2">
-          <span style={{ fontSize: 13.5, fontWeight: 600 }}>{t.nom}</span>
+          <span style={{ fontSize: 14.5, fontWeight: 600 }}>{t.nom}</span>
           <ChevronDown size={14} style={{ color: THEME.gris2, transform: open ? "rotate(180deg)" : "none", transition: "transform .2s", flexShrink: 0 }} />
         </div>
-        <div className="fit-data" style={{ fontSize: 11, color: C(t.couleur), marginTop: 3 }}>{t.notation}</div>
+        <div className="fit-data" style={{ fontSize: 12.5, color: C(t.couleur), marginTop: 3 }}>{t.notation}</div>
       </button>
       {open && (
-        <div className="px-3 pb-3 fit-fade space-y-2" style={{ fontSize: 12.5, lineHeight: 1.55 }}>
+        <div className="px-3 pb-3 fit-fade space-y-2" style={{ fontSize: 14, lineHeight: 1.55 }}>
           <p>{t.quoi}</p>
           <div className="pl-2.5" style={{ borderLeft: `2px solid ${THEME.bleu}` }}>
             <div className="fit-eyebrow" style={{ color: THEME.bleu }}>Pourquoi ça marche</div>
@@ -6715,25 +6882,58 @@ function FicheTechnique({ id, ouvert }) {
   );
 }
 
-function SaisieSerie({ defautCharge, defautReps, onValider, unite }) {
+/* Noter une série : tout est prérempli, un seul geste suffit si la série s'est
+   passée comme prévu. */
+function Reglette({ label, value, onChange, pas, unite }) {
+  const bouger = (d) => { haptic(6); onChange(Math.max(0, Math.round(((+value || 0) + d) * 100) / 100)); };
+  const bouton = { width: 52, height: 64, borderRadius: 14, background: THEME.surface2, fontSize: 28, fontWeight: 500, lineHeight: 1 };
+  return (
+    <div className="flex items-center gap-2">
+      <button onClick={() => bouger(-pas)} aria-label={`${label} : moins ${String(pas).replace(".", ",")}`} className="fit-tap" style={bouton}>−</button>
+      <label className="flex-1 min-w-0 text-center">
+        <span className="sr-only">{label}</span>
+        <span className="flex items-end justify-center gap-1.5">
+          <input className="fit-nombre" inputMode="decimal" type="text" value={String(value ?? "").replace(".", ",")} onFocus={(e) => e.target.select()}
+            style={{ width: `${Math.max(0.62, String(value ?? "").replace(/[.,]/, "").length * 0.5 + (/[.,]/.test(String(value)) ? 0.28 : 0) + 0.12)}em`, fontSize: "clamp(46px, 17vw, 68px)", background: "transparent", color: THEME.craie, border: "none", outline: "none", textAlign: "center", padding: 0, height: 64 }}
+            onChange={(e) => {
+              const v = e.target.value.replace(",", ".");
+              if (v === "") return onChange(null);
+              if (/^\d*\.?\d*$/.test(v)) onChange(v.endsWith(".") ? v : parseFloat(v));
+            }} />
+          <span style={{ fontSize: 16, color: THEME.gris, paddingBottom: 5 }}>{unite}</span>
+        </span>
+      </label>
+      <button onClick={() => bouger(pas)} aria-label={`${label} : plus ${String(pas).replace(".", ",")}`} className="fit-tap" style={bouton}>+</button>
+    </div>
+  );
+}
+
+function SaisieSerie({ defautCharge, defautReps, onValider, unite, numero, total, pas = 2.5, barre }) {
   const [c, setC] = useState(defautCharge);
   const [r, setR] = useState(defautReps);
   const [rpe, setRpe] = useState(8);
+  const [fin, setFin] = useState(false);
   useEffect(() => { setC(defautCharge); setR(defautReps); }, [defautCharge, defautReps]);
   return (
-    <div className="rounded-lg p-3 space-y-3" style={{ background: THEME.surface, border: `1px solid ${THEME.rule}` }}>
-      <div className="grid grid-cols-2 gap-2">
-        <NumField label={unite === "s" ? "Charge" : "Charge"} value={c} onChange={setC} suffix="kg" />
-        <NumField label={unite === "s" ? "Secondes" : "Répétitions"} value={r} onChange={setR} />
-      </div>
+    <div className="p-4 mt-4 space-y-3" style={{ borderRadius: 24, background: THEME.surface }}>
+      <Reglette label="Charge" value={c} onChange={setC} pas={pas} unite="kg" />
+      {barre && +c > 0 && <PlateStack total={+c} />}
+      <Reglette label={unite === "s" ? "Secondes" : "Répétitions"} value={r} onChange={setR} pas={unite === "s" ? 5 : 1} unite={unite === "s" ? "s" : "rép."} />
       <div>
-        <div className="flex justify-between mb-1.5">
-          <span className="fit-eyebrow">RPE ressenti</span>
-          <span className="fit-data" style={{ fontSize: 12 }}>{rpe} · {rpe >= 10 ? "échec" : `${10 - rpe} rép. en réserve`}</span>
+        <div className="flex justify-between items-center" style={{ minHeight: 34 }}>
+          <span style={{ fontSize: 14.5, fontWeight: 600 }}>Répétitions encore possibles</span>
+          <button onClick={() => { haptic(6); setFin(!fin); }} aria-expanded={fin} className="fit-data" style={{ fontSize: 14, color: THEME.gris, minHeight: 34, textDecoration: "underline", textUnderlineOffset: 3 }}>RPE {String(rpe).replace(".", ",")}</button>
         </div>
-        <input type="range" min={5} max={10} step={0.5} value={rpe} onChange={(e) => setRpe(+e.target.value)} className="w-full" />
+        <div className="grid grid-cols-6 gap-1.5">
+          {[0, 1, 2, 3, 4, 5].map((n) => {
+            const on = rpe === 10 - n;
+            return <button key={n} onClick={() => { haptic(6); setRpe(10 - n); }} aria-pressed={on} aria-label={n === 0 ? "Aucune, échec" : `${n} répétition${n > 1 ? "s" : ""} en réserve`} className="fit-display"
+              style={{ height: 46, borderRadius: 11, fontSize: 18, background: on ? THEME.craie : THEME.surface2, color: on ? THEME.noir : THEME.craie }}>{n}</button>;
+          })}
+        </div>
+        {fin && <input type="range" aria-label="RPE au demi-point" min={5} max={10} step={0.5} value={rpe} onChange={(e) => setRpe(+e.target.value)} className="w-full mt-4 mb-1" />}
       </div>
-      <Btn full onClick={() => onValider(c, r, rpe)} icon={Check}>Valider la série</Btn>
+      <Btn full variant="solidAccent" onClick={() => onValider(c, r, rpe)} icon={Check} style={{ minHeight: 60, fontSize: 18 }}>Valider la série{numero ? ` ${numero}${numero <= total ? ` sur ${total}` : ""}` : ""}</Btn>
     </div>
   );
 }
@@ -6762,9 +6962,15 @@ function Progression({ app }) {
     <div className="px-5 pt-5 space-y-6">
       <div>
         <Eyebrow>Charge et 1RM estimé</Eyebrow>
-        <div className="flex flex-wrap gap-1.5 mb-3">
-          {exIds.map((id) => <Chip key={id} actif={sel === id} onClick={() => setSel(id)}>{exById(id)?.nom}</Chip>)}
-        </div>
+        {exIds.length > 0 && (
+          <div className="relative mb-4">
+            <select className="fit-input" aria-label="Exercice affiché" value={sel || ""} onChange={(e) => { haptic(6); setSel(e.target.value); }}
+              style={{ appearance: "none", WebkitAppearance: "none", fontFamily: FF.body, fontWeight: 640, paddingRight: 44, minHeight: 52 }}>
+              {exIds.map((id) => <option key={id} value={id}>{exById(id)?.nom}</option>)}
+            </select>
+            <ChevronDown size={19} className="absolute" style={{ right: 14, top: 17, pointerEvents: "none" }} />
+          </div>
+        )}
         {sel && (
           <>
             <Graphique hauteur={160} rendu={(R) => (
@@ -6772,12 +6978,12 @@ function Progression({ app }) {
                     <R.CartesianGrid stroke={THEME.rule} vertical={false} />
                     <R.XAxis dataKey="j" tick={{ fill: THEME.gris, fontSize: 11, fontFamily: FF.data }} axisLine={false} tickLine={false} />
                     <R.YAxis tick={{ fill: THEME.gris, fontSize: 11, fontFamily: FF.data }} axisLine={false} tickLine={false} width={34} />
-                    <R.Tooltip contentStyle={{ background: THEME.surface, border: `1px solid ${THEME.rule}`, borderRadius: 8, fontFamily: FF.data, fontSize: 12 }} />
+                    <R.Tooltip contentStyle={{ background: THEME.surface, borderRadius: 8, fontFamily: FF.data, fontSize: 13.5 }} />
                     <R.Line type="monotone" dataKey="charge" name="Charge" stroke={THEME.craie} strokeWidth={2} dot={{ r: 2 }} />
                     <R.Line type="monotone" dataKey="rm" name="1RM estimé" stroke={THEME.rouge} strokeWidth={2} strokeDasharray="4 3" dot={false} />
                   </R.LineChart>
               )} />
-            <div style={{ fontSize: 12, color: THEME.gris, marginTop: 8, lineHeight: 1.5 }}>
+            <div style={{ fontSize: 13.5, color: THEME.gris, marginTop: 8, lineHeight: 1.5 }}>
               Le 1RM est estimé par la formule d'Epley à partir des séries loggées : cela permet de piloter les pourcentages sans jamais avoir à tester un maximum réel, ce qui est coûteux en fatigue et risqué seul.
             </div>
             {chargerBarre(hist[sel].at(-1).charge).possible && exById(sel)?.materiel === "barre" && (
@@ -6797,7 +7003,7 @@ function Progression({ app }) {
                   <R.CartesianGrid stroke={THEME.rule} vertical={false} />
                   <R.XAxis dataKey="sem" tick={{ fill: THEME.gris, fontSize: 11, fontFamily: FF.data }} axisLine={false} tickLine={false} />
                   <R.YAxis tick={{ fill: THEME.gris, fontSize: 11, fontFamily: FF.data }} axisLine={false} tickLine={false} width={44} />
-                  <R.Tooltip contentStyle={{ background: THEME.surface, border: `1px solid ${THEME.rule}`, borderRadius: 8, fontFamily: FF.data, fontSize: 12 }} />
+                  <R.Tooltip contentStyle={{ background: THEME.surface, borderRadius: 8, fontFamily: FF.data, fontSize: 13.5 }} />
                   <R.Bar dataKey="v" fill={THEME.bleu} radius={[3, 3, 0, 0]} />
                 </R.BarChart>
             )} />
@@ -6813,10 +7019,10 @@ function Progression({ app }) {
           {[...entrainement.seances].reverse().slice(0, 12).map((s, i) => (
             <Card key={i} style={{ padding: 12 }}>
               <div className="flex justify-between items-baseline">
-                <span style={{ fontSize: 13.5 }}>{s.nom}</span>
-                <span className="fit-data" style={{ fontSize: 11, color: THEME.gris }}>{dateFr(s.date)}</span>
+                <span style={{ fontSize: 14.5 }}>{s.nom}</span>
+                <span className="fit-data" style={{ fontSize: 12.5, color: THEME.gris }}>{dateFr(s.date)}</span>
               </div>
-              {s.notes && <div style={{ fontSize: 12, color: THEME.gris, marginTop: 5, lineHeight: 1.45 }}>{s.notes}</div>}
+              {s.notes && <div style={{ fontSize: 13.5, color: THEME.gris, marginTop: 5, lineHeight: 1.45 }}>{s.notes}</div>}
             </Card>
           ))}
         </div>
@@ -6840,15 +7046,15 @@ function VolumeHebdo({ seances }) {
         </div>
       }>Séries efficaces par groupe</Eyebrow>
       <Card style={{ padding: 14 }}>
-        <div style={{ fontSize: 12, color: THEME.gris, lineHeight: 1.5, marginBottom: 12 }}>
+        <div style={{ fontSize: 13.5, color: THEME.gris, lineHeight: 1.5, marginBottom: 12 }}>
           Ne sont comptées que les séries menées à RPE {SERIE_EFFICACE_RPE} ou plus. Le travail indirect compte pour moitié.
           La fourchette utile va de {FOURCHETTE_VOLUME[0]} à {FOURCHETTE_VOLUME[1]} séries par groupe et par semaine.
         </div>
         {vol.map((v) => (
           <div key={v.groupe} className="py-1.5">
             <div className="flex items-baseline justify-between mb-1">
-              <span style={{ fontSize: 12.5 }}>{GROUPES_MUSCULAIRES[v.groupe]?.nom || v.groupe}</span>
-              <span className="fit-data" style={{ fontSize: 11.5, color: C(couleurs[v.etat]) }}>
+              <span style={{ fontSize: 14 }}>{GROUPES_MUSCULAIRES[v.groupe]?.nom || v.groupe}</span>
+              <span className="fit-data" style={{ fontSize: 13, color: C(couleurs[v.etat]) }}>
                 {v.series} <span style={{ color: THEME.gris }}>séries/sem</span>
               </span>
             </div>
@@ -6881,15 +7087,15 @@ function Records({ historique }) {
   const liste = tout ? recs : recs.slice(0, 6);
   return (
     <div>
-      <Eyebrow right={<span className="fit-data" style={{ fontSize: 11, color: THEME.gris }}>{recs.length}</span>}>Records personnels</Eyebrow>
+      <Eyebrow right={<span className="fit-data" style={{ fontSize: 12.5, color: THEME.gris }}>{recs.length}</span>}>Records personnels</Eyebrow>
       <div className="space-y-1.5">
         {liste.map((r) => (
           <Card key={r.exId} style={{ padding: 12 }}>
             <div className="flex items-baseline justify-between gap-2">
-              <span style={{ fontSize: 13 }}>{r.nom}</span>
-              <span className="fit-data" style={{ fontSize: 12, color: THEME.rouge, whiteSpace: "nowrap" }}>{Math.round(r.rm)} kg</span>
+              <span style={{ fontSize: 14 }}>{r.nom}</span>
+              <span className="fit-data" style={{ fontSize: 13.5, color: THEME.rouge, whiteSpace: "nowrap" }}>{Math.round(r.rm)} kg</span>
             </div>
-            <div className="fit-data" style={{ fontSize: 11, color: THEME.gris, marginTop: 3 }}>
+            <div className="fit-data" style={{ fontSize: 12.5, color: THEME.gris, marginTop: 3 }}>
               maximum estimé depuis {r.rmSerie.charge} kg × {r.rmSerie.reps} · charge record {r.charge.charge} kg · {r.n} séances
             </div>
           </Card>
@@ -6936,7 +7142,7 @@ function BaseExercices({ profil }) {
         <Interrupteur on={mat} onChange={setMat} />
       </div>
       <div className="space-y-1.5">
-        <Eyebrow right={<span className="fit-data" style={{ fontSize: 11, color: THEME.gris }}>{liste.length} / {EXERCICES.length}</span>}>Exercices</Eyebrow>
+        <Eyebrow right={<span className="fit-data" style={{ fontSize: 12.5, color: THEME.gris }}>{liste.length} / {EXERCICES.length}</span>}>Exercices</Eyebrow>
         {liste.map((e) => <FicheExercice key={e.id} e={e} dispo={dispo(e)} deconseille={exerciceDeconseille(e, profil.zonesSensibles)} ouvertId={ouvertId} setOuvertId={setOuvertId} />)}
         {!liste.length && <Vide titre="Aucun exercice ne correspond à ces filtres." />}
       </div>
@@ -6953,19 +7159,19 @@ function FicheExercice({ e, dispo, compact, deconseille, ouvertId, setOuvertId }
   const open = controle ? ouvertId === e.id : localOpen;
   const setOpen = (v) => (controle ? setOuvertId(v ? e.id : null) : setLocalOpen(v));
   return (
-    <div className="rounded-lg" style={{ background: THEME.surface, border: `1px solid ${THEME.rule}`, opacity: dispo === false ? .55 : 1 }}>
+    <div className="rounded-lg" style={{ background: THEME.surface, opacity: dispo === false ? .55 : 1 }}>
       <button onClick={() => { haptic(6); setOpen(!open); }} className="w-full text-left px-3 py-2.5">
         <div className="flex items-center justify-between gap-2">
-          <span style={{ fontSize: 13.5 }}>{e.nom}</span>
+          <span style={{ fontSize: 14.5 }}>{e.nom}</span>
           <span className="fit-eyebrow whitespace-nowrap">{e.type === "poly" ? "Polyarticulaire" : e.type === "cardio" ? "Cardio" : "Isolation"}</span>
         </div>
-        <div className="fit-data" style={{ fontSize: 11, color: THEME.gris, marginTop: 2 }}>
+        <div className="fit-data" style={{ fontSize: 12.5, color: THEME.gris, marginTop: 2 }}>
           {e.chefs.map(nomMuscle).join(" · ")}{compact ? "" : ` — ${e.materiel}`}
         </div>
         {deconseille && <div className="fit-eyebrow mt-1" style={{ color: THEME.rouge }}>Déconseillé — {deconseille}</div>}
       </button>
       {open && (
-        <div className="px-3 pb-3 fit-fade space-y-2.5" style={{ fontSize: 12.5, lineHeight: 1.55 }}>
+        <div className="px-3 pb-3 fit-fade space-y-2.5" style={{ fontSize: 14, lineHeight: 1.55 }}>
           <Execution exercice={e} hauteur={252} nom={e.nom} />
           {BIOMECA[e.nom] && BIOMECA[e.nom].en !== e.nom && <p style={{ color: THEME.gris }}>En anglais : {BIOMECA[e.nom].en}</p>}
           <p>{e.interet}</p>
@@ -6978,11 +7184,11 @@ function FicheExercice({ e, dispo, compact, deconseille, ouvertId, setOuvertId }
             <div className="fit-eyebrow mb-1">Muscles sollicités</div>
             {e.chefs.map((c) => (
               <div key={c} className="py-1" style={{ borderBottom: `1px solid ${THEME.rule}` }}>
-                <div style={{ fontSize: 12.5, color: THEME.craie }}>{nomMuscleLong(c)}</div>
-                <div style={{ fontSize: 11.5, color: THEME.gris, lineHeight: 1.45, marginTop: 2 }}>{MUSCLES[c]?.fonction}</div>
+                <div style={{ fontSize: 14, color: THEME.craie }}>{nomMuscleLong(c)}</div>
+                <div style={{ fontSize: 13, color: THEME.gris, lineHeight: 1.45, marginTop: 2 }}>{MUSCLES[c]?.fonction}</div>
               </div>
             ))}
-            {e.secondaires.length > 0 && <div style={{ fontSize: 11.5, color: THEME.gris, marginTop: 6 }}>
+            {e.secondaires.length > 0 && <div style={{ fontSize: 13, color: THEME.gris, marginTop: 6 }}>
               En soutien — {e.secondaires.map(nomMuscleLong).join(", ")}.
             </div>}
           </div>
@@ -7154,7 +7360,7 @@ function AnimExecution({ pattern, hauteur = 172, vitesse = 1, legende }) {
 
   return (
     <div>
-      <div className="rounded-xl overflow-hidden" style={{ background: "linear-gradient(180deg, rgba(255,255,255,.035), rgba(0,0,0,0))", border: `1px solid ${THEME.rule}` }}>
+      <div className="rounded-xl overflow-hidden" style={{ background: THEME.surface2, border: `0 solid ${THEME.rule}` }}>
         <svg ref={ref} viewBox="0 0 140 170" style={{ width: "100%", height: hauteur, display: "block" }} role="img" aria-label={`Schéma d'exécution — ${pose.nom}`}>
           <line x1="8" y1="156" x2="132" y2="156" stroke={THEME.rule} strokeWidth="1.5" />
           {pose.banc && <rect x="26" y="94" width="74" height="7" rx="3" fill={THEME.surface2} stroke={THEME.rule} />}
@@ -7361,7 +7567,7 @@ function Mannequin3D({ selection, onSelect, onEchec }) {
     VOLUMES.forEach((v) => {
       const neutre = !v.n;
       const mat = new THREE.MeshStandardMaterial({
-        color: neutre ? 0x24272d : 0x3c4149,
+        color: neutre ? (ambianceActive === "clair" ? 0xa9b2b7 : 0x24272d) : (ambianceActive === "clair" ? 0x7f8a91 : 0x3c4149),
         roughness: neutre ? 0.95 : 0.62, metalness: 0.04,
         emissive: 0x000000,
       });
@@ -7374,13 +7580,13 @@ function Mannequin3D({ selection, onSelect, onEchec }) {
       if (v.n) { cliquables.push(m); (parGroupe[v.n] = parGroupe[v.n] || []).push(m); }
     });
 
-    const teinte = (nom) => new THREE.Color(C(GROUPES_MUSCULAIRES[nom]?.couleur || "craie")).getHex();
+    const teinte = (nom) => new THREE.Color((DISQUE[GROUPES_MUSCULAIRES[nom]?.couleur] || DISQUE.bleu).fond).getHex();
     const peindre = () => {
       Object.entries(parGroupe).forEach(([nom, meshes]) => {
         const actif = selRef.current === nom;
         const hov = etat.current.survol === nom;
         meshes.forEach((m) => {
-          m.material.color.setHex(actif ? teinte(nom) : hov ? 0x555c66 : 0x3c4149);
+          m.material.color.setHex(actif ? teinte(nom) : hov ? 0x555c66 : (ambianceActive === "clair" ? 0x7f8a91 : 0x3c4149));
           m.material.emissive.setHex(actif ? teinte(nom) : 0x000000);
           m.material.emissiveIntensity = actif ? 0.28 : 0;
         });
@@ -7600,9 +7806,9 @@ function Exo3D({ pattern, muscles = [], hauteur = 300, nom, onEchec }) {
 
     // Sol : un disque discret qui donne l'échelle et ancre la figure.
     const sol = new THREE.Mesh(new THREE.CircleGeometry(1.15, 48),
-      new THREE.MeshBasicMaterial({ color: 0x14161a, transparent: true, opacity: 0.75 }));
+      new THREE.MeshBasicMaterial({ color: ambianceActive === "clair" ? 0xffffff : 0x14161a, transparent: true, opacity: 0.75 }));
     sol.rotation.x = -Math.PI / 2; sol.position.y = 0.001; scene.add(sol);
-    const grille = new THREE.GridHelper(2.3, 8, 0x2a2d33, 0x1c1f24);
+    const grille = new THREE.GridHelper(2.3, 8, ...(ambianceActive === "clair" ? [0xb9c2c7, 0xd3dadd] : [0x3a3a3a, 0x242424]));
     grille.position.y = 0.002; scene.add(grille);
 
     const monde = new THREE.Group(); scene.add(monde);
@@ -7613,7 +7819,7 @@ function Exo3D({ pattern, muscles = [], hauteur = 300, nom, onEchec }) {
     const geoTronc = new THREE.CylinderGeometry(0.78, 1.0, 2, 20, 1);
     // Cage thoracique en V et bassin : ce sont eux qui donnent la silhouette.
     const geoBuste = new THREE.SphereGeometry(1, 28, 20);
-    const matOs = () => new THREE.MeshStandardMaterial({ color: 0x474d57, roughness: 0.62, metalness: 0.12, flatShading: false });
+    const matOs = () => new THREE.MeshStandardMaterial({ color: (ambianceActive === "clair" ? 0x7d878e : 0x474d57), roughness: 0.62, metalness: 0.12, flatShading: false });
     const groupes = {}, habillage = [], parGroupeMusc = {};
 
     OS_ORDRE.forEach((nomOs) => {
@@ -7663,7 +7869,7 @@ function Exo3D({ pattern, muscles = [], hauteur = 300, nom, onEchec }) {
       const cible = groupes[mu.os]; if (!cible) return;
       const cotes = mu.miroir ? [1, -1] : [1];
       cotes.forEach((c) => {
-        const mat = new THREE.MeshStandardMaterial({ color: 0x4c525c, roughness: 0.55, metalness: 0.06, emissive: 0x000000 });
+        const mat = new THREE.MeshStandardMaterial({ color: (ambianceActive === "clair" ? 0x87929a : 0x4c525c), roughness: 0.55, metalness: 0.06, emissive: 0x000000 });
         const m = new THREE.Mesh(geoS, mat);
         const o = cible.o;
         m.position.set(mu.off[0] * c, o.dir * o.L * mu.pos + (mu.off[1] || 0), mu.off[2]);
@@ -7689,7 +7895,7 @@ function Exo3D({ pattern, muscles = [], hauteur = 300, nom, onEchec }) {
       const actifs = musclesRef.current || [];
       Object.entries(parGroupeMusc).forEach(([g, mats]) => {
         const on = actifs.includes(g);
-        const col = on ? new THREE.Color(C(GROUPES_MUSCULAIRES[g]?.couleur || "rouge")).getHex() : 0x4c525c;
+        const col = on ? new THREE.Color((DISQUE[GROUPES_MUSCULAIRES[g]?.couleur] || DISQUE.rouge).fond).getHex() : (ambianceActive === "clair" ? 0x87929a : 0x4c525c);
         mats.forEach((mt) => {
           mt.color.setHex(col);
           mt.emissive.setHex(on ? col : 0x000000);
@@ -7839,8 +8045,7 @@ function Exo3D({ pattern, muscles = [], hauteur = 300, nom, onEchec }) {
   return (
     <div>
       <div className="rounded-2xl overflow-hidden" ref={hote}
-        style={{ background: "radial-gradient(120% 80% at 50% 0%, rgba(255,255,255,.05), rgba(0,0,0,0))",
-          border: `1px solid ${THEME.rule}`, minHeight: hauteur }} />
+        style={{ background: THEME.fonte, minHeight: hauteur }} />
       {nom && <div className="fit-eyebrow mt-2" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{nom}</div>}
       <div className="flex items-center justify-between mt-1.5 gap-2">
         <span className="fit-eyebrow" style={{ flex: 1, minWidth: 0 }}>{pret ? "Tourne du doigt" : "Chargement…"}</span>
@@ -7873,8 +8078,8 @@ function Execution({ exercice, pattern, hauteur = 300, nom, plat2D }) {
         <div className="flex flex-wrap gap-1.5 mt-2">
           {muscles.slice(0, 6).map((g) => (
             <span key={g} className="rounded-full px-2.5 py-1 fit-data"
-              style={{ fontSize: 11, background: THEME.surface2, border: `1px solid ${C(GROUPES_MUSCULAIRES[g]?.couleur || "craie")}`,
-                color: C(GROUPES_MUSCULAIRES[g]?.couleur || "craie") }}>
+              style={{ fontSize: 13, background: THEME.surface2 }}>
+              <span aria-hidden="true" style={{ display: "inline-block", width: 9, height: 9, borderRadius: 2, marginRight: 6, background: (DISQUE[GROUPES_MUSCULAIRES[g]?.couleur] || DISQUE.rouge).fond }} />
               {GROUPES_MUSCULAIRES[g]?.nom || g}
             </span>
           ))}
@@ -7907,7 +8112,7 @@ function Anatomie({ app }) {
           <h2 className="fit-display" style={{ fontSize: 22, lineHeight: 1.12 }}>{m.nom}</h2>
           <Card accent={GROUPES_MUSCULAIRES[m.groupe].couleur} style={{ padding: 14, marginTop: 12 }}>
             <div className="fit-eyebrow mb-1.5">Ce qu'il fait, et comment</div>
-            <div style={{ fontSize: 13, lineHeight: 1.55 }}>{m.fonction}</div>
+            <div style={{ fontSize: 14, lineHeight: 1.55 }}>{m.fonction}</div>
           </Card>
           <FicheAnatomique id={faisceau} />
         </div>
@@ -7916,7 +8121,7 @@ function Anatomie({ app }) {
           <Interrupteur on={filtreMateriel} onChange={setFiltreMateriel} />
         </div>
         <div>
-          <Eyebrow right={<span className="fit-data" style={{ fontSize: 11, color: THEME.gris }}>{filtrer(primaires).length}</span>}>Exercices qui le ciblent directement</Eyebrow>
+          <Eyebrow right={<span className="fit-data" style={{ fontSize: 12.5, color: THEME.gris }}>{filtrer(primaires).length}</span>}>Exercices qui le ciblent directement</Eyebrow>
           <div className="space-y-1.5">
             {filtrer(primaires).map((e) => <FicheExercice key={e.id} e={e} dispo={dispo(e)} compact ouvertId={ouvertId} setOuvertId={setOuvertId} />)}
             {!filtrer(primaires).length && <Vide titre="Aucun exercice avec le matériel sélectionné." />}
@@ -7924,7 +8129,7 @@ function Anatomie({ app }) {
         </div>
         {filtrer(secondaires).length > 0 && (
           <div>
-            <Eyebrow right={<span className="fit-data" style={{ fontSize: 11, color: THEME.gris }}>{filtrer(secondaires).length}</span>}>Exercices qui le sollicitent en soutien</Eyebrow>
+            <Eyebrow right={<span className="fit-data" style={{ fontSize: 12.5, color: THEME.gris }}>{filtrer(secondaires).length}</span>}>Exercices qui le sollicitent en soutien</Eyebrow>
             <div className="space-y-1.5">{filtrer(secondaires).map((e) => <FicheExercice key={e.id} e={e} dispo={dispo(e)} compact ouvertId={ouvertId} setOuvertId={setOuvertId} />)}</div>
           </div>
         )}
@@ -7942,7 +8147,7 @@ function Anatomie({ app }) {
         <div>
           <div className="fit-eyebrow" style={{ color: C(g.couleur) }}>{primaires.length} exercices ciblent ce groupe</div>
           <h2 className="fit-display" style={{ fontSize: 24, lineHeight: 1.1, marginTop: 4 }}>{g.nom}</h2>
-          <p style={{ fontSize: 12.5, color: THEME.gris, marginTop: 8, lineHeight: 1.5 }}>
+          <p style={{ fontSize: 14, color: THEME.gris, marginTop: 8, lineHeight: 1.5 }}>
             Un groupe musculaire n'est pas une masse uniforme : chaque faisceau a une orientation de fibres et une ligne de traction propres. Choisis celui que tu veux travailler.
           </p>
         </div>
@@ -7955,13 +8160,13 @@ function Anatomie({ app }) {
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex-1">
                     <div className="fit-display" style={{ fontSize: 14.5 }}>{m.nom}</div>
-                    <div className="fit-data mt-1" style={{ fontSize: 11, color: THEME.gris }}>
+                    <div className="fit-data mt-1" style={{ fontSize: 12.5, color: THEME.gris }}>
                       {n.primaires.length} en ciblage direct · {n.secondaires.length} en soutien
                     </div>
                   </div>
                   <ChevronRight size={16} style={{ color: THEME.gris2 }} />
                 </div>
-                <div style={{ fontSize: 12.5, color: THEME.craie, opacity: .82, marginTop: 8, lineHeight: 1.5 }}>{m.fonction}</div>
+                <div style={{ fontSize: 14, color: THEME.craie, opacity: .82, marginTop: 8, lineHeight: 1.5 }}>{m.fonction}</div>
               </Card>
             );
           })}
@@ -7974,7 +8179,7 @@ function Anatomie({ app }) {
   return (
     <div className="px-5 pt-2 pb-6 space-y-4">
       {plat && <Segmented cols={2} value={vue} onChange={setVue} options={[{ v: "avant", l: "Vue de face" }, { v: "arriere", l: "Vue de dos" }]} />}
-      <div style={{ fontSize: 12.5, color: THEME.gris, lineHeight: 1.5 }}>
+      <div style={{ fontSize: 14, color: THEME.gris, lineHeight: 1.5 }}>
         Fais tourner la figure du doigt et touche un muscle. Tu obtiens ses faisceaux, ce que chacun fait, et tous les exercices qui le travaillent.
       </div>
       <Card style={{ padding: 12 }}>
@@ -7986,7 +8191,7 @@ function Anatomie({ app }) {
             <div className="flex items-center justify-between gap-3">
               <div>
                 <div className="fit-display" style={{ fontSize: 15 }}>{GROUPES_MUSCULAIRES[apercu].nom}</div>
-                <div className="fit-data" style={{ fontSize: 11, color: THEME.gris, marginTop: 2 }}>
+                <div className="fit-data" style={{ fontSize: 12.5, color: THEME.gris, marginTop: 2 }}>
                   {exercicesPourGroupe(apercu).primaires.length} exercices · {musclesDuGroupe(apercu).length} faisceaux
                 </div>
               </div>
@@ -8011,7 +8216,7 @@ function Anatomie({ app }) {
                 {ex && <div style={{ padding: "10px 8px 0" }}><AnimExecution pattern={ex.pattern} hauteur={112} legende={" "} /></div>}
                 <div style={{ padding: "4px 14px 14px" }}>
                   <div className="fit-display" style={{ fontSize: 15, lineHeight: 1.12 }}>{g.nom}</div>
-                  <div className="fit-data" style={{ fontSize: 11, color: C(g.couleur), marginTop: 4 }}>
+                  <div className="fit-data" style={{ fontSize: 12.5, color: C(g.couleur), marginTop: 4 }}>
                     {n.primaires.length} exercices · {musclesDuGroupe(k).length} faisceaux
                   </div>
                 </div>
@@ -8024,9 +8229,9 @@ function Anatomie({ app }) {
         <div className="grid grid-cols-2 gap-2">
           {Object.entries(GROUPES_MUSCULAIRES).filter(([, g]) => g.vue === "aucune").map(([k, g]) => (
             <button key={k} onClick={() => { haptic(); setGroupe(k); }} className="fit-tap rounded-lg px-3 py-2.5 text-left"
-              style={{ background: THEME.surface, border: `1px solid ${THEME.rule}`, borderLeft: `3px solid ${C(g.couleur)}` }}>
-              <div style={{ fontSize: 13 }}>{g.nom}</div>
-              <div className="fit-data" style={{ fontSize: 11, color: THEME.gris, marginTop: 2 }}>{exercicesPourGroupe(k).primaires.length} exercices</div>
+              style={{ background: THEME.surface, borderLeft: `3px solid ${C(g.couleur)}` }}>
+              <div style={{ fontSize: 14 }}>{g.nom}</div>
+              <div className="fit-data" style={{ fontSize: 12.5, color: THEME.gris, marginTop: 2 }}>{exercicesPourGroupe(k).primaires.length} exercices</div>
             </button>
           ))}
         </div>
@@ -8096,11 +8301,11 @@ function CarteAction({ proposition, app }) {
       <div className="fit-eyebrow" style={{ color: etat === "applique" ? THEME.vert : THEME.bleu }}>
         {etat === "applique" ? "Appliqué" : "Proposition"}
       </div>
-      <div style={{ fontSize: 13, lineHeight: 1.5, marginTop: 5 }}>{proposition.resume}</div>
+      <div style={{ fontSize: 14, lineHeight: 1.5, marginTop: 5 }}>{proposition.resume}</div>
       {proposition.pourquoi && (
         <div className="pl-2.5 mt-2.5" style={{ borderLeft: `2px solid ${THEME.bleu}` }}>
           <div className="fit-eyebrow" style={{ color: THEME.bleu }}>Pourquoi</div>
-          <div style={{ fontSize: 12.5, lineHeight: 1.5, marginTop: 3 }}>{proposition.pourquoi}</div>
+          <div style={{ fontSize: 14, lineHeight: 1.5, marginTop: 3 }}>{proposition.pourquoi}</div>
         </div>
       )}
       {voirDiff && lignes.length > 0 && (
@@ -8108,8 +8313,8 @@ function CarteAction({ proposition, app }) {
           <div className="fit-eyebrow mb-1">Ce qui change</div>
           {lignes.map((l, i) => (
             <div key={i} className="flex items-baseline justify-between py-1.5" style={{ borderBottom: `1px solid ${THEME.rule}` }}>
-              <span style={{ fontSize: 12.5 }}>{l.champ}</span>
-              <span className="fit-data" style={{ fontSize: 11.5 }}>
+              <span style={{ fontSize: 14 }}>{l.champ}</span>
+              <span className="fit-data" style={{ fontSize: 13 }}>
                 <span style={{ color: THEME.gris2, textDecoration: "line-through" }}>{l.avant}</span>
                 <span style={{ color: THEME.craie, marginLeft: 8 }}>{l.apres}</span>
               </span>
@@ -8142,18 +8347,18 @@ function BlocStagnation({ app }) {
   return (
     <div>
       <Eyebrow right={d.stagnants.length > 0
-        ? <span className="fit-data" style={{ fontSize: 11, color: THEME.rouge }}>{d.stagnants.length} exercice{d.stagnants.length > 1 ? "s" : ""}</span>
-        : <span className="fit-data" style={{ fontSize: 11, color: THEME.vert }}>aucune</span>}>
+        ? <span className="fit-data" style={{ fontSize: 12.5, color: THEME.rouge }}>{d.stagnants.length} exercice{d.stagnants.length > 1 ? "s" : ""}</span>
+        : <span className="fit-data" style={{ fontSize: 12.5, color: THEME.vert }}>aucune</span>}>
         Stagnation
       </Eyebrow>
       <Card accent={d.stagnants.length ? "rouge" : "vert"} style={{ padding: 14 }}>
         {d.stagnants.length === 0 ? (
-          <div style={{ fontSize: 12.5, lineHeight: 1.5 }}>
+          <div style={{ fontSize: 14, lineHeight: 1.5 }}>
             Aucun mouvement ne stagne sur les quatre dernières séances loggées. Rien à corriger pour l'instant : laisse tourner.
           </div>
         ) : (
           <>
-            <div style={{ fontSize: 12.5, lineHeight: 1.5 }}>
+            <div style={{ fontSize: 14, lineHeight: 1.5 }}>
               Maximum estimé stable ou en baisse sur quatre séances consécutives : {d.stagnants.map((s) => `${s.nom} (${s.depart} → ${s.arrivee} kg)`).join(", ")}.
             </div>
             <button onClick={() => { haptic(6); setOuvert(!ouvert); }} className="flex items-center gap-2 mt-3">
@@ -8163,21 +8368,21 @@ function BlocStagnation({ app }) {
             {ouvert && (
               <div className="fit-fade mt-2 space-y-3">
                 {d.causes.length === 0 && (
-                  <div style={{ fontSize: 12.5, lineHeight: 1.5, color: THEME.gris }}>
+                  <div style={{ fontSize: 14, lineHeight: 1.5, color: THEME.gris }}>
                     Aucune cause évidente dans les données disponibles. Une stagnation de quatre séances peut aussi être une variation normale : ce n'est un signal qu'au-delà.
                   </div>
                 )}
                 {d.causes.map((c, i) => (
                   <div key={i} className="pl-3" style={{ borderLeft: `2px solid ${C(couleurConf[c.confiance] || "gris")}` }}>
                     <div className="flex items-baseline justify-between gap-2 flex-wrap">
-                      <span style={{ fontSize: 13, fontWeight: 600 }}>{i + 1}. {c.titre}</span>
+                      <span style={{ fontSize: 14, fontWeight: 600 }}>{i + 1}. {c.titre}</span>
                       <span className="fit-eyebrow" style={{ color: C(couleurConf[c.confiance] || "gris") }}>confiance {c.confiance}</span>
                     </div>
-                    <div style={{ fontSize: 12.5, lineHeight: 1.55, marginTop: 4 }}>{c.detail}</div>
+                    <div style={{ fontSize: 14, lineHeight: 1.55, marginTop: 4 }}>{c.detail}</div>
                     {c.action && <div className="mt-2.5"><CarteAction proposition={c.action} app={app} /></div>}
                   </div>
                 ))}
-                <div style={{ fontSize: 11.5, color: THEME.gris2, lineHeight: 1.5 }}>
+                <div style={{ fontSize: 13, color: THEME.gris2, lineHeight: 1.5 }}>
                   Ces causes sont déduites de tes données loggées, par ordre de confiance décroissante. Une confiance faible signifie que l'application manque de données pour trancher, pas que la piste est mauvaise.
                 </div>
               </div>
@@ -8261,18 +8466,17 @@ ${chat.resume ? `RÉSUMÉ DES ÉCHANGES ANTÉRIEURS — ${chat.resume}` : ""}`;
   ].filter(Boolean);
 
   return (
-    <div className="flex flex-col" style={{ minHeight: "calc(100dvh - 150px)" }}>
+    <div className="flex flex-col" style={{ minHeight: "calc(100dvh - 246px - env(safe-area-inset-top) - env(safe-area-inset-bottom))" }}>
       <div className="px-5 pt-2">
         <div className="flex items-center justify-between">
           <div>
-            <div className="fit-eyebrow">Coach</div>
-            <div style={{ fontSize: 12, color: THEME.gris, marginTop: 2 }}>
+            <div style={{ fontSize: 14, color: THEME.gris, lineHeight: 1.45 }}>
               Accès en lecture à ton profil, ton journal et ton programme.
             </div>
           </div>
           <div className="text-right">
             <div className="fit-eyebrow">Tokens</div>
-            <div className="fit-data" style={{ fontSize: 12, color: THEME.gris }}>{(chat.tokens?.in || 0) + (chat.tokens?.out || 0)}</div>
+            <div className="fit-data" style={{ fontSize: 13.5, color: THEME.gris }}>{(chat.tokens?.in || 0) + (chat.tokens?.out || 0)}</div>
           </div>
         </div>
       </div>
@@ -8281,12 +8485,12 @@ ${chat.resume ? `RÉSUMÉ DES ÉCHANGES ANTÉRIEURS — ${chat.resume}` : ""}`;
         {!chat.messages.length && (
           <>
             <Card accent="bleu" style={{ padding: 14 }}>
-              <div style={{ fontSize: 13, lineHeight: 1.55 }}>
+              <div style={{ fontSize: 14, lineHeight: 1.55 }}>
                 Je réponds sur l'entraînement, la nutrition, la récupération et la technique. Je ne pose aucun diagnostic : si quelque chose relève de la santé, je le dis et j'oriente.
               </div>
               {glossaireDispo && (
-                <button onClick={() => { haptic(); aller("profil"); }} className="fit-eyebrow mt-2.5" style={{ color: THEME.bleu }}>
-                  Un terme t'échappe ? Le glossaire est dans Profil
+                <button onClick={() => { haptic(); aller("glossaire"); }} className="fit-tap text-left" style={{ color: THEME.bleu, fontSize: 14.5, fontWeight: 640 }}>
+                  Un terme t'échappe ? Ouvre le glossaire
                 </button>
               )}
             </Card>
@@ -8299,7 +8503,7 @@ ${chat.resume ? `RÉSUMÉ DES ÉCHANGES ANTÉRIEURS — ${chat.resume}` : ""}`;
               maxWidth: "88%", background: m.role === "user" ? THEME.craie : THEME.surface,
               color: m.role === "user" ? THEME.noir : THEME.craie,
               border: m.role === "user" ? "none" : `1px solid ${m.erreur ? THEME.rouge : THEME.rule}`,
-              fontSize: 13.5, lineHeight: 1.55, whiteSpace: "pre-wrap",
+              fontSize: 14.5, lineHeight: 1.55, whiteSpace: "pre-wrap",
             }}>{m.content}
               {m.local && <div className="fit-eyebrow mt-1.5" style={{ color: THEME.gris2 }}>Réponse locale — aucun appel réseau</div>}
               {m.actions?.length > 0 && (
@@ -8310,11 +8514,11 @@ ${chat.resume ? `RÉSUMÉ DES ÉCHANGES ANTÉRIEURS — ${chat.resume}` : ""}`;
             </div>
           </div>
         ))}
-        {charge && <div className="flex items-center gap-2" style={{ color: THEME.gris, fontSize: 13 }}><Loader2 size={14} className="animate-spin" />Le coach réfléchit…</div>}
+        {charge && <div className="flex items-center gap-2" style={{ color: THEME.gris, fontSize: 14 }}><Loader2 size={14} className="animate-spin" />Le coach réfléchit…</div>}
         <div ref={finRef} />
       </div>
 
-      <div className="px-5 pt-2 sticky z-20" style={{ background: THEME.noir, paddingBottom: 8, bottom: "calc(72px + env(safe-area-inset-bottom))" }}>
+      <div className="px-5 pt-2 sticky z-20" style={{ background: THEME.noir, paddingBottom: 8, bottom: "calc(66px + env(safe-area-inset-bottom))" }}>
         {chat.messages.length > 0 && <div className="flex flex-wrap gap-1.5 mb-2">{suggestions.slice(0, 2).map((s) => <Chip key={s} onClick={() => envoyer(s)}>{s}</Chip>)}</div>}
         <div className="flex gap-2">
           <input className="fit-input" style={{ fontFamily: FF.body }} placeholder="Pose ta question…" value={saisie}
@@ -8370,7 +8574,7 @@ function PlanRecomposition({ app }) {
         <Ligne g="Poids actuel" d={`${profil.poids} kg`} />
         <Ligne g={profil.mg ? "Masse grasse renseignée" : "Masse grasse estimée par défaut"} d={`${mgDepart} %`} couleur={palierDepart.couleur} />
         <Ligne g="Masse maigre" d={`${Math.round(profil.poids * (1 - mgDepart / 100) * 10) / 10} kg`} couleur="blanc" />
-        {!profil.mg && <div style={{ fontSize: 11.5, color: THEME.jaune, marginTop: 8, lineHeight: 1.5 }}>
+        {!profil.mg && <div style={{ fontSize: 13, color: THEME.jaune, marginTop: 8, lineHeight: 1.5 }}>
           Sans taux de masse grasse renseigné, la projection part d'une valeur moyenne. Renseigne-le dans Mesures pour une trajectoire fiable — une balance à impédance ou une pince à pli cutané suffisent comme point de repère, l'important étant de toujours mesurer dans les mêmes conditions.
         </div>}
       </Card>
@@ -8378,14 +8582,14 @@ function PlanRecomposition({ app }) {
       <Card style={{ padding: 14 }}>
         <div className="fit-eyebrow mb-3">Où tu veux arriver</div>
         <div className="flex justify-between mb-1.5">
-          <span style={{ fontSize: 13 }}>Masse grasse visée</span>
-          <span className="fit-data" style={{ fontSize: 13, color: C(palierCible.couleur) }}>{cible} %</span>
+          <span style={{ fontSize: 14 }}>Masse grasse visée</span>
+          <span className="fit-data" style={{ fontSize: 14, color: C(palierCible.couleur) }}>{cible} %</span>
         </div>
         <input type="range" min={plancher} max={profil.sexe === "H" ? 30 : 40} step={1} value={cible}
           onChange={(e) => setCible(+e.target.value)} className="w-full" />
         <Card accent={palierCible.couleur} style={{ padding: 12, marginTop: 12 }}>
           <div className="fit-display" style={{ fontSize: 14 }}>{palierCible.nom}</div>
-          <div style={{ fontSize: 12.5, marginTop: 6, lineHeight: 1.55 }}>{palierCible.apparence}</div>
+          <div style={{ fontSize: 14, marginTop: 6, lineHeight: 1.55 }}>{palierCible.apparence}</div>
           <Pourquoi couleur={palierCible.couleur} titre="Ce que ça demande vraiment">
             <p>{palierCible.cout}</p>
             <p className="mt-2" style={{ color: THEME.gris }}>Durée — {palierCible.duree}</p>
@@ -8393,8 +8597,8 @@ function PlanRecomposition({ app }) {
         </Card>
         <div className="mt-3">
           <div className="flex justify-between mb-1.5">
-            <span style={{ fontSize: 13 }}>Horizon</span>
-            <span className="fit-data" style={{ fontSize: 13 }}>{mois} mois</span>
+            <span style={{ fontSize: 14 }}>Horizon</span>
+            <span className="fit-data" style={{ fontSize: 14 }}>{mois} mois</span>
           </div>
           <input type="range" min={3} max={18} step={1} value={mois} onChange={(e) => setMois(+e.target.value)} className="w-full" />
         </div>
@@ -8407,7 +8611,7 @@ function PlanRecomposition({ app }) {
             <Card accent="jaune" style={{ padding: 14 }}>
               <div className="flex gap-2.5">
                 <Info size={16} style={{ color: THEME.jaune, flexShrink: 0, marginTop: 2 }} />
-                <div style={{ fontSize: 12.5, lineHeight: 1.55 }}>
+                <div style={{ fontSize: 14, lineHeight: 1.55 }}>
                   Ce plan aboutit à {proj.arrivee.mg.toFixed(1)} % alors que tu visais {cible} %.
                   {proj.arrivee.mg > cible
                     ? " L'horizon est trop court pour la distance à parcourir : allonge la durée, ou vise un palier intermédiaire et reprends ensuite. Une sèche menée trop vite se paie en masse musculaire."
@@ -8420,20 +8624,20 @@ function PlanRecomposition({ app }) {
             <Card key={i} accent={a.n === "danger" ? "rouge" : "jaune"} style={{ padding: 14 }}>
               <div className="flex gap-2.5">
                 <AlertTriangle size={16} style={{ color: a.n === "danger" ? THEME.rouge : THEME.jaune, flexShrink: 0, marginTop: 2 }} />
-                <div style={{ fontSize: 12.5, lineHeight: 1.55 }}>{a.t}</div>
+                <div style={{ fontSize: 14, lineHeight: 1.55 }}>{a.t}</div>
               </div>
             </Card>
           ))}
 
           <div>
-            <Eyebrow right={<span className="fit-data" style={{ fontSize: 11, color: THEME.gris }}>{proj.semaines} semaines</span>}>Trajectoire projetée</Eyebrow>
+            <Eyebrow right={<span className="fit-data" style={{ fontSize: 12.5, color: THEME.gris }}>{proj.semaines} semaines</span>}>Trajectoire projetée</Eyebrow>
             <Graphique hauteur={180} rendu={(R) => (
                 <R.LineChart data={donnees}>
                     <R.CartesianGrid stroke={THEME.rule} vertical={false} />
                     <R.XAxis dataKey="s" tick={{ fill: THEME.gris, fontSize: 11, fontFamily: FF.data }} axisLine={false} tickLine={false} interval="preserveStartEnd" />
                     <R.YAxis yAxisId="p" domain={["dataMin - 2", "dataMax + 2"]} tick={{ fill: THEME.gris, fontSize: 11, fontFamily: FF.data }} axisLine={false} tickLine={false} width={30} />
                     <R.YAxis yAxisId="m" orientation="right" domain={["dataMin - 2", "dataMax + 2"]} tick={{ fill: THEME.gris, fontSize: 11, fontFamily: FF.data }} axisLine={false} tickLine={false} width={30} />
-                    <R.Tooltip contentStyle={{ background: THEME.surface, border: `1px solid ${THEME.rule}`, borderRadius: 8, fontFamily: FF.data, fontSize: 12 }} />
+                    <R.Tooltip contentStyle={{ background: THEME.surface, borderRadius: 8, fontFamily: FF.data, fontSize: 13.5 }} />
                     <R.Line yAxisId="p" type="monotone" dataKey="poids" name="Poids kg" stroke={THEME.craie} strokeWidth={2} dot={false} />
                     <R.Line yAxisId="p" type="monotone" dataKey="maigre" name="Masse maigre kg" stroke={THEME.bleu} strokeWidth={2} strokeDasharray="4 3" dot={false} />
                     <R.Line yAxisId="m" type="monotone" dataKey="mg" name="Masse grasse %" stroke={THEME.rouge} strokeWidth={2} dot={false} />
@@ -8445,11 +8649,11 @@ function PlanRecomposition({ app }) {
                 ["Masse maigre", `${proj.depart.maigre.toFixed(1)} → ${proj.arrivee.maigre.toFixed(1)} kg`, "bleu"]].map(([l, v, c]) => (
                 <Card key={l} style={{ padding: 11 }}>
                   <div className="fit-eyebrow">{l}</div>
-                  <div className="fit-data" style={{ fontSize: 12, color: C(c), marginTop: 4 }}>{v}</div>
+                  <div className="fit-data" style={{ fontSize: 13.5, color: C(c), marginTop: 4 }}>{v}</div>
                 </Card>
               ))}
             </div>
-            <div style={{ fontSize: 11.5, color: THEME.gris2, marginTop: 10, lineHeight: 1.5 }}>
+            <div style={{ fontSize: 13, color: THEME.gris2, marginTop: 10, lineHeight: 1.5 }}>
               C'est une projection, pas une promesse. Elle suppose une part de muscle dans le gain de {Math.round((PART_MUSCLE[profil.niveau] || 0.45) * 100)} %, cohérente avec ton niveau, et une régularité constante. La réalité observée sur la balance prime toujours : la boucle d'ajustement du tableau de bord corrigera au fil des semaines.
             </div>
           </div>
@@ -8465,15 +8669,15 @@ function PlanRecomposition({ app }) {
                   <Card key={i} accent={t.couleur} style={{ padding: 14 }}>
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="fit-display" style={{ fontSize: 15 }}>{t.nom}</span>
-                      <span className="fit-data" style={{ fontSize: 11, color: THEME.gris }}>{ph.semaines} sem.</span>
+                      <span className="fit-data" style={{ fontSize: 12.5, color: THEME.gris }}>{ph.semaines} sem.</span>
                     </div>
-                    <div className="fit-data" style={{ fontSize: 11.5, color: C(t.couleur), marginTop: 5 }}>
+                    <div className="fit-data" style={{ fontSize: 13, color: C(t.couleur), marginTop: 5 }}>
                       {debut.poids} kg à {debut.mg.toFixed(1)} % → {j.poids} kg à {j.mg.toFixed(1)} %
                     </div>
-                    <div className="fit-data" style={{ fontSize: 11, color: THEME.gris2, marginTop: 3 }}>
+                    <div className="fit-data" style={{ fontSize: 12.5, color: THEME.gris2, marginTop: 3 }}>
                       jusqu'au {j.date.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}
                     </div>
-                    <div style={{ fontSize: 12.5, color: THEME.gris, marginTop: 8, lineHeight: 1.5 }}>{t.quoi}</div>
+                    <div style={{ fontSize: 14, color: THEME.gris, marginTop: 8, lineHeight: 1.5 }}>{t.quoi}</div>
                     <div className="flex gap-2 mt-3">
                       <Btn small variant="ghost" onClick={() => setPhases(phases.map((x, k) => k === i ? { ...x, semaines: Math.max(1, x.semaines - 2) } : x))}>− 2 sem.</Btn>
                       <Btn small variant="ghost" onClick={() => setPhases(phases.map((x, k) => k === i ? { ...x, semaines: x.semaines + 2 } : x))}>+ 2 sem.</Btn>
@@ -8493,16 +8697,16 @@ function PlanRecomposition({ app }) {
         <Eyebrow>Les paliers, sans détour</Eyebrow>
         <div className="space-y-2">
           {(PALIERS_MG[profil.sexe] || PALIERS_MG.H).map((pa) => (
-            <div key={pa.id} className="rounded-lg" style={{ background: THEME.surface, border: `1px solid ${THEME.rule}`, borderLeft: `3px solid ${C(pa.couleur)}` }}>
+            <div key={pa.id} className="rounded-lg" style={{ background: THEME.surface, borderLeft: `3px solid ${C(pa.couleur)}` }}>
               <button onClick={() => { haptic(6); setOuvert(ouvert === pa.id ? null : pa.id); }} className="w-full text-left px-3 py-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span style={{ fontSize: 13.5, fontWeight: 600 }}>{pa.nom}</span>
+                  <span style={{ fontSize: 14.5, fontWeight: 600 }}>{pa.nom}</span>
                   {pa.danger && <span className="fit-eyebrow" style={{ color: THEME.rouge }}>Zone à risque</span>}
                 </div>
-                <div style={{ fontSize: 12, color: THEME.gris, marginTop: 3, lineHeight: 1.45 }}>{pa.apparence}</div>
+                <div style={{ fontSize: 13.5, color: THEME.gris, marginTop: 3, lineHeight: 1.45 }}>{pa.apparence}</div>
               </button>
               {ouvert === pa.id && (
-                <div className="px-3 pb-3 fit-fade space-y-2" style={{ fontSize: 12.5, lineHeight: 1.55 }}>
+                <div className="px-3 pb-3 fit-fade space-y-2" style={{ fontSize: 14, lineHeight: 1.55 }}>
                   <div className="pl-2.5" style={{ borderLeft: `2px solid ${C(pa.couleur)}` }}>
                     <div className="fit-eyebrow" style={{ color: C(pa.couleur) }}>Ce que ça coûte</div>
                     <p className="mt-1">{pa.cout}</p>
@@ -8513,7 +8717,7 @@ function PlanRecomposition({ app }) {
             </div>
           ))}
         </div>
-        <div style={{ fontSize: 11.5, color: THEME.gris2, marginTop: 10, lineHeight: 1.55 }}>
+        <div style={{ fontSize: 13, color: THEME.gris2, marginTop: 10, lineHeight: 1.55 }}>
           Ces paliers décrivent des états, pas des modèles à imiter. La répartition de la graisse, la largeur d'épaules et l'insertion des muscles sont en grande partie génétiques : deux personnes au même taux de masse grasse n'auront pas la même allure. Ce que tu contrôles, c'est ton taux, ta force et ta régularité.
         </div>
       </div>
@@ -8545,7 +8749,7 @@ function Semainier({ app, obj, foods }) {
             <div className="fit-data" style={{ fontSize: 15, marginTop: 6 }}>{euro(sem.coutJour)}</div>
           </div>
         </div>
-        <div style={{ fontSize: 11.5, color: THEME.gris, marginTop: 10, lineHeight: 1.5 }}>
+        <div style={{ fontSize: 13, color: THEME.gris, marginTop: 10, lineHeight: 1.5 }}>
           Prix moyens de grande surface, hors promotion. Un ordre de grandeur pour comparer des menus et anticiper un budget, pas un ticket de caisse.
         </div>
       </Card>
@@ -8559,12 +8763,12 @@ function Semainier({ app, obj, foods }) {
         <Card style={{ padding: 14, marginTop: 12 }}>
           <div className="flex items-baseline justify-between">
             <span className="fit-display" style={{ fontSize: 16 }}>{j.nom}</span>
-            <span className="fit-data" style={{ fontSize: 11, color: THEME.gris }}>{euro(j.tot.cout * j.facteur)}</span>
+            <span className="fit-data" style={{ fontSize: 12.5, color: THEME.gris }}>{euro(j.tot.cout * j.facteur)}</span>
           </div>
-          <div className="fit-data" style={{ fontSize: 11.5, color: THEME.jaune, marginTop: 4 }}>
+          <div className="fit-data" style={{ fontSize: 13, color: THEME.jaune, marginTop: 4 }}>
             {Math.round(j.tot.kcal * j.facteur)} kcal · P {Math.round(j.tot.prot * j.facteur)} · G {Math.round(j.tot.gluc * j.facteur)} · L {Math.round(j.tot.lip * j.facteur)}
           </div>
-          {j.facteur !== 1 && <div style={{ fontSize: 11.5, color: THEME.gris, marginTop: 6, lineHeight: 1.45 }}>
+          {j.facteur !== 1 && <div style={{ fontSize: 13, color: THEME.gris, marginTop: 6, lineHeight: 1.45 }}>
             Portions ajustées à {Math.round(j.facteur * 100)} % pour tomber sur ta cible de {obj.kcal} kcal.
           </div>}
           <div className="mt-3">
@@ -8572,8 +8776,8 @@ function Semainier({ app, obj, foods }) {
               <div key={i} className="flex gap-3 py-2.5" style={{ borderTop: i ? `1px solid ${THEME.rule}` : "none" }}>
                 <span className="fit-eyebrow" style={{ minWidth: 62, paddingTop: 2 }}>{REPAS_LABELS[r.moment]?.slice(0, 9) || r.moment}</span>
                 <div className="flex-1">
-                  <div style={{ fontSize: 13 }}>{r.recette.nom}</div>
-                  <div className="fit-data" style={{ fontSize: 11, color: THEME.gris, marginTop: 2 }}>
+                  <div style={{ fontSize: 14 }}>{r.recette.nom}</div>
+                  <div className="fit-data" style={{ fontSize: 12.5, color: THEME.gris, marginTop: 2 }}>
                     {Math.round(r.nut.kcal * j.facteur)} kcal · {euro(r.cout * j.facteur)} · {r.recette.temps} min
                   </div>
                 </div>
@@ -8587,12 +8791,12 @@ function Semainier({ app, obj, foods }) {
       </div>
 
       <div>
-        <Eyebrow right={<span className="fit-data" style={{ fontSize: 11, color: THEME.gris }}>{sem.courses.length} articles</span>}>Courses de la semaine</Eyebrow>
+        <Eyebrow right={<span className="fit-data" style={{ fontSize: 12.5, color: THEME.gris }}>{sem.courses.length} articles</span>}>Courses de la semaine</Eyebrow>
         <Card style={{ padding: 14 }}>
           {sem.courses.slice(0, 26).map((c, i) => (
             <div key={i} className="flex items-baseline justify-between py-1.5" style={{ borderBottom: i < 25 ? `1px solid ${THEME.rule}` : "none" }}>
-              <span style={{ fontSize: 12.5 }}>{c.nom}</span>
-              <span className="fit-data" style={{ fontSize: 11.5, color: THEME.gris, whiteSpace: "nowrap", marginLeft: 10 }}>
+              <span style={{ fontSize: 14 }}>{c.nom}</span>
+              <span className="fit-data" style={{ fontSize: 13, color: THEME.gris, whiteSpace: "nowrap", marginLeft: 10 }}>
                 {c.g >= 1000 ? (c.g / 1000).toFixed(1) + " kg" : c.g + " g"} · {euro(c.prix)}
               </span>
             </div>
@@ -8620,7 +8824,7 @@ function Glossaire() {
     && (!q || norm(g.t + " " + g.dev + " " + g.d).includes(norm(q))));
   return (
     <div className="space-y-4">
-      <div style={{ fontSize: 12.5, color: THEME.gris, lineHeight: 1.55 }}>
+      <div style={{ fontSize: 14, color: THEME.gris, lineHeight: 1.55 }}>
         Le vocabulaire de la salle sert souvent à impressionner plus qu'à expliquer. Voilà ce que chaque terme veut vraiment dire, avec un exemple concret et la raison pour laquelle il existe.
       </div>
       <div className="relative">
@@ -8632,16 +8836,16 @@ function Glossaire() {
       </div>
       <div className="space-y-2">
         {liste.map((g) => (
-          <div key={g.t} className="rounded-lg" style={{ background: THEME.surface, border: `1px solid ${THEME.rule}` }}>
+          <div key={g.t} className="rounded-lg" style={{ background: THEME.surface }}>
             <button onClick={() => { haptic(6); setOuvert(ouvert === g.t ? null : g.t); }} className="w-full text-left px-3 py-2.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="fit-display" style={{ fontSize: 14 }}>{g.t}</span>
                 <span className="fit-eyebrow">{g.cat}</span>
               </div>
-              {g.dev && <div className="fit-data" style={{ fontSize: 11, color: THEME.gris, marginTop: 3 }}>{g.dev}</div>}
+              {g.dev && <div className="fit-data" style={{ fontSize: 12.5, color: THEME.gris, marginTop: 3 }}>{g.dev}</div>}
             </button>
             {ouvert === g.t && (
-              <div className="px-3 pb-3 fit-fade space-y-2" style={{ fontSize: 12.5, lineHeight: 1.55 }}>
+              <div className="px-3 pb-3 fit-fade space-y-2" style={{ fontSize: 14, lineHeight: 1.55 }}>
                 <p>{g.d}</p>
                 <div className="pl-2.5" style={{ borderLeft: `2px solid ${THEME.jaune}` }}>
                   <div className="fit-eyebrow" style={{ color: THEME.jaune }}>Exemple</div>
@@ -8672,13 +8876,13 @@ function CarteFait({ f, ouvertParDefaut }) {
   const [ouvert, setOuvert] = useState(!!ouvertParDefaut);
   const p = PREUVE[f.preuve], st = STATUT_REGLE[f.regle.statut];
   return (
-    <div className="rounded-lg" style={{ background: THEME.surface, border: `1px solid ${THEME.rule}`, borderLeft: `3px solid ${C(p.c)}` }}>
+    <div className="rounded-lg" style={{ background: THEME.surface, borderLeft: `3px solid ${C(p.c)}` }}>
       <button onClick={() => { haptic(6); setOuvert(!ouvert); }} aria-expanded={ouvert} className="w-full text-left px-3 py-3">
         <div className="fit-eyebrow" style={{ color: C(p.c) }}>{p.l}</div>
-        <div style={{ fontSize: 13.5, fontWeight: 600, lineHeight: 1.4, marginTop: 4 }}>{f.t}</div>
+        <div style={{ fontSize: 14.5, fontWeight: 600, lineHeight: 1.4, marginTop: 4 }}>{f.t}</div>
       </button>
       {ouvert && (
-        <div className="px-3 pb-3 fit-fade space-y-3" style={{ fontSize: 12.5, lineHeight: 1.55 }}>
+        <div className="px-3 pb-3 fit-fade space-y-3" style={{ fontSize: 14, lineHeight: 1.55 }}>
           <p>{f.fait}</p>
           <p style={{ color: THEME.gris }}><span style={{ color: THEME.craie }}>Limites. </span>{f.limites}</p>
           <div className="pl-2.5" style={{ borderLeft: `2px solid ${C(st.c)}` }}>
@@ -8689,7 +8893,7 @@ function CarteFait({ f, ouvertParDefaut }) {
             {f.src.map((k) => (
               <a key={k} href={PUBLICATIONS[k].url} target="_blank" rel="noreferrer" className="block" style={{ color: THEME.craie }}>
                 <span style={{ textDecoration: "underline", textUnderlineOffset: 3 }}>{PUBLICATIONS[k].ref}</span>
-                <span className="block" style={{ fontSize: 11.5, color: THEME.gris }}>{PUBLICATIONS[k].type}</span>
+                <span className="block" style={{ fontSize: 13, color: THEME.gris }}>{PUBLICATIONS[k].type}</span>
               </a>
             ))}
           </div>
@@ -8715,7 +8919,7 @@ function Science() {
     <div className="space-y-4">
       <div>
         <h2 className="fit-display" style={{ fontSize: 22, lineHeight: 1.1 }}>Pôle scientifique</h2>
-        <div style={{ fontSize: 12.5, color: THEME.gris, lineHeight: 1.55, marginTop: 6 }}>
+        <div style={{ fontSize: 14, color: THEME.gris, lineHeight: 1.55, marginTop: 6 }}>
           {FAITS.length} connaissances, {Object.keys(PUBLICATIONS).length} publications. Chacune indique ses limites et ce que l'application en fait.
         </div>
       </div>
@@ -8745,10 +8949,10 @@ function Science() {
               <Card key={a.id} style={{ padding: 14 }}>
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="fit-display" style={{ fontSize: 14.5 }}>{a.nom}</span>
-                  {n > 0 && <button onClick={() => { haptic(6); setAgent(a.id); setQ(""); setVue("faits"); }} className="fit-data" style={{ fontSize: 11.5, color: THEME.craie, textDecoration: "underline", textUnderlineOffset: 3, whiteSpace: "nowrap" }}>{n} savoir{n > 1 ? "s" : ""}</button>}
+                  {n > 0 && <button onClick={() => { haptic(6); setAgent(a.id); setQ(""); setVue("faits"); }} className="fit-data" style={{ fontSize: 13, color: THEME.craie, textDecoration: "underline", textUnderlineOffset: 3, whiteSpace: "nowrap" }}>{n} savoir{n > 1 ? "s" : ""}</button>}
                 </div>
-                <div style={{ fontSize: 12.5, lineHeight: 1.5, marginTop: 6 }}>{a.mission}</div>
-                <div style={{ fontSize: 12, color: THEME.gris, lineHeight: 1.5, marginTop: 6 }}>{a.limite}</div>
+                <div style={{ fontSize: 14, lineHeight: 1.5, marginTop: 6 }}>{a.mission}</div>
+                <div style={{ fontSize: 13.5, color: THEME.gris, lineHeight: 1.5, marginTop: 6 }}>{a.limite}</div>
               </Card>
             );
           })}
@@ -8764,9 +8968,9 @@ function Science() {
                 <div key={k} className="py-1.5">
                   <div className="flex items-baseline justify-between gap-3">
                     <span className="fit-eyebrow" style={{ color: C(p.c) }}>{p.l}</span>
-                    <span className="fit-data" style={{ fontSize: 11.5, color: THEME.gris }}>{FAITS.filter((f) => f.preuve === k).length}</span>
+                    <span className="fit-data" style={{ fontSize: 13, color: THEME.gris }}>{FAITS.filter((f) => f.preuve === k).length}</span>
                   </div>
-                  <div style={{ fontSize: 12.5, color: THEME.gris, lineHeight: 1.5, marginTop: 3 }}>{p.d}</div>
+                  <div style={{ fontSize: 14, color: THEME.gris, lineHeight: 1.5, marginTop: 3 }}>{p.d}</div>
                 </div>
               ))}
             </Card>
@@ -8776,13 +8980,13 @@ function Science() {
             <div className="space-y-2">
               {CONTROLES.map((c) => (
                 <Card key={c.fait} style={{ padding: 14 }}>
-                  <div style={{ fontSize: 12.5, color: THEME.gris, lineHeight: 1.5 }}>{c.avant}</div>
-                  <div style={{ fontSize: 13, lineHeight: 1.5, marginTop: 6 }}>{c.apres}</div>
+                  <div style={{ fontSize: 14, color: THEME.gris, lineHeight: 1.5 }}>{c.avant}</div>
+                  <div style={{ fontSize: 14, lineHeight: 1.5, marginTop: 6 }}>{c.apres}</div>
                 </Card>
               ))}
             </div>
           </div>
-          <div style={{ fontSize: 12, color: THEME.gris, lineHeight: 1.55 }}>
+          <div style={{ fontSize: 13.5, color: THEME.gris, lineHeight: 1.55 }}>
             Cette base a été rédigée par une IA à partir des publications citées, sans relecture par un professionnel de santé. En cas de douleur persistante, de malaise ou de symptôme inhabituel, arrête la séance et consulte.
           </div>
         </div>
@@ -8799,17 +9003,17 @@ function FicheAnatomique({ id }) {
     <Card style={{ padding: 14, marginTop: 10 }}>
       <div className="fit-eyebrow mb-1">Fiche anatomique</div>
       {lignes.map(([l, v], i) => (
-        <div key={l} className="flex gap-3 py-2" style={{ borderTop: i ? `1px solid ${THEME.rule}` : "none", fontSize: 12.5, lineHeight: 1.45 }}>
+        <div key={l} className="flex gap-3 py-2" style={{ borderTop: i ? `1px solid ${THEME.rule}` : "none", fontSize: 14, lineHeight: 1.45 }}>
           <span style={{ color: THEME.gris, width: 104, flexShrink: 0 }}>{l}</span><span>{v}</span>
         </div>
       ))}
-      {a.bi && <div style={{ fontSize: 12, color: THEME.jaune, lineHeight: 1.5, marginTop: 6 }}>
+      {a.bi && <div style={{ fontSize: 13.5, color: THEME.jaune, lineHeight: 1.5, marginTop: 6 }}>
         Ce muscle croise deux articulations : sa longueur, et donc l'effet d'un exercice, dépend de la position des deux.
       </div>}
       {articulationsDe(id).map((k) => <FicheArticulation key={k} id={k} />)}
       <Pourquoi titre="Sources" couleur="bleu">
-        {REPERES_ANATOMIE.map((s) => <a key={s.u} href={s.u} target="_blank" rel="noreferrer" className="block py-0.5" style={{ fontSize: 12.5, textDecoration: "underline", textUnderlineOffset: 3 }}>{s.l}</a>)}
-        <p className="mt-1.5" style={{ fontSize: 12, color: THEME.gris }}>Les ouvrages ne couvrent pas tout : tronc, poignet et colonne viennent des connaissances générales d'anatomie, sans page vérifiée.</p>
+        {REPERES_ANATOMIE.map((s) => <a key={s.u} href={s.u} target="_blank" rel="noreferrer" className="block py-0.5" style={{ fontSize: 14, textDecoration: "underline", textUnderlineOffset: 3 }}>{s.l}</a>)}
+        <p className="mt-1.5" style={{ fontSize: 13.5, color: THEME.gris }}>Les ouvrages ne couvrent pas tout : tronc, poignet et colonne viennent des connaissances générales d'anatomie, sans page vérifiée.</p>
       </Pourquoi>
     </Card>
   );
@@ -8819,7 +9023,7 @@ function FicheArticulation({ id }) {
   const a = ARTICULATIONS[id];
   return (
     <Pourquoi titre={`Articulation — ${a.nom}`} couleur="jaune">
-      <div className="space-y-1.5" style={{ fontSize: 12.5, lineHeight: 1.5 }}>
+      <div className="space-y-1.5" style={{ fontSize: 14, lineHeight: 1.5 }}>
         <p>{a.os}</p>
         <p><span style={{ color: THEME.gris }}>Ligaments. </span>{a.lig}</p>
         <p><span style={{ color: THEME.gris }}>Stabilisateurs. </span>{a.stab}</p>
@@ -8845,7 +9049,7 @@ function FicheBiomecanique({ e }) {
     <div className="rounded-lg p-3" style={{ border: `1px solid ${THEME.rule}` }}>
       <div className="fit-eyebrow mb-1">Biomécanique</div>
       {autre && (
-        <div className="grid gap-2 pb-2" style={{ gridTemplateColumns: "1fr 1fr", fontSize: 12.5, fontWeight: 600, lineHeight: 1.35 }}>
+        <div className="grid gap-2 pb-2" style={{ gridTemplateColumns: "1fr 1fr", fontSize: 14, fontWeight: 600, lineHeight: 1.35 }}>
           <span>{e.nom}</span><span style={{ color: THEME.jaune }}>{autre.nom}</span>
         </div>
       )}
@@ -8853,7 +9057,7 @@ function FicheBiomecanique({ e }) {
         <div key={l} className="py-1.5" style={{ borderTop: `1px solid ${THEME.rule}` }}>
           {autre ? (
             <>
-              <div style={{ fontSize: 11.5, color: THEME.gris }}>{l}</div>
+              <div style={{ fontSize: 13, color: THEME.gris }}>{l}</div>
               <div className="grid gap-2" style={{ gridTemplateColumns: "1fr 1fr", lineHeight: 1.4 }}>
                 <span>{f(b)}</span><span style={{ color: f(b) === f(b2) ? THEME.gris : THEME.jaune }}>{f(b2)}</span>
               </div>
@@ -8870,7 +9074,7 @@ function FicheBiomecanique({ e }) {
       )}
       {proches.length > 0 && (
         <div className="mt-3">
-          <div style={{ fontSize: 11.5, color: THEME.gris, marginBottom: 6 }}>Comparer avec</div>
+          <div style={{ fontSize: 13, color: THEME.gris, marginBottom: 6 }}>Comparer avec</div>
           <div className="flex flex-wrap gap-1.5">
             {proches.map((x) => <Chip key={x.id} actif={autreId === x.id} onClick={() => setAutreId(autreId === x.id ? null : x.id)}>{x.nom}</Chip>)}
           </div>
@@ -8879,7 +9083,7 @@ function FicheBiomecanique({ e }) {
       {alternatives.length > 0 && (
         <p className="mt-3"><span style={{ color: THEME.gris }}>Avec un autre matériel : </span>{alternatives.map((x) => `${x.nom} (${NOM_MATERIEL[x.materiel] || x.materiel})`).join(", ")}.</p>
       )}
-      <p className="mt-2" style={{ fontSize: 11.5, color: THEME.gris, lineHeight: 1.5 }}>
+      <p className="mt-2" style={{ fontSize: 13, color: THEME.gris, lineHeight: 1.5 }}>
         Déduit de la géométrie du mouvement, pas mesuré sur toi. Un muscle chargé étiré n'est pas toujours plus efficace : le pôle scientifique détaille les cas étudiés.
       </p>
     </div>
@@ -8948,11 +9152,11 @@ function Courses({ app }) {
                   return (
                     <button key={it} onClick={() => { haptic(); setCuisine({ ...cuisine, coches: on ? coches.filter((x) => x !== it) : [...coches, it] }); }}
                       className="w-full fit-tap px-3 rounded-lg flex items-center gap-3 text-left"
-                      style={{ background: THEME.surface, border: `1px solid ${THEME.rule}` }}>
+                      style={{ background: THEME.surface }}>
                       <div className="rounded flex items-center justify-center" style={{ width: 18, height: 18, border: `1.5px solid ${on ? THEME.vert : THEME.rule}`, background: on ? THEME.vert : "transparent" }}>
                         {on && <Check size={12} color={THEME.noir} />}
                       </div>
-                      <span style={{ fontSize: 13.5, textDecoration: on ? "line-through" : "none", color: on ? THEME.gris2 : THEME.craie }}>{it}</span>
+                      <span style={{ fontSize: 14.5, textDecoration: on ? "line-through" : "none", color: on ? THEME.gris2 : THEME.craie }}>{it}</span>
                       <span className="ml-auto"><X size={14} style={{ color: THEME.gris2 }} onClick={(e) => { e.stopPropagation(); setCuisine({ ...cuisine, courses: liste.filter((x) => x !== it) }); }} /></span>
                     </button>
                   );
@@ -8966,15 +9170,15 @@ function Courses({ app }) {
       <div>
         <Eyebrow>Où faire ces courses</Eyebrow>
         <Card style={{ padding: 14 }}>
-          <div style={{ fontSize: 12.5, color: THEME.gris, lineHeight: 1.5, marginBottom: 12 }}>
+          <div style={{ fontSize: 14, color: THEME.gris, lineHeight: 1.5, marginBottom: 12 }}>
             Les commerces sont ouverts dans Plans à partir de ta position, par pertinence géographique. Aucune enseigne n'est mise en avant : cette application n'accepte aucun placement commercial.
           </div>
           <Btn full variant="ghost" icon={MapPin} onClick={localiser}>{pos ? "Position mise à jour" : "Utiliser ma position"}</Btn>
-          {erreurGeo && <div style={{ fontSize: 12, color: THEME.jaune, marginTop: 8, lineHeight: 1.45 }}>{erreurGeo}</div>}
+          {erreurGeo && <div style={{ fontSize: 13.5, color: THEME.jaune, marginTop: 8, lineHeight: 1.45 }}>{erreurGeo}</div>}
           <div className="grid grid-cols-2 gap-2 mt-3">
             {["Supermarché", "Primeur", "Boucherie", "Magasin bio", "Marché", "Poissonnerie"].map((t) => (
               <a key={t} href={lien(t)} target="_blank" rel="noreferrer" className="fit-tap rounded-lg flex items-center justify-center gap-1.5"
-                style={{ border: `1px solid ${THEME.rule}`, color: THEME.craie, fontSize: 13 }}>
+                style={{ border: `1px solid ${THEME.rule}`, color: THEME.craie, fontSize: 14 }}>
                 <MapPin size={13} />{t}
               </a>
             ))}
@@ -8994,8 +9198,7 @@ function Profil({ app }) {
   const p = profil;
   const set = (k, v) => setProfil({ ...p, [k]: v });
   const obj = useMemo(() => objectifsDuJour(p, jour), [p, jour]);
-  const [section, setSection] = useState(app.sectionProfil.current || "mesures");
-  useEffect(() => { app.sectionProfil.current = null; }, [app.sectionProfil]);
+  const [section, setSection] = useState(app.sousEcran.current || "mesures");
   const [nouveauPoids, setNouveauPoids] = useState(null);
 
   const enregistrerPoids = () => {
@@ -9007,15 +9210,13 @@ function Profil({ app }) {
   const sections = [
     { v: "mesures", l: "Mesures" }, { v: "vie", l: "Mode de vie" },
     { v: "objectifs", l: "Objectifs" }, { v: "calculs", l: "Calculs" },
-    { v: "plan", l: "Plan" }, { v: "science", l: "Science" }, { v: "glossaire", l: "Glossaire" },
-    { v: "appareil", l: "iPhone" }, { v: "donnees", l: "Données" },
+    { v: "appareil", l: "Application" }, { v: "donnees", l: "Données" },
   ];
 
   return (
-    <div className="px-5 pt-2 pb-6 space-y-5">
-      <div className="flex flex-wrap gap-1.5">{sections.map((s) => <Chip key={s.v} actif={section === s.v} onClick={() => setSection(s.v)}>{s.l}</Chip>)}</div>
-
-      {section === "science" && <Science />}
+    <div className="pb-6">
+      <TeteEcran titre="Profil" value={section} onChange={setSection} options={sections} />
+      <div className="px-5 pt-4 space-y-5">
 
       {section === "mesures" && (
         <div className="space-y-4">
@@ -9048,7 +9249,7 @@ function Profil({ app }) {
           <div>
             <div className="fit-eyebrow mb-2">Métier / activité professionnelle</div>
             <Segmented cols={2} value={p.metier} onChange={(v) => set("metier", v)} options={Object.entries(METIERS).map(([k, m]) => ({ v: k, l: m.nom }))} />
-            <div style={{ fontSize: 12, color: THEME.gris, marginTop: 8, lineHeight: 1.45 }}>{METIERS[p.metier].desc}</div>
+            <div style={{ fontSize: 13.5, color: THEME.gris, marginTop: 8, lineHeight: 1.45 }}>{METIERS[p.metier].desc}</div>
           </div>
           <div className="grid grid-cols-2 gap-2">
             <NumField label="Pas quotidiens moyens" value={p.pasMoyens} onChange={(v) => set("pasMoyens", v)} suffix="pas" />
@@ -9094,11 +9295,11 @@ function Profil({ app }) {
               {Object.entries(OBJECTIFS_NUTRI).map(([k, o]) => (
                 <Card key={k} accent={p.objNutrition === k ? o.couleur : undefined} onClick={() => { haptic(); set("objNutrition", k); }} style={{ padding: 12, cursor: "pointer", opacity: p.objNutrition === k ? 1 : .6 }}>
                   <div className="flex items-center justify-between">
-                    <span style={{ fontSize: 13.5, fontWeight: 600 }}>{o.nom}</span>
-                    <span className="fit-data" style={{ fontSize: 11, color: THEME.gris }}>{o.ecart[0] === o.ecart[1] ? "maintenance" : `${o.ecart[0] > 0 ? "+" : ""}${o.ecart[0]} à ${o.ecart[1] > 0 ? "+" : ""}${o.ecart[1]} %`}</span>
+                    <span style={{ fontSize: 14.5, fontWeight: 600 }}>{o.nom}</span>
+                    <span className="fit-data" style={{ fontSize: 12.5, color: THEME.gris }}>{o.ecart[0] === o.ecart[1] ? "maintenance" : `${o.ecart[0] > 0 ? "+" : ""}${o.ecart[0]} à ${o.ecart[1] > 0 ? "+" : ""}${o.ecart[1]} %`}</span>
                   </div>
                   {p.objNutrition === k && (
-                    <div className="mt-2" style={{ fontSize: 12.5, lineHeight: 1.5 }}>
+                    <div className="mt-2" style={{ fontSize: 14, lineHeight: 1.5 }}>
                       <p>{o.explication}</p>
                       <p className="mt-2" style={{ color: THEME.gris }}>Vitesse attendue — {o.vitesse}</p>
                       <p className="mt-2" style={{ color: THEME.jaune }}>Compromis — {o.compromis}</p>
@@ -9113,7 +9314,7 @@ function Profil({ app }) {
           <div>
             <div className="fit-eyebrow mb-2">Vitesse</div>
             <Segmented cols={3} value={p.vitesse} onChange={(v) => set("vitesse", v)} options={[{ v: "douce", l: "Douce" }, { v: "moderee", l: "Modérée" }, { v: "agressive", l: "Agressive" }]} />
-            <div style={{ fontSize: 12, color: THEME.gris, marginTop: 8, lineHeight: 1.45 }}>
+            <div style={{ fontSize: 13.5, color: THEME.gris, marginTop: 8, lineHeight: 1.45 }}>
               {p.vitesse === "agressive" ? "Résultat plus rapide, mais qualité de composition corporelle et durabilité dégradées. Un garde-fou empêche toute valeur dangereuse." : p.vitesse === "douce" ? "Plus lent, mais la performance et la récupération restent intactes et le plan tient dans la durée." : "Le compromis par défaut : progression nette sans sacrifier la qualité d'entraînement."}
             </div>
           </div>
@@ -9131,12 +9332,12 @@ function Profil({ app }) {
                   <Card key={k} accent={p.niveau === k ? n.couleur : undefined} onClick={() => { haptic(); set("niveau", k); }}
                     style={{ padding: 13, cursor: "pointer", opacity: p.niveau === k ? 1 : .6 }}>
                     <div className="flex items-center justify-between">
-                      <span style={{ fontSize: 13.5, fontWeight: 600 }}>{n.nom}</span>
+                      <span style={{ fontSize: 14.5, fontWeight: 600 }}>{n.nom}</span>
                       <span className="fit-eyebrow">{n.duree}</span>
                     </div>
                     {p.niveau === k && (
                       <div className="fit-fade mt-2.5">
-                        <div style={{ fontSize: 12.5, lineHeight: 1.55 }}>{n.principe}</div>
+                        <div style={{ fontSize: 14, lineHeight: 1.55 }}>{n.principe}</div>
                         <Pourquoi couleur={n.couleur} titre="Ce que ce niveau change">
                           {n.changements.map((c, i) => <p key={i} className="mb-1.5">— {c}</p>)}
                           <p className="mt-2" style={{ color: THEME.gris }}>Côté nutrition — {n.nutrition}</p>
@@ -9156,7 +9357,7 @@ function Profil({ app }) {
                 })}
               </div>
               {(p.zonesSensibles || []).length > 0 && (
-                <div className="fit-data mt-2" style={{ fontSize: 11.5, color: THEME.rouge }}>
+                <div className="fit-data mt-2" style={{ fontSize: 13, color: THEME.rouge }}>
                   {EXERCICES.filter((e) => exerciceDeconseille(e, p.zonesSensibles)).length} exercices écartés du programme
                 </div>
               )}
@@ -9202,7 +9403,7 @@ function Profil({ app }) {
           </Card>
           <div>
             <Eyebrow>Surcharge manuelle</Eyebrow>
-            <div style={{ fontSize: 12, color: THEME.gris, marginBottom: 10, lineHeight: 1.45 }}>
+            <div style={{ fontSize: 13.5, color: THEME.gris, marginBottom: 10, lineHeight: 1.45 }}>
               Toute valeur calculée peut être remplacée. Laisse vide pour revenir au calcul automatique.
             </div>
             <div className="grid grid-cols-2 gap-2">
@@ -9215,15 +9416,20 @@ function Profil({ app }) {
         </div>
       )}
 
-      {section === "plan" && <PlanRecomposition app={app} />}
-      {section === "glossaire" && <Glossaire />}
+      {section === "appareil" && (
+        <div>
+          <Eyebrow>Apparence</Eyebrow>
+          <Segmented value={app.reglages.ambiance || "auto"} onChange={(v) => { app.setReglages({ ...app.reglages, ambiance: v }); app.sousEcran.current = "appareil"; }}
+            options={[{ v: "auto", l: "Comme le téléphone" }, { v: "clair", l: "Clair" }, { v: "sombre", l: "Sombre" }]} />
+        </div>
+      )}
       {section === "appareil" && <SectionAppareil app={app} />}
 
       {section === "donnees" && (
         <div className="space-y-4">
           <Card style={{ padding: 14 }}>
             <div className="fit-eyebrow mb-2">Cadre de responsabilité</div>
-            <div style={{ fontSize: 12.5, lineHeight: 1.55 }}>
+            <div style={{ fontSize: 14, lineHeight: 1.55 }}>
               Cette application est un outil d'aide et de pédagogie, pas un dispositif médical. Elle ne pose aucun diagnostic et ne remplace ni médecin, ni diététicien, ni kinésithérapeute. Elle refuse les déficits caloriques extrêmes et les objectifs de poids dangereux, et oriente vers un professionnel de santé quand les paramètres sortent des plages raisonnables.
             </div>
           </Card>
@@ -9231,7 +9437,7 @@ function Profil({ app }) {
           <Sauvegarde app={app} />
           <Card style={{ padding: 14 }}>
             <div className="fit-eyebrow mb-2">Tes données</div>
-            <div style={{ fontSize: 12.5, color: THEME.gris, lineHeight: 1.5, marginBottom: 12 }}>
+            <div style={{ fontSize: 14, color: THEME.gris, lineHeight: 1.5, marginBottom: 12 }}>
               Stockage strictement personnel, jamais partagé. {entrainement.seances.length} séances, {poidsHist.length} pesées enregistrées.
             </div>
             <div className="flex gap-2">
@@ -9242,6 +9448,7 @@ function Profil({ app }) {
           <ZoneDanger reinitialiser={reinitialiser} />
         </div>
       )}
+      </div>
     </div>
   );
 }
@@ -9261,8 +9468,8 @@ function TestConnexion({ app }) {
         icon={etat === "cours" ? Loader2 : etat === "ok" ? Check : undefined}>
         {etat === "cours" ? "Test en cours…" : "Tester la connexion"}
       </Btn>
-      {etat === "ok" && <div className="fit-data mt-2" style={{ fontSize: 11.5, color: THEME.vert }}>Le coach répond. Tout est en place.</div>}
-      {etat === "ko" && <div style={{ fontSize: 12, color: THEME.jaune, marginTop: 8, lineHeight: 1.5 }}>{apiDiag || "Connexion impossible."}</div>}
+      {etat === "ok" && <div className="fit-data mt-2" style={{ fontSize: 13, color: THEME.vert }}>Le coach répond. Tout est en place.</div>}
+      {etat === "ko" && <div style={{ fontSize: 13.5, color: THEME.jaune, marginTop: 8, lineHeight: 1.5 }}>{apiDiag || "Connexion impossible."}</div>}
     </div>
   );
 }
@@ -9279,11 +9486,11 @@ function SectionAppareil({ app }) {
       <Card accent={installe ? "vert" : "jaune"} style={{ padding: 14 }}>
         <div className="fit-eyebrow mb-1.5">Écran d'accueil</div>
         {installe ? (
-          <div style={{ fontSize: 13, lineHeight: 1.55 }}>
+          <div style={{ fontSize: 14, lineHeight: 1.55 }}>
             L'application tourne en mode plein écran, sans barre de navigateur. Les gestes iOS, le mode hors-ligne et les notifications sont actifs.
           </div>
         ) : (
-          <div style={{ fontSize: 13, lineHeight: 1.55 }}>
+          <div style={{ fontSize: 14, lineHeight: 1.55 }}>
             {ios
               ? <>Pour l'installer : bouton <strong>Partager</strong> dans Safari, puis <strong>Sur l'écran d'accueil</strong>. Elle s'ouvrira ensuite en plein écran, comme une application. Sur iPhone, les notifications ne fonctionnent qu'une fois cette étape faite — c'est une règle d'iOS, pas un réglage de l'application.</>
               : <>Ouvre cette page dans Safari sur ton iPhone, puis Partager → Sur l'écran d'accueil.</>}
@@ -9293,12 +9500,12 @@ function SectionAppareil({ app }) {
 
       <Card style={{ padding: 14 }}>
         <div className="fit-eyebrow mb-1.5">Notifications de fin de repos</div>
-        <div style={{ fontSize: 12.5, color: THEME.gris, lineHeight: 1.5, marginBottom: 12 }}>
+        <div style={{ fontSize: 14, color: THEME.gris, lineHeight: 1.5, marginBottom: 12 }}>
           Une bannière et une pastille sur l'icône quand le minuteur arrive au bout. Le son et la vibration ne marchent que si l'écran est allumé et l'application au premier plan : iOS ne laisse pas une application web tourner en arrière-plan.
         </div>
         {notif === "granted" ? (
           <div className="flex gap-2">
-            <div className="flex items-center gap-1.5 flex-1" style={{ fontSize: 13, color: THEME.vert }}><Check size={15} />Autorisées</div>
+            <div className="flex items-center gap-1.5 flex-1" style={{ fontSize: 14, color: THEME.vert }}><Check size={15} />Autorisées</div>
             <Btn small variant="ghost" onClick={async () => { await notifier("Test", "Voilà à quoi ressemblera la fin de ton repos."); poserBadge(1); setTestEnvoye(true); setTimeout(() => poserBadge(0), 8000); }}>
               Envoyer un test
             </Btn>
@@ -9308,9 +9515,9 @@ function SectionAppareil({ app }) {
             {notif === "denied" ? "Refusées — à réactiver dans Réglages iOS" : notif === "indisponible" ? "Indisponible dans ce contexte" : "Autoriser les notifications"}
           </Btn>
         )}
-        {testEnvoye && <div className="fit-data mt-2" style={{ fontSize: 11.5, color: THEME.gris }}>Test envoyé. Si rien n'apparaît, vérifie que l'application est bien installée sur l'écran d'accueil.</div>}
+        {testEnvoye && <div className="fit-data mt-2" style={{ fontSize: 13, color: THEME.gris }}>Test envoyé. Si rien n'apparaît, vérifie que l'application est bien installée sur l'écran d'accueil.</div>}
         {!installe && notif !== "granted" && (
-          <div style={{ fontSize: 11.5, color: THEME.jaune, marginTop: 8, lineHeight: 1.45 }}>
+          <div style={{ fontSize: 13, color: THEME.jaune, marginTop: 8, lineHeight: 1.45 }}>
             Installe d'abord l'application sur l'écran d'accueil : Safari ne propose pas les notifications avant.
           </div>
         )}
@@ -9319,18 +9526,18 @@ function SectionAppareil({ app }) {
       {autonome && (
         <Card style={{ padding: 14 }}>
           <div className="fit-eyebrow mb-1.5">Connexion du coach</div>
-          <div style={{ fontSize: 12.5, color: THEME.gris, lineHeight: 1.5, marginBottom: 12 }}>
+          <div style={{ fontSize: 14, color: THEME.gris, lineHeight: 1.5, marginBottom: 12 }}>
             Hors de l'atelier Claude, le coach a besoin d'un accès à l'API. Deux options, et elles ne se valent pas.
           </div>
           <TextField label="Proxy — recommandé" value={reglages.proxy} onChange={(v) => setReglages({ ...reglages, proxy: v })}
             placeholder="https://mon-proxy.workers.dev" />
-          <div style={{ fontSize: 11.5, color: THEME.gris, marginTop: 6, lineHeight: 1.45 }}>
+          <div style={{ fontSize: 13, color: THEME.gris, marginTop: 6, lineHeight: 1.45 }}>
             La clé reste sur le serveur, jamais dans le téléphone ni dans le code de la page. Le fichier <span className="fit-data">worker.js</span> du paquet se déploie en quelques minutes sur Cloudflare.
           </div>
           <TestConnexion app={app} />
           <div className="mt-3">
             <TextField label="Ou clé API directe" value={reglages.cle} onChange={(v) => setReglages({ ...reglages, cle: v })} placeholder="sk-ant-…" />
-            <div style={{ fontSize: 11.5, color: THEME.jaune, marginTop: 6, lineHeight: 1.45 }}>
+            <div style={{ fontSize: 13, color: THEME.jaune, marginTop: 6, lineHeight: 1.45 }}>
               La clé est stockée sur cet appareil et repart dans chaque requête depuis le navigateur. Quiconque atteint l'adresse de ton site et ouvre les outils de développement peut la lire. À réserver à un essai rapide, pas à un usage durable.
             </div>
           </div>
@@ -9339,7 +9546,7 @@ function SectionAppareil({ app }) {
 
       <Card style={{ padding: 14 }}>
         <div className="fit-eyebrow mb-1.5">Ce qu'une application web ne peut pas faire sur iPhone</div>
-        <div style={{ fontSize: 12.5, lineHeight: 1.55 }}>
+        <div style={{ fontSize: 14, lineHeight: 1.55 }}>
           <p>Widgets d'écran d'accueil, activités en direct dans l'îlot dynamique, lecture de code-barres par la caméra et minuteur qui continue écran verrouillé : ces quatre-là passent obligatoirement par une application native, avec compte développeur Apple et validation App Store.</p>
           <p className="mt-2" style={{ color: THEME.gris }}>Ce qui reste accessible ici : plein écran sans barre de navigateur, fonctionnement hors-ligne, notifications, pastille sur l'icône et raccourcis par appui long.</p>
         </div>
@@ -9357,7 +9564,7 @@ function Sauvegarde({ app }) {
   return (
     <Card accent={vieille ? "jaune" : "vert"} style={{ padding: 14 }}>
       <div className="fit-eyebrow mb-2">Sauvegarde</div>
-      <div style={{ fontSize: 12.5, lineHeight: 1.55 }}>
+      <div style={{ fontSize: 14, lineHeight: 1.55 }}>
         {derniere
           ? `Dernière sauvegarde il y a ${jours} jour${jours > 1 ? "s" : ""}.`
           : "Aucune sauvegarde effectuée."}
@@ -9371,13 +9578,13 @@ function Sauvegarde({ app }) {
         aria-label="Choisir un fichier de sauvegarde"
         onChange={(e) => { const f = e.target.files?.[0]; if (f) restaurer(f); e.target.value = ""; }} />
       {restauration && (
-        <div className="fit-data mt-3" style={{ fontSize: 11.5, color: restauration.ok ? THEME.vert : THEME.rouge, lineHeight: 1.5 }}>
+        <div className="fit-data mt-3" style={{ fontSize: 13, color: restauration.ok ? THEME.vert : THEME.rouge, lineHeight: 1.5 }}>
           {restauration.ok
             ? `${restauration.n} ensembles restaurés. L'application se recharge…`
             : `Restauration impossible — ${restauration.msg}`}
         </div>
       )}
-      <div style={{ fontSize: 11.5, color: THEME.gris2, marginTop: 10, lineHeight: 1.5 }}>
+      <div style={{ fontSize: 13, color: THEME.gris2, marginTop: 10, lineHeight: 1.5 }}>
         La sauvegarde contient tout : profil, journal, séances, programme, plan, réglages. Elle porte son numéro de schéma et sera migrée automatiquement si tu la rouvres après une mise à jour.
       </div>
     </Card>
@@ -9399,14 +9606,14 @@ function DiagnosticStockage() {
       <div className="fit-eyebrow mb-2">Où sont enregistrées tes données</div>
       {r ? (
         <>
-          <div className="fit-data" style={{ fontSize: 13, color: C(m.c) }}>
+          <div className="fit-data" style={{ fontSize: 14, color: C(m.c) }}>
             {m.l} · écriture {r.ecrit ? "réussie" : "échouée"} · relecture {r.relu ? "conforme" : "échouée"}
           </div>
-          <div style={{ fontSize: 12.5, color: THEME.gris, marginTop: 8, lineHeight: 1.5 }}>{m.d}</div>
-          {r.detail && r.mode === "memoire" && <div className="fit-data" style={{ fontSize: 11, color: THEME.gris2, marginTop: 6 }}>{r.detail}</div>}
+          <div style={{ fontSize: 14, color: THEME.gris, marginTop: 8, lineHeight: 1.5 }}>{m.d}</div>
+          {r.detail && r.mode === "memoire" && <div className="fit-data" style={{ fontSize: 12.5, color: THEME.gris2, marginTop: 6 }}>{r.detail}</div>}
         </>
       ) : (
-        <div style={{ fontSize: 12.5, color: THEME.gris, lineHeight: 1.5 }}>
+        <div style={{ fontSize: 14, color: THEME.gris, lineHeight: 1.5 }}>
           Le test écrit une valeur témoin, la relit, puis l'efface. Il dit exactement où vivent tes données et si la sauvegarde est durable.
         </div>
       )}
@@ -9423,7 +9630,7 @@ function ZoneDanger({ reinitialiser }) {
   if (!arme) return <Btn full variant="danger" icon={RotateCcw} onClick={() => setArme(true)}>Réinitialiser toutes les données</Btn>;
   return (
     <Card accent="rouge" style={{ padding: 14 }}>
-      <div style={{ fontSize: 13, lineHeight: 1.5 }}>
+      <div style={{ fontSize: 14, lineHeight: 1.5 }}>
         Journal, séances, mesures, programme et historique du coach seront effacés définitivement. Pense à exporter avant.
       </div>
       <div className="flex gap-2 mt-3">
@@ -9466,13 +9673,13 @@ class FrontiereErreur extends React.Component {
     if (!this.state.erreur) return this.props.children;
     return (
       <div className="fit-root flex items-center justify-center px-6" style={{ minHeight: "100dvh" }}>
-        <style>{CSS}</style>
+        <style>{feuille()}</style>
         <div style={{ maxWidth: 420 }}>
           <div className="fit-eyebrow" style={{ color: THEME.rouge }}>Interruption</div>
           <h1 className="fit-display" style={{ fontSize: 24, lineHeight: 1.1, marginTop: 8 }}>
             L'application s'est arrêtée
           </h1>
-          <p style={{ fontSize: 13.5, color: THEME.gris, marginTop: 10, lineHeight: 1.55 }}>
+          <p style={{ fontSize: 14.5, color: THEME.gris, marginTop: 10, lineHeight: 1.55 }}>
             Un défaut a interrompu l'affichage. Tes données sont intactes sur l'appareil : rien n'est perdu.
             Récupère-les par sécurité, puis relance.
           </p>
@@ -9485,7 +9692,7 @@ class FrontiereErreur extends React.Component {
           </div>
           <details style={{ marginTop: 22 }}>
             <summary className="fit-eyebrow" style={{ cursor: "pointer" }}>Détail technique</summary>
-            <pre className="fit-data" style={{ fontSize: 11, color: THEME.gris2, whiteSpace: "pre-wrap", marginTop: 8, lineHeight: 1.45 }}>
+            <pre className="fit-data" style={{ fontSize: 12.5, color: THEME.gris2, whiteSpace: "pre-wrap", marginTop: 8, lineHeight: 1.45 }}>
               {String(this.state.erreur?.stack || this.state.erreur).slice(0, 700)}
             </pre>
           </details>
@@ -9503,21 +9710,29 @@ class FrontiereErreur extends React.Component {
    déclenche plus le rendu des cinq autres. */
 const ECRANS = {
   dashboard: React.memo(Dashboard),
-  nutrition: React.memo(Nutrition),
   entrainement: React.memo(Entrainement),
-  coach: React.memo(Coach),
-  courses: React.memo(Courses),
+  nutrition: React.memo(Nutrition),
+  progres: React.memo(Progres),
+  coach: React.memo(EspaceCoach),
   profil: React.memo(Profil),
 };
 
 const TABS = [
   { id: "dashboard", l: "Aujourd'hui", i: Home },
+  { id: "entrainement", l: "Séances", i: Dumbbell },
   { id: "nutrition", l: "Nutrition", i: Apple },
-  { id: "entrainement", l: "Séance", i: Dumbbell },
+  { id: "progres", l: "Progrès", i: TrendingUp },
   { id: "coach", l: "Coach", i: MessageSquare },
-  { id: "courses", l: "Courses", i: ShoppingCart },
-  { id: "profil", l: "Profil", i: User },
 ];
+
+/* Destinations précises : une adresse, un écran et sa sous-partie. Les anciens
+   raccourcis (« courses », par exemple) continuent de mener au bon endroit. */
+const ADRESSES = {
+  courses: ["nutrition", "courses"], semainier: ["nutrition", "semaine"], muscles: ["entrainement", "muscles"],
+  exercices: ["entrainement", "exos"], corps: ["progres", "corps"], plan: ["progres", "plan"],
+  science: ["coach", "science"], glossaire: ["coach", "glossaire"], installation: ["profil", "appareil"], donnees: ["profil", "donnees"],
+};
+const adresseDe = (cible) => ADRESSES[cible] || [ECRANS[cible] ? cible : "dashboard", null];
 
 export default function App() {
   return <FrontiereErreur><Application /></FrontiereErreur>;
@@ -9525,12 +9740,22 @@ export default function App() {
 
 function Application() {
   const [pret, setPret] = useState(false);
-  const [tab, setTab] = useState(() => {
-    try {
-      const t = new URLSearchParams(window.location.search).get("tab");
-      return ["dashboard", "nutrition", "entrainement", "coach", "courses", "profil"].includes(t) ? t : "dashboard";
-    } catch { return "dashboard"; }
+  const sousEcran = useRef(null);
+  const [lieu, setLieu] = useState(() => {
+    let cible = null;
+    try { cible = new URLSearchParams(window.location.search).get("tab"); } catch (e) { /* adresse illisible */ }
+    const [t, sous] = adresseDe(cible);
+    sousEcran.current = sous;
+    return { tab: t, n: 0 };
   });
+  const tab = lieu.tab;
+  const setTab = useCallback((cible) => {
+    const [t, sous] = adresseDe(cible);
+    sousEcran.current = sous;
+    setLieu((l) => ({ tab: t, n: l.n + 1 }));
+  }, []);
+  // Pendant une séance, la navigation s'efface : l'écran entier sert à noter.
+  const [pleinEcran, setPleinEcran] = useState(false);
   const [dateKey, setDateKey] = useState(todayKey());
   const [profil, setProfil] = useState(PROFIL_DEFAUT);
   const [poidsHist, setPoidsHist] = useState([]);
@@ -9541,6 +9766,15 @@ function Application() {
   const [apiEtat, setApiEtat] = useState("ok");
   const [erreurStockage, setErreurStockage] = useState(false);
   const [reglages, setReglages] = useState({ cle: "", proxy: "", notifications: "default" });
+  // L'ambiance est posée avant le rendu des écrans ; changer de choix les remonte.
+  const [, systemeChange] = useState(0);
+  useEffect(() => {
+    const mq = window.matchMedia?.("(prefers-color-scheme: light)"); if (!mq?.addEventListener) return;
+    const suivre = () => systemeChange((n) => n + 1);
+    mq.addEventListener("change", suivre); return () => mq.removeEventListener("change", suivre);
+  }, []);
+  const ambiance = poserAmbiance(reglages.ambiance);
+  useEffect(() => { document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME.noir); }, [ambiance]);
   const [apiDiag, setApiDiag] = useState("");
   const [installe, setInstalle] = useState(estInstalle());
 
@@ -9552,9 +9786,8 @@ function Application() {
   }, []);
 
   const brouillon = useRef(null);
-  const sectionProfil = useRef(null);
   // Chaque écran s'ouvre en haut, pas à la hauteur où l'on a quitté le précédent.
-  useLayoutEffect(() => { window.scrollTo(0, 0); }, [tab]);
+  useLayoutEffect(() => { window.scrollTo(0, 0); }, [lieu]);
   const mois = moisDe(dateKey);
   const jour = useMemo(() => journalMois[dateKey] || JOUR_VIDE(), [journalMois, dateKey]);
   const setJour = useCallback((j) => setJournalMois((m) => ({ ...m, [dateKey]: j })), [dateKey]);
@@ -9824,7 +10057,7 @@ function Application() {
     journalMois, entrainement, setEntrainement, cuisine, setCuisine, chat, setChat,
     appelClaude, apiEtat, exporter, reinitialiser, aller: setTab,
     reglages, setReglages, installe, apiDiag,
-    sauvegarder, restaurer, restauration, brouillon, majBrouillon, sectionProfil,
+    sauvegarder, restaurer, restauration, brouillon, majBrouillon, sousEcran, setPleinEcran,
   }), [profil, poidsHist, jour, setJour, dateKey, journalMois, entrainement, cuisine, chat,
        appelClaude, apiEtat, exporter, reinitialiser, reglages, installe, apiDiag,
        sauvegarder, restaurer, restauration, majBrouillon]);
@@ -9834,7 +10067,7 @@ function Application() {
   if (!profil.onboarde) {
     return (
       <div className="fit-root">
-        <style>{CSS}</style>
+        <style>{feuille()}</style>
         <Onboarding profil={profil} setProfil={setProfil} app={app} terminer={() => {
           setProfil({ ...profil, onboarde: true });
           setPoidsHist([{ d: todayKey(), poids: profil.poids }]);
@@ -9846,56 +10079,61 @@ function Application() {
 
   const Ecran = ECRANS[tab];
 
+  const alerteHaut = erreurStockage ? ["Sauvegarde en mémoire", "donnees"]
+    : apiEtat === "hs" ? ["Coach hors ligne", "coach"] : apiEtat === "sansCle" ? ["Coach à connecter", "installation"] : null;
+
   return (
-    <div className="fit-root">
-      <style>{CSS}</style>
+    <div className="fit-root" key={ambiance}>
+      <style>{feuille()}</style>
 
-      {/* En-tête : le nom de l'app et l'état du jour, hors îlot dynamique */}
-      <header className="sticky top-0 z-30" style={{ background: "rgba(0,0,0,.9)", backdropFilter: "blur(14px)", paddingTop: "env(safe-area-inset-top)" }}>
-        <div className="flex items-center justify-between px-5" style={{ height: 52 }}>
-          <button onClick={() => { haptic(); setTab("dashboard"); }} className="flex items-center gap-2.5">
-            <Glyphe taille={22} />
-            <span className="fit-display" style={{ fontSize: 13, letterSpacing: "0.10em", lineHeight: 1 }}>WONNA GROW UP</span>
-          </button>
-          <div className="flex items-center gap-2">
-            {apiEtat === "hs" && <span className="fit-eyebrow" style={{ color: THEME.jaune }}>Coach hors ligne</span>}
-            {apiEtat === "sansCle" && <button className="fit-eyebrow" onClick={() => setTab("profil")} style={{ color: THEME.jaune }}>Coach à connecter</button>}
-            {erreurStockage && <button className="fit-eyebrow" onClick={() => setTab("profil")} style={{ color: THEME.jaune }}>Sauvegarde en mémoire</button>}
-            {profil.prenom && apiEtat === "ok" && !erreurStockage &&
-              <span className="fit-eyebrow">{profil.prenom}</span>}
+      {!pleinEcran && (
+        <header className="sticky top-0 z-30" style={{ background: THEME.noir, paddingTop: "env(safe-area-inset-top)" }}>
+          <div className="flex items-center justify-between px-5" style={{ height: 56 }}>
+            <button onClick={() => { haptic(); setTab("dashboard"); }} className="fit-tap flex items-center gap-2.5" aria-label="Wonna Grow Up, accueil">
+              <Glyphe taille={22} />
+              <span className="fit-display" style={{ fontSize: 15.5, lineHeight: 1 }}>Wonna Grow Up</span>
+            </button>
+            <div className="flex items-center gap-3">
+              {alerteHaut && <button onClick={() => setTab(alerteHaut[1])} className="fit-tap" style={{ color: THEME.jaune, fontSize: 13, fontWeight: 600 }}>{alerteHaut[0]}</button>}
+              <button onClick={() => { haptic(); setTab("profil"); }} aria-label="Profil" aria-current={tab === "profil" ? "page" : undefined}
+                className="fit-tap flex items-center justify-center fit-display" style={{ width: 44, height: 44, marginRight: -4 }}>
+                <span className="flex items-center justify-center" style={{ width: 36, height: 36, borderRadius: 18, fontSize: 15,
+                  background: tab === "profil" ? THEME.craie : THEME.surface2, color: tab === "profil" ? THEME.noir : THEME.craie }}>
+                  {profil.prenom ? profil.prenom.trim()[0]?.toUpperCase() : <User size={17} />}
+                </span>
+              </button>
+            </div>
           </div>
-        </div>
-        <div style={{ height: 1, background: `linear-gradient(90deg, ${THEME.rule}, ${THEME.rule} 60%, transparent)` }} />
-      </header>
+        </header>
+      )}
 
-      <main key={tab} className="fit-scroll fit-ecran relative z-10" style={{ paddingBottom: "calc(82px + env(safe-area-inset-bottom))" }}>
+      <main key={`${tab}-${lieu.n}`} className="fit-scroll relative z-10"
+        style={{ paddingTop: pleinEcran ? "env(safe-area-inset-top)" : 0, paddingBottom: pleinEcran ? 0 : "calc(86px + env(safe-area-inset-bottom))" }}>
         {/* Une erreur dans un écran ne fait plus tomber la navigation : les
             autres onglets et la sauvegarde restent accessibles. */}
         <FrontiereErreur key={tab}><Ecran app={app} /></FrontiereErreur>
       </main>
 
-      {/* Barre d'onglets : accessible au pouce, 44 points minimum, au-dessus de la barre d'accueil */}
-      <nav className="fixed bottom-0 left-0 right-0 z-40" aria-label="Navigation principale" style={{
-        background: "rgba(6,6,7,.93)", backdropFilter: "blur(18px)", borderTop: `1px solid ${THEME.rule}`,
-        paddingBottom: "env(safe-area-inset-bottom)",
-      }}>
-        <div className="grid grid-cols-6 relative">
-          <span style={{ position: "absolute", top: 0, left: `calc(${TABS.findIndex((t) => t.id === tab)} * 100% / 6 + 100% / 12 - 13px)`,
-            width: 26, height: 2.5, background: THEME.craie, borderRadius: 2,
-            transition: "left .28s cubic-bezier(.2,.8,.2,1)" }} />
-          {TABS.map((t) => {
-            const on = tab === t.id;
-            return (
-              <button key={t.id} onClick={() => { haptic(); setTab(t.id); }} className="fit-tap flex flex-col items-center justify-center gap-1"
-                aria-current={on ? "page" : undefined} aria-label={t.l}
-                style={{ color: on ? THEME.craie : THEME.gris2, paddingTop: 9, paddingBottom: 7 }}>
-                <t.i size={19} strokeWidth={on ? 2.4 : 1.7} aria-hidden="true" />
-                <span style={{ fontSize: 11, fontFamily: FF.body, fontWeight: 500, lineHeight: 1.2, whiteSpace: "nowrap", color: on ? THEME.craie : THEME.gris2 }}>{t.l}</span>
-              </button>
-            );
-          })}
-        </div>
-      </nav>
+      {!pleinEcran && (
+        <nav className="fixed bottom-0 left-0 right-0 z-40" aria-label="Navigation principale"
+          style={{ background: THEME.fonte, paddingBottom: "env(safe-area-inset-bottom)" }}>
+          <div className="grid grid-cols-5 px-1">
+            {TABS.map((t) => {
+              const on = tab === t.id;
+              return (
+                <button key={t.id} onClick={() => { haptic(); setTab(t.id); }} className="fit-tap flex flex-col items-center justify-center"
+                  aria-current={on ? "page" : undefined} aria-label={t.l} style={{ color: on ? THEME.craie : THEME.gris, paddingTop: 8, paddingBottom: 8, gap: 4 }}>
+                  <span className="flex items-center justify-center" style={{ width: 52, height: 30, borderRadius: 10,
+                    background: on ? THEME.craie : "transparent", color: on ? THEME.noir : THEME.gris }}>
+                    <t.i size={20} strokeWidth={on ? 2.4 : 1.9} aria-hidden="true" />
+                  </span>
+                  <span style={{ fontSize: 12, fontWeight: on ? 700 : 540, lineHeight: 1.1, whiteSpace: "nowrap" }}>{t.l}</span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      )}
     </div>
   );
 }

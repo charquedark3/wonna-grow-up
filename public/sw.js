@@ -2,7 +2,7 @@
    Stratégie : le réseau d'abord, le cache en secours. L'application reste
    utilisable dans une salle sans réseau, et se met à jour dès qu'il revient. */
 
-const CACHE = "wgu-v2";
+const CACHE = "wgu-v3";
 
 self.addEventListener("install", (e) => {
   self.skipWaiting();
