@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from "react";
 import {
   Home, Apple, Dumbbell, MessageSquare, ShoppingCart, User, Plus, X, Search,
   ChevronRight, ChevronDown, ChevronLeft, Check, Trash2, Barcode,
@@ -519,7 +519,7 @@ const GLOSSAIRE = [
   { t: "Deload", dev: "Semaine de décharge", cat: "Entraînement",
     d: "Une semaine à volume ou intensité réduits de 40 à 50 %, planifiée toutes les 4 à 6 semaines selon ton niveau.",
     ex: "Au lieu de 4 séries à RPE 9, tu fais 2 séries à RPE 6.",
-    pourquoi: "Ce n'est pas une semaine perdue : c'est là que la supercompensation s'exprime. Sauter les décharges est la cause de stagnation la plus fréquente chez les pratiquants assidus." },
+    pourquoi: "Elle laisse redescendre la fatigue et ménage les articulations avant le bloc suivant. C'est une pratique de terrain : aucun essai lu ne montre qu'elle fait gagner plus de muscle." },
   { t: "Échec technique", dev: "", cat: "Entraînement",
     d: "Le moment où la répétition suivante ne serait plus exécutée proprement. Il arrive avant l'échec musculaire, où le muscle ne peut plus rien du tout.",
     ex: "Ton dos commence à s'arrondir au rowing : tu es à l'échec technique, tu arrêtes la série.",
@@ -2114,6 +2114,257 @@ function avisAliment(f, g, ctx = {}) {
    Moteur de carences — A.3 (avec sources identifiables)
    -------------------------------------------------------------------------- */
 
+/* ==========================================================================
+   PÔLE SCIENTIFIQUE — socle de connaissances
+   Trois choses restent séparées partout dans l'application :
+   - le fait publié (PUBLICATIONS + FAITS), avec ses limites ;
+   - la règle que l'application en tire (champ « regle ») ;
+   - la donnée observée chez l'utilisateur, qui vit dans son journal.
+   Une règle peut être un choix pratique : dans ce cas elle le dit.
+   ========================================================================== */
+
+const POLE_SCIENTIFIQUE = [
+  { id: "01", nom: "Direction scientifique", mission: "Fixe les priorités de recherche, compare les études entre elles et décide de ce qui peut entrer dans une recommandation.", limite: "Ne publie rien sans source ni niveau de confiance." },
+  { id: "02", nom: "Hypertrophie", mission: "Volume, intensité, proximité de l'échec, protéines : ce qui fait grossir un muscle et dans quelle mesure.", limite: "Ne transforme pas une moyenne d'étude en recette universelle." },
+  { id: "03", nom: "Anatomie", mission: "Origines, insertions, fonctions et portions de chaque muscle. Sert de référence aux autres rôles.", limite: "Décrit la structure habituelle : les insertions varient d'une personne à l'autre." },
+  { id: "04", nom: "Biomécanique", mission: "Longueur du muscle, position articulaire, profil de résistance : ce qui distingue deux exercices proches.", limite: "Un avantage mécanique n'est pas une preuve de croissance." },
+  { id: "05", nom: "Physiologie de l'exercice", mission: "Fatigue, récupération entre les séances, réponses à l'effort.", limite: "Ne prétend pas mesurer l'état d'un muscle à partir d'un ressenti." },
+  { id: "06", nom: "Contrôle moteur", mission: "Sépare le progrès technique et nerveux du progrès musculaire.", limite: "Une charge qui monte n'est pas toujours du muscle en plus." },
+  { id: "07", nom: "Variabilité individuelle", mission: "Explique pourquoi deux personnes répondent différemment au même programme.", limite: "Ne prédit jamais un potentiel physique." },
+  { id: "08", nom: "Endocrinologie", mission: "Hormones, sommeil et stress, en distinguant l'effet d'un jour de l'adaptation à long terme.", limite: "Une hausse hormonale après séance n'est pas une promesse de croissance." },
+  { id: "09", nom: "Méthodologie", mission: "Vérifie la taille des échantillons, les biais et ce qu'une étude permet vraiment de conclure.", limite: "Bloque toute règle fondée sur une étude isolée présentée comme une vérité." },
+  { id: "10", nom: "Substances ergogènes", mission: "Preuves, doses étudiées et risques des compléments.", limite: "Information et prévention seulement : aucun protocole de dopage." },
+  { id: "11", nom: "Composition corporelle", mission: "Distingue une tendance réelle d'une fluctuation d'eau ou d'une erreur de mesure.", limite: "Une variation de poids n'est pas une variation de muscle." },
+];
+
+const PUBLICATIONS = {
+  pelland: { ref: "Pelland et al., 2024", type: "Méta-régressions, 67 études, 2 058 participants (prépublication)", url: "https://sportrxiv.org/index.php/server/preprint/view/460" },
+  schoenfeld19: { ref: "Schoenfeld et al., 2019, Med Sci Sports Exerc", type: "Essai randomisé, 34 hommes entraînés, 8 semaines", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC6303131/" },
+  robinson: { ref: "Robinson et al., 2023", type: "Méta-régressions exploratoires (prépublication, parue ensuite en revue)", url: "https://sportrxiv.org/index.php/server/preprint/view/295" },
+  refalo: { ref: "Refalo et al., 2022, Sports Medicine", type: "Méta-analyse, 15 études", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC9935748/" },
+  lopez: { ref: "Lopez et al., 2021, Med Sci Sports Exerc", type: "Méta-analyse en réseau, 28 études, 747 adultes", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC8126497/" },
+  singer: { ref: "Singer et al., 2024, Front Sports Act Living", type: "Méta-analyse bayésienne, 9 études randomisées", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11349676/" },
+  nunes: { ref: "Nunes et al., 2022, J Cachexia Sarcopenia Muscle", type: "Méta-analyse, 62 études avec musculation", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC8978023/" },
+  roberts: { ref: "Roberts et al., 2023, Physiological Reviews", type: "Revue des mécanismes", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC10625844/" },
+  maeo: { ref: "Maeo et al., 2021, Med Sci Sports Exerc", type: "Essai intra-individuel, 20 débutants, 12 semaines, IRM", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC7969179/" },
+  pedrosa: { ref: "Pedrosa et al., 2026, Sports Med Int Open", type: "Revue sur longueur musculaire et choix d'exercice", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC12951042/" },
+  wolf: { ref: "Wolf et al., 2025, PeerJ", type: "Essai intra-individuel, 25 pratiquants entraînés, 8 semaines", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11829627/" },
+  larsen: { ref: "Larsen et al., 2025, Front Physiol", type: "Essai intra-individuel, 24 pratiquants entraînés, 8 semaines", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC12277279/" },
+  sousa: { ref: "Sousa et al., 2024, J Hum Kinet", type: "Revue narrative, 24 études", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11057610/" },
+  skarabot: { ref: "Škarabot et al., 2021, Eur J Appl Physiol", type: "Revue sur les adaptations nerveuses", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC7892509/" },
+  bazvalle: { ref: "Baz-Valle et al., 2019, PLoS ONE", type: "Essai randomisé, 19 hommes entraînés, 8 semaines", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC6934277/" },
+  ahtiainen: { ref: "Ahtiainen et al., 2016, Age", type: "Données regroupées, 287 personnes entraînées sur 20 à 24 semaines", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC5005877/" },
+  house: { ref: "House et al., 2026, Sports", type: "Revue narrative structurée", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC13808505/" },
+  lamon: { ref: "Lamon et al., 2021, Physiological Reports", type: "Essai croisé, 13 jeunes adultes, une nuit", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC7785053/" },
+  bastos: { ref: "Bastos et al., 2024, Percept Mot Skills", type: "Revue exploratoire, 31 études, 855 participants", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11127506/" },
+  coleman: { ref: "Coleman et al., 2024, PeerJ", type: "Essai randomisé, 39 pratiquants entraînés, 9 semaines", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC10809978/" },
+  antonio: { ref: "Antonio et al., 2021, J Int Soc Sports Nutr", type: "Revue de questions fréquentes sur la créatine", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC7871530/" },
+  guest: { ref: "Guest et al., 2021, J Int Soc Sports Nutr", type: "Prise de position de l'ISSN", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC7777221/" },
+  oliver: { ref: "Oliver et al., 2026, J Funct Morphol Kinesiol", type: "Revue systématique, 12 études", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC12922097/" },
+  helms: { ref: "Helms et al., 2023, Sports Med Open", type: "Essai, 17 pratiquants entraînés, 8 semaines", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC10620361/" },
+};
+
+/* regle.statut : « appliquee » si le moteur s'en sert déjà, « prudence » si elle
+   retient l'application de conclure, « prevue » si elle attend une phase suivante. */
+const FAITS = [
+  { id: "volume", agent: "02", preuve: "solide", mots: "volume serie series semaine combien",
+    t: "Plus de séries par semaine donne plus de muscle, avec un rendement qui décroît",
+    fait: "Le lien entre volume hebdomadaire et hypertrophie est positif dans les données regroupées, mais chaque série ajoutée rapporte moins que la précédente. Pour la force, ce plafonnement arrive beaucoup plus vite.",
+    limites: "Les études durent surtout quelques semaines. Le volume idéal d'une personne donnée ne peut pas s'en déduire.",
+    regle: { statut: "appliquee", texte: "L'application affiche une fourchette de 10 à 20 séries efficaces par groupe. Ces deux bornes sont un repère pratique, pas un seuil démontré." }, src: ["pelland", "schoenfeld19"] },
+  { id: "indirect", agent: "02", preuve: "probable", mots: "indirect bras compte moitie secondaire volume",
+    t: "Le travail indirect compte, mais pas autant qu'une série directe",
+    fait: "Compter une série indirecte pour une demi-série est la méthode qui décrit le mieux les données, devant le fait de l'ignorer ou de la compter entière.",
+    limites: "C'est un compromis statistique : la vraie contribution change selon l'exercice.",
+    regle: { statut: "appliquee", texte: "Le développé couché compte pour 1 série de pectoraux et 0,5 de triceps." }, src: ["pelland"] },
+  { id: "echec", agent: "02", preuve: "probable", mots: "echec rir rpe proximite reserve forcer",
+    t: "S'approcher de l'échec aide à grossir, l'atteindre n'est pas indispensable",
+    fait: "La croissance augmente quand les séries s'arrêtent plus près de l'échec. L'avantage d'aller jusqu'à l'échec réel, comparé à s'arrêter juste avant, est très faible et incertain. Pour la force, la distance à l'échec change peu le résultat.",
+    limites: "Les répétitions en réserve sont souvent estimées après coup, et la définition de l'échec varie d'une étude à l'autre.",
+    regle: { statut: "appliquee", texte: "Une série compte comme efficace à partir de RPE 7. L'échec n'est jamais demandé sur les mouvements lourds." }, src: ["robinson", "refalo"] },
+  { id: "charge", agent: "02", preuve: "solide", mots: "charge lourd leger repetition reps fourchette force",
+    t: "On grossit avec des charges lourdes ou légères ; la force, elle, demande du lourd",
+    fait: "À effort proche de l'échec, l'hypertrophie est similaire entre charges faibles, modérées et élevées. Pour le maximum sur une répétition, les charges élevées font nettement mieux que les faibles.",
+    limites: "Programmes de 6 à 12 semaines pour la plupart, avec beaucoup de débutants.",
+    regle: { statut: "appliquee", texte: "Objectif force : 3 à 5 répétitions sur le mouvement principal. Objectif hypertrophie : fourchettes larges, jusqu'à 20 en isolation." }, src: ["lopez"] },
+  { id: "frequence", agent: "02", preuve: "probable", mots: "frequence split fois semaine bro",
+    t: "À volume égal, la fréquence compte peu pour le muscle et davantage pour la force",
+    fait: "L'effet de la fréquence sur l'hypertrophie est compatible avec un effet négligeable. Pour la force, s'exercer plus souvent sur le mouvement aide, avec un rendement décroissant.",
+    limites: "La fréquence reste utile en pratique pour répartir un volume élevé sans séance interminable.",
+    regle: { statut: "prudence", texte: "Un split à un groupe par jour n'est pas disqualifié : ce qui compte d'abord est le total de séries de la semaine." }, src: ["pelland"] },
+  { id: "repos", agent: "02", preuve: "probable", mots: "repos pause minute recuperation entre series",
+    t: "Plus d'une minute de repos aide peut-être un peu ; au-delà de 90 secondes, rien de net",
+    fait: "Les repos de plus de 60 secondes donnent un petit avantage probable sur les bras et les cuisses, mais incertain. Au-delà de 90 secondes, aucun bénéfice supplémentaire clair n'apparaît pour le muscle.",
+    limites: "Neuf études de 5 à 10 semaines, surtout de jeunes débutants, et aucune sur les muscles du tronc.",
+    regle: { statut: "appliquee", texte: "Repos de 2 à 5 minutes sur les gros mouvements, 60 à 90 secondes en isolation. Les longs repos servent ici à garder de la charge et de la technique, pas à promettre plus de muscle." }, src: ["singer"] },
+  { id: "proteines", agent: "02", preuve: "solide", mots: "proteine proteines gramme manger",
+    t: "Des protéines suffisantes ajoutent un peu de masse maigre à l'entraînement",
+    fait: "Avec la musculation, augmenter les protéines ajoute un gain modeste de masse maigre. Chez les moins de 65 ans, il est observé à partir de 1,6 g/kg par jour.",
+    limites: "L'effet est petit et la plupart des participants mangeaient déjà au moins 1,2 g/kg.",
+    regle: { statut: "appliquee", texte: "La cible de protéines est calculée par kilo de poids, puis comparée à ton journal sur plusieurs jours." }, src: ["nunes"] },
+  { id: "tension", agent: "02", preuve: "mecanisme", mots: "tension mecanique mecanisme mtor pourquoi muscle grossit",
+    t: "La contrainte mécanique lance la croissance, mais le capteur exact reste inconnu",
+    fait: "La mise en charge active la voie mTORC1, qui commande la fabrication de protéines musculaires. Les signaux situés en amont ne sont pas entièrement identifiés.",
+    limites: "Une partie des preuves vient de l'animal ou de cultures cellulaires.",
+    regle: { statut: "prudence", texte: "Aucun exercice n'est recommandé au nom d'un mécanisme seul : il faut un résultat mesuré." }, src: ["roberts"] },
+  { id: "ischios", agent: "04", preuve: "probable", mots: "ischio leg curl assis allonge etirement",
+    t: "Le leg curl assis fait plus grossir les ischios que le leg curl allongé",
+    fait: "Après 12 semaines, le volume des ischio-jambiers a augmenté de 14,1 % en position assise contre 9,3 % en position allongée. La hanche fléchie allonge les chefs qui la traversent.",
+    limites: "Vingt personnes non entraînées, une seule étude directe.",
+    regle: { statut: "prevue", texte: "Phase 2 : à matériel égal, préférer la version qui étire le muscle." }, src: ["maeo"] },
+  { id: "triceps", agent: "04", preuve: "probable", mots: "triceps extension tete longue portion overhead",
+    t: "Les extensions au-dessus de la tête développent davantage le triceps",
+    fait: "La longue portion a grossi de 28,9 % bras au-dessus de la tête contre 19,6 % bras le long du corps, dans l'étude rapportée par la revue.",
+    limites: "Les autres portions ont aussi mieux répondu, ce que l'étirement seul n'explique pas.",
+    regle: { statut: "prevue", texte: "Phase 2 : garder au moins une extension au-dessus de la tête dans un programme de bras." }, src: ["pedrosa"] },
+  { id: "biceps", agent: "04", preuve: "debat", mots: "biceps curl incline pupitre poulie",
+    t: "Curl incliné ou curl pupitre : l'étirement ne suffit pas à désigner un gagnant",
+    fait: "Le curl incliné étire davantage la longue portion, mais dans l'étude disponible seul le pupitre a nettement épaissi la partie basse du bras (9,7 % contre 2,6 %).",
+    limites: "Une seule comparaison directe, et le profil de résistance diffère aussi entre les deux.",
+    regle: { statut: "prudence", texte: "L'application ne présente pas le curl incliné comme supérieur. Alterner les deux d'un bloc à l'autre est raisonnable." }, src: ["pedrosa"] },
+  { id: "mollets", agent: "04", preuve: "probable", mots: "mollet mollets debout assis gastrocnemien",
+    t: "Les mollets debout développent les jumeaux, les mollets assis presque pas",
+    fait: "Jambe tendue, les jumeaux ont grossi de 9 à 12 % ; genou fléchi, de 2 % ou moins. Le soléaire progresse de façon similaire dans les deux cas.",
+    limites: "Peu d'études, participants surtout débutants.",
+    regle: { statut: "prevue", texte: "Phase 2 : proposer une version debout en priorité quand un seul exercice de mollets est prévu." }, src: ["pedrosa"] },
+  { id: "partielles", agent: "04", preuve: "debat", mots: "partielle amplitude complete lengthened etirement",
+    t: "Les répétitions partielles en position étirée font aussi bien, pas mieux",
+    fait: "Chez des pratiquants entraînés, répétitions partielles étirées et amplitude complète ont donné des gains similaires aux bras sur 8 semaines.",
+    limites: "Petit échantillon, bras uniquement, financement lié au secteur du fitness.",
+    regle: { statut: "prudence", texte: "L'amplitude complète reste la consigne par défaut." }, src: ["wolf"] },
+  { id: "laterales", agent: "04", preuve: "probable", mots: "epaule laterale elevation deltoide haltere poulie",
+    t: "Élévations latérales : haltères ou poulie, même résultat",
+    fait: "L'épaisseur du deltoïde latéral a augmenté de 3,3 à 4,6 % avec les deux versions, sans différence détectable.",
+    limites: "Huit semaines, et une erreur de mesure proche des gains observés.",
+    regle: { statut: "appliquee", texte: "Les deux sont interchangeables : choisis celle qui est libre et que tu sens le mieux." }, src: ["larsen"] },
+  { id: "recup", agent: "05", preuve: "probable", mots: "recuperation courbature repos jour jambes haut",
+    t: "Le bas du corps demande souvent 48 à 72 heures, le haut moins",
+    fait: "La récupération s'allonge avec l'échec, le volume par séance, les exercices polyarticulaires du bas du corps et le travail en position étirée.",
+    limites: "Revue narrative : les auteurs eux-mêmes jugent les preuves trop faibles pour une prescription ferme.",
+    regle: { statut: "prudence", texte: "Le score de forme signale une fatigue probable. Il ne mesure pas l'état réel d'un muscle." }, src: ["sousa"] },
+  { id: "nerveux", agent: "06", preuve: "probable", mots: "nerveux force debut technique systeme unites motrices",
+    t: "Les premiers gains de force sont surtout nerveux",
+    fait: "Pendant les 2 à 4 premières semaines, les unités motrices se recrutent plus tôt et envoient des signaux plus rapides. Le lieu exact de cette adaptation reste incertain.",
+    limites: "Mesures faites surtout sur des contractions isométriques.",
+    regle: { statut: "prudence", texte: "Un bond de charge sur un exercice nouveau n'est pas présenté comme du muscle gagné." }, src: ["skarabot"] },
+  { id: "variation", agent: "06", preuve: "debat", mots: "changer exercice varier variation programme semaine",
+    t: "Changer d'exercice à chaque séance n'empêche pas de grossir, mais brouille la progression",
+    fait: "Sur 8 semaines, exercices tirés au sort et exercices fixes ont donné des gains de muscle comparables. Le développé couché a progressé de 4,7 % en version fixe contre 0,8 % en version variée, sans que l'écart soit statistiquement établi.",
+    limites: "Dix-neuf participants, seules les cuisses ont été mesurées.",
+    regle: { statut: "appliquee", texte: "Les exercices restent fixes pendant un bloc. La raison est pratique : sans exercice stable, impossible de savoir si tu progresses." }, src: ["bazvalle"] },
+  { id: "individu", agent: "07", preuve: "solide", mots: "genetique repondeur individuel difference potentiel",
+    t: "Un même programme donne des résultats très différents d'une personne à l'autre",
+    fait: "Sur 287 personnes, la force a varié de −8 % à +60 % et la taille musculaire de −11 % à +30 % après 20 à 24 semaines.",
+    limites: "Une partie de cet écart vient de l'erreur de mesure : le groupe sans entraînement variait lui aussi de −11 % à +17 % en taille.",
+    regle: { statut: "prudence", texte: "Tes propres courbes passent avant les moyennes. L'application n'annonce jamais de potentiel génétique." }, src: ["ahtiainen"] },
+  { id: "testo", agent: "08", preuve: "probable", mots: "testosterone hormone hormones cortisol croissance",
+    t: "Le pic hormonal d'après séance ne prédit pas la prise de muscle",
+    fait: "Dans la plage normale, ni le taux de testostérone de départ ni la hausse passagère après l'effort ne prédisent l'hypertrophie. Un déficit sévère, lui, freine les gains.",
+    limites: "Petits échantillons, surtout de jeunes hommes.",
+    regle: { statut: "prudence", texte: "Aucun exercice ni aliment n'est recommandé pour « booster la testostérone »." }, src: ["house"] },
+  { id: "sommeil", agent: "08", preuve: "mecanisme", mots: "sommeil dormir nuit fatigue insomnie",
+    t: "Une nuit blanche freine la fabrication de muscle le lendemain",
+    fait: "Après une nuit sans sommeil, la synthèse de protéines musculaires baisse de 18 %, le cortisol monte de 21 % et la testostérone recule de 24 %.",
+    limites: "Treize personnes et une privation totale : cela ne dit pas combien coûte une nuit de 6 heures.",
+    regle: { statut: "appliquee", texte: "Le sommeil pèse 22 % du score de forme. Ce poids est un choix de l'application, pas une valeur issue d'une étude." }, src: ["lamon"] },
+  { id: "rpe", agent: "09", preuve: "probable", mots: "rpe rir estimer precision ressenti",
+    t: "Le RPE est utile, surtout près de l'échec",
+    fait: "L'estimation des répétitions en réserve devient moins précise quand il en reste beaucoup. L'effet de l'expérience est contradictoire selon les études.",
+    limites: "Petits échantillons, à moitié composés d'études exclusivement masculines.",
+    regle: { statut: "appliquee", texte: "La charge proposée tient compte de ton RPE, mais une seule séance ne déclenche jamais de conclusion sur une stagnation." }, src: ["bastos"] },
+  { id: "decharge", agent: "09", preuve: "debat", mots: "decharge deload semaine legere fatigue",
+    t: "La semaine de décharge n'a pas fait gagner plus de muscle dans l'essai disponible",
+    fait: "Une semaine d'arrêt complet au milieu de 9 semaines n'a rien changé au muscle, et la force a un peu moins progressé.",
+    limites: "Il s'agissait d'un arrêt total, pas d'une réduction du volume comme ici, et sur un seul bloc court.",
+    regle: { statut: "appliquee", texte: "La décharge reste programmée pour gérer la fatigue et les articulations. L'application ne dit plus qu'elle accélère les gains." }, src: ["coleman"] },
+  { id: "creatine", agent: "10", preuve: "solide", mots: "creatine complement supplement rein charge",
+    t: "La créatine fonctionne, 3 à 5 g par jour suffisent",
+    fait: "Associée à la musculation, elle augmente les gains de masse maigre. La phase de charge n'est pas nécessaire : la saturation prend environ 4 semaines au lieu de 6 jours.",
+    limites: "Pas d'effet notable sans entraînement. Les données de sécurité rénale concernent des personnes en bonne santé : avis médical en cas de maladie rénale.",
+    regle: { statut: "appliquee", texte: "Classée comme établie dans la fiche Compléments." }, src: ["antonio"] },
+  { id: "cafeine", agent: "10", preuve: "solide", mots: "cafeine cafe preworkout energie",
+    t: "La caféine aide un peu la performance, au prix possible du sommeil",
+    fait: "De 3 à 6 mg/kg environ une heure avant l'effort améliorent la performance ; 2 mg/kg peuvent suffire. Le gain de force est petit, de l'ordre de 2 à 7 %.",
+    limites: "Réponse très variable. Les fortes doses ajoutent des effets indésirables, pas de bénéfice.",
+    regle: { statut: "prudence", texte: "Déconseillée en fin de journée : le sommeil perdu coûte plus que la séance gagnée." }, src: ["guest"] },
+  { id: "balance", agent: "11", preuve: "solide", mots: "balance impedancemetrie masse grasse graisse mesure poids",
+    t: "Le taux de graisse d'une balance connectée est trop imprécis pour une personne seule",
+    fait: "Comparée à la méthode de référence, l'impédancemétrie peut s'écarter de plusieurs points : l'intervalle d'erreur couvre en général 15 à 20 points de masse grasse.",
+    limites: "L'erreur moyenne d'un groupe est faible, ce qui donne une fausse impression de précision.",
+    regle: { statut: "prudence", texte: "Fie-toi au poids moyen sur la semaine, au tour de taille et à tes charges, pas au pourcentage affiché." }, src: ["oliver"] },
+  { id: "surplus", agent: "11", preuve: "debat", mots: "surplus prise masse calorie bulk grossir",
+    t: "Manger beaucoup plus fait surtout prendre du gras",
+    fait: "Chez des pratiquants entraînés, une prise de poids plus rapide a surtout prédit une hausse des plis cutanés, avec peu de lien avec le muscle.",
+    limites: "Dix-sept participants, et les surplus prévus n'ont pas été bien respectés.",
+    regle: { statut: "appliquee", texte: "La vitesse de prise par défaut est modérée." }, src: ["helms"] },
+];
+
+/* Corrections faites par le rôle de contrôle quand un texte de l'application
+   allait plus loin que ses preuves. Gardé visible : c'est la trace du contrôle. */
+const CONTROLES = [
+  { avant: "« Sauter les décharges est la cause la plus fréquente de stagnation. »", apres: "Phrase retirée. Aucune étude trouvée ne l'établit, et le seul essai lu ne montre pas de gain supplémentaire.", fait: "decharge" },
+  { avant: "Un nouvel exercice était tiré au sort chaque semaine.", apres: "Exercices fixes pendant un bloc, pour que la progression soit mesurable.", fait: "variation" },
+  { avant: "La fourchette de 10 à 20 séries était présentée sans réserve.", apres: "Elle est désormais décrite comme un repère pratique.", fait: "volume" },
+];
+
+/* Anatomie descriptive. bi : le muscle croise deux articulations, donc sa
+   longueur dépend de la position des deux. etire : position d'allongement. */
+const ANATOMIE = {
+  "pec-clav": { o: "Moitié interne de la clavicule", i: "Humérus, lèvre latérale du sillon bicipital", art: "Épaule", act: "Flexion, adduction horizontale, rotation interne", etire: "Bras ouvert sur le côté et légèrement en arrière", plan: "Superficiel" },
+  "pec-stern": { o: "Sternum et cartilages des premières côtes", i: "Humérus, lèvre latérale du sillon bicipital", art: "Épaule", act: "Adduction horizontale, adduction, rotation interne", etire: "Bras ouvert à l'horizontale", plan: "Superficiel" },
+  "pec-abdo": { o: "Gaine du grand droit de l'abdomen", i: "Humérus, lèvre latérale du sillon bicipital", art: "Épaule", act: "Adduction vers le bas", etire: "Bras levé et ouvert", plan: "Superficiel" },
+  "delt-ant": { o: "Tiers externe de la clavicule", i: "Tubérosité deltoïdienne de l'humérus", art: "Épaule", act: "Flexion, rotation interne", etire: "Bras en arrière du corps", plan: "Superficiel" },
+  "delt-lat": { o: "Acromion", i: "Tubérosité deltoïdienne de l'humérus", art: "Épaule", act: "Abduction", etire: "Bras ramené devant ou derrière le corps", plan: "Superficiel" },
+  "delt-post": { o: "Épine de la scapula", i: "Tubérosité deltoïdienne de l'humérus", art: "Épaule", act: "Extension, abduction horizontale, rotation externe", etire: "Bras croisé devant la poitrine", plan: "Superficiel" },
+  "coiffe": { o: "Scapula (supra-épineux, infra-épineux, petit rond, subscapulaire)", i: "Tubercules de l'humérus", art: "Épaule", act: "Rotations et centrage de la tête humérale", etire: "Dépend du muscle : rotation opposée", plan: "Profond" },
+  "bic-long": { o: "Tubercule supraglénoïdal de la scapula", i: "Tubérosité du radius", art: "Épaule et coude", act: "Flexion du coude, supination", etire: "Coude tendu, bras derrière le corps", plan: "Superficiel", bi: true },
+  "bic-court": { o: "Processus coracoïde de la scapula", i: "Tubérosité du radius", art: "Épaule et coude", act: "Flexion du coude, supination", etire: "Coude tendu, bras derrière le corps", plan: "Superficiel", bi: true },
+  "brachial": { o: "Moitié basse de l'humérus, face avant", i: "Tubérosité de l'ulna", art: "Coude", act: "Flexion du coude, quelle que soit la prise", etire: "Coude tendu", plan: "Profond" },
+  "brachio-radial": { o: "Crête supracondylaire latérale de l'humérus", i: "Processus styloïde du radius", art: "Coude", act: "Flexion du coude, surtout en prise neutre", etire: "Coude tendu", plan: "Superficiel" },
+  "fl-avant-bras": { o: "Épicondyle médial de l'humérus, radius et ulna", i: "Os du poignet et des doigts", art: "Poignet et doigts", act: "Flexion du poignet et des doigts", etire: "Coude tendu, poignet en extension", plan: "Superficiel et profond", bi: true },
+  "ext-avant-bras": { o: "Épicondyle latéral de l'humérus, radius et ulna", i: "Os du poignet et des doigts", art: "Poignet et doigts", act: "Extension du poignet et des doigts", etire: "Coude tendu, poignet fléchi", plan: "Superficiel et profond", bi: true },
+  "grand-droit-haut": { o: "Pubis", i: "Sternum et cartilages des côtes 5 à 7", art: "Colonne", act: "Flexion du tronc", etire: "Tronc en extension", plan: "Superficiel" },
+  "grand-droit-bas": { o: "Pubis", i: "Sternum et cartilages des côtes 5 à 7", art: "Colonne et bassin", act: "Rétroversion du bassin", etire: "Tronc en extension", plan: "Superficiel" },
+  "obliques": { o: "Côtes basses (externe), crête iliaque (interne)", i: "Ligne blanche, crête iliaque, côtes", art: "Colonne", act: "Rotation, inclinaison, antirotation", etire: "Inclinaison ou rotation opposée", plan: "Superficiel (externe), profond (interne)" },
+  "transverse": { o: "Côtes basses, fascia thoracolombaire, crête iliaque", i: "Ligne blanche, pubis", art: "Paroi abdominale", act: "Compression de l'abdomen, stabilité", etire: "Ventre relâché", plan: "Profond" },
+  "quad-droit": { o: "Épine iliaque antéro-inférieure", i: "Tubérosité tibiale, par la rotule", art: "Hanche et genou", act: "Extension du genou, flexion de hanche", etire: "Hanche étendue, genou fléchi", plan: "Superficiel", bi: true },
+  "quad-vaste-lat": { o: "Fémur, grand trochanter et ligne âpre", i: "Tubérosité tibiale, par la rotule", art: "Genou", act: "Extension du genou", etire: "Genou fléchi", plan: "Superficiel" },
+  "quad-vaste-med": { o: "Fémur, ligne âpre, côté interne", i: "Tubérosité tibiale, par la rotule", art: "Genou", act: "Extension du genou, guidage de la rotule", etire: "Genou fléchi", plan: "Superficiel" },
+  "add": { o: "Pubis et ischion", i: "Ligne âpre du fémur (gracile : tibia)", art: "Hanche", act: "Adduction ; le grand adducteur étend aussi la hanche", etire: "Cuisse écartée, ou hanche fléchie pour le grand adducteur", plan: "Superficiel et profond" },
+  "tib-ant": { o: "Tibia, face latérale", i: "Cunéiforme médial et premier métatarsien", art: "Cheville", act: "Flexion dorsale, inversion", etire: "Pointe de pied tendue", plan: "Superficiel" },
+  "dors-sup": { o: "Vertèbres thoraciques basses", i: "Sillon bicipital de l'humérus", art: "Épaule", act: "Adduction et extension du bras", etire: "Bras au-dessus de la tête", plan: "Superficiel" },
+  "dors-inf": { o: "Fascia thoracolombaire et crête iliaque", i: "Sillon bicipital de l'humérus", art: "Épaule", act: "Extension et adduction du bras", etire: "Bras au-dessus de la tête, buste incliné", plan: "Superficiel" },
+  "trap-sup": { o: "Crâne et ligament nucal", i: "Tiers externe de la clavicule", art: "Scapula", act: "Élévation et sonnette latérale", etire: "Épaule abaissée, tête inclinée de l'autre côté", plan: "Superficiel" },
+  "trap-moy": { o: "Vertèbres C7 à T3", i: "Acromion et épine de la scapula", art: "Scapula", act: "Rétraction", etire: "Omoplates écartées", plan: "Superficiel" },
+  "trap-inf": { o: "Vertèbres T4 à T12", i: "Épine de la scapula", art: "Scapula", act: "Abaissement et sonnette latérale", etire: "Omoplates hautes et écartées", plan: "Superficiel" },
+  "rhomb": { o: "Vertèbres C7 à T5", i: "Bord médial de la scapula", art: "Scapula", act: "Rétraction, sonnette médiale", etire: "Omoplates écartées", plan: "Profond, sous le trapèze" },
+  "lombaires": { o: "Sacrum, crête iliaque, vertèbres", i: "Vertèbres, côtes et crâne", art: "Colonne", act: "Extension et maintien du rachis", etire: "Dos fléchi", plan: "Profond" },
+  "tri-long": { o: "Tubercule infraglénoïdal de la scapula", i: "Olécrane", art: "Épaule et coude", act: "Extension du coude, extension du bras", etire: "Bras au-dessus de la tête, coude fléchi", plan: "Superficiel", bi: true },
+  "tri-lat": { o: "Humérus, face arrière, au-dessus du sillon radial", i: "Olécrane", art: "Coude", act: "Extension du coude", etire: "Coude fléchi", plan: "Superficiel" },
+  "tri-med": { o: "Humérus, face arrière, sous le sillon radial", i: "Olécrane", art: "Coude", act: "Extension du coude", etire: "Coude fléchi", plan: "Profond" },
+  "fess-grand": { o: "Ilium, sacrum, coccyx", i: "Tractus ilio-tibial et tubérosité glutéale du fémur", art: "Hanche", act: "Extension, rotation externe", etire: "Hanche fléchie", plan: "Superficiel" },
+  "fess-moyen": { o: "Face externe de l'ilium", i: "Grand trochanter", art: "Hanche", act: "Abduction, stabilité du bassin", etire: "Cuisse croisée vers l'intérieur", plan: "Profond en partie" },
+  "fess-petit": { o: "Face externe de l'ilium, sous le moyen fessier", i: "Grand trochanter", art: "Hanche", act: "Abduction, rotation interne", etire: "Cuisse croisée vers l'intérieur", plan: "Profond" },
+  "isch-biceps-fem": { o: "Ischion (chef long), fémur (chef court)", i: "Tête de la fibula", art: "Hanche et genou", act: "Flexion du genou, extension de hanche (chef long)", etire: "Hanche fléchie, genou tendu", plan: "Superficiel", bi: true },
+  "isch-demi-tendineux": { o: "Ischion", i: "Tibia, côté interne", art: "Hanche et genou", act: "Flexion du genou, extension de hanche, rotation interne", etire: "Hanche fléchie, genou tendu", plan: "Superficiel (tendineux), profond (membraneux)", bi: true },
+  "gastro": { o: "Condyles du fémur", i: "Calcanéus, par le tendon d'Achille", art: "Genou et cheville", act: "Flexion plantaire, flexion du genou", etire: "Genou tendu, talon bas", plan: "Superficiel", bi: true },
+  "soleaire": { o: "Tibia et fibula, face arrière", i: "Calcanéus, par le tendon d'Achille", art: "Cheville", act: "Flexion plantaire", etire: "Talon bas", plan: "Profond, sous les jumeaux" },
+  "psoas": { o: "Vertèbres T12 à L5 et fosse iliaque", i: "Petit trochanter du fémur", art: "Colonne et hanche", act: "Flexion de hanche", etire: "Hanche étendue", plan: "Profond", bi: true },
+};
+
+const sansAccent = (x) => x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+/* Faits qui répondent à une question, du plus au moins pertinent. */
+function chercherFaits(question, max = 2) {
+  const mots = [...new Set(sansAccent(question).split(/[^a-z0-9]+/).filter((m) => m.length > 3).map((m) => m.replace(/s$/, "")))];
+  return FAITS.map((f) => {
+    const cles = f.mots.split(" ").map((m) => m.replace(/s$/, ""));
+    const titre = sansAccent(f.t);
+    return { f, n: mots.reduce((n, m) => n + (cles.includes(m) ? 2 : 0) + (titre.includes(m) ? 1 : 0), 0) };
+  }).filter((x) => x.n >= 2).sort((a, b) => b.n - a.n).slice(0, max).map((x) => x.f);
+}
+const citer = (f) => f.src.map((k) => PUBLICATIONS[k].ref).join(" ; ");
+
 const SOURCES = {
   issn: "International Society of Sports Nutrition — position stand sur les apports protéiques chez le sportif",
   morton: "Morton et al., 2018 — méta-analyse sur la relation apport protéique / hypertrophie",
@@ -2276,6 +2527,28 @@ function nutritionRecette(rec, foods) {
    -------------------------------------------------------------------------- */
 
 
+/* Mouvements de référence : ce sont eux qui portent la surcharge progressive.
+   Ils restent en place d'un bloc à l'autre, dans cet ordre de préférence selon
+   le matériel, au lieu d'être tirés au sort parmi tous les exercices du schéma. */
+const REFERENCES = {
+  squat: { principal: ["Squat barre dos", "Presse à cuisses", "Hack squat machine", "Squat gobelet"],
+    secondaire: ["Presse à cuisses", "Hack squat machine", "Squat avant", "Squat gobelet"] },
+  charniere: { principal: ["Soulevé de terre", "Soulevé de terre roumain", "Soulevé de terre roumain haltères", "Hip thrust machine"],
+    secondaire: ["Soulevé de terre roumain", "Soulevé de terre roumain haltères", "Hip thrust", "Hip thrust machine"] },
+  fente: { principal: ["Squat bulgare", "Fente marchée", "Fente arrière"], secondaire: ["Squat bulgare", "Fente marchée", "Fente arrière"] },
+  pousseeH: { principal: ["Développé couché barre", "Développé couché haltères", "Presse convergente pectoraux"],
+    secondaire: ["Développé incliné haltères", "Développé incliné barre", "Presse convergente pectoraux", "Développé couché haltères"] },
+  pousseeV: { principal: ["Développé militaire debout", "Développé épaules haltères assis", "Presse à épaules machine"],
+    secondaire: ["Développé épaules haltères assis", "Presse à épaules machine", "Développé militaire debout"] },
+  tirageH: { principal: ["Rowing barre buste penché", "Rowing poulie basse", "Rowing haltère un bras", "Rowing machine assise"],
+    secondaire: ["Rowing poulie basse", "Rowing machine assise", "Rowing haltère un bras", "Rowing barre buste penché"] },
+  bras: { principal: ["Curl barre EZ", "Curl haltères"], secondaire: ["Extension triceps couché barre EZ", "Extension triceps à la poulie corde"] },
+  tirageV: { principal: ["Traction pronation", "Tirage vertical poulie", "Traction prise neutre"],
+    secondaire: ["Tirage vertical poulie", "Traction prise neutre", "Traction pronation"] },
+};
+const MATERIEL_CHARGEABLE = ["barre", "halteres", "poulie", "machine", "kettlebell"];
+const SANS_CHARGE = ["gainage", "cardio", "mobilite", "excentrique"];
+
 function choisirExercice(pattern, role, materiel, niveau, seed, dejaPris, zones) {
   const rang = { debutant: 1, inter: 2, avance: 3 };
   const plafond = (NIVEAUX[niveau] || NIVEAUX.intermediaire).complexite;
@@ -2288,13 +2561,54 @@ function choisirExercice(pattern, role, materiel, niveau, seed, dejaPris, zones)
   if (!pool.length) pool = base(EXERCICES);
   if (!pool.length) pool = EXERCICES.filter((e) => e.pattern === pattern);
   if (!pool.length) return null;
+  // Un mouvement de référence disponible et sans contre-indication passe avant tout.
+  const nomsRef = REFERENCES[pattern]?.[role];
+  if (nomsRef) {
+    const ref = nomsRef.map((n) => pool.find((e) => e.nom === n)).find((e) => e && sain(e));
+    if (ref) return ref;
+  }
+  // Un exercice qu'on peut charger progresse ; une variante au poids du corps
+  // ne sert que s'il n'y a rien d'autre.
+  if (!SANS_CHARGE.includes(pattern)) {
+    const chargeables = pool.filter((e) => MATERIEL_CHARGEABLE.includes(e.materiel));
+    if (chargeables.length) pool = chargeables;
+  }
+  // Bras : on alterne biceps et triceps au lieu d'empiler deux fois le même.
+  if (pattern === "bras") {
+    const faits = (g) => dejaPris.filter((id) => exById(id)?.pattern === "bras" && exById(id)?.groupe === g).length;
+    const voulu = faits("Biceps") <= faits("Triceps") ? "Biceps" : "Triceps";
+    const duGroupe = pool.filter((e) => e.groupe === voulu);
+    if (duGroupe.length) pool = duGroupe;
+  }
+  // Épaules : le faisceau antérieur travaille déjà dans toutes les poussées. On
+  // alterne donc latéral et postérieur, qui sont des portions distinctes.
+  if (pattern === "epauleIso") {
+    const faits = (m) => dejaPris.filter((id) => exById(id)?.pattern === "epauleIso" && exById(id)?.chefs[0] === m).length;
+    const voulu = faits("delt-lat") <= faits("delt-post") ? "delt-lat" : "delt-post";
+    const duFaisceau = pool.filter((e) => e.chefs[0] === voulu);
+    if (duFaisceau.length) pool = duFaisceau;
+  }
   const poly = pool.filter((e) => e.type === "poly");
   const iso = pool.filter((e) => e.type === "iso");
   const cible = role === "principal" || role === "secondaire" ? (poly.length ? poly : pool) : (iso.length ? iso : pool);
   return cible[seed % cible.length];
 }
 
-function genererProgramme(p, splitId, semaine = 1) {
+/* Reprend l'exercice de la semaine précédente quand il doit rester en place :
+   toujours s'il a été choisi à la main ou s'il porte la progression, et pour
+   tout le reste tant qu'on est dans le même bloc. Changer d'exercice chaque
+   semaine rendrait la surcharge progressive impossible à mesurer. */
+function exercicePrecedent(precedent, split, idx, si, pattern, role, bloc, compatible) {
+  if (!precedent || precedent.splitId !== split.id) return null;
+  const e = precedent.seances?.[idx]?.exos?.find((x, i) => (x.slot ?? i) === si);
+  const ex = e && exById(e.exId);
+  if (!ex) return null;
+  if (e.choisi) return e;
+  if (precedent.bloc == null || ex.pattern !== pattern || !compatible(ex)) return null;
+  return role === "principal" || role === "secondaire" || precedent.bloc === bloc ? e : null;
+}
+
+function genererProgramme(p, splitId, semaine = 1, precedent = null) {
   const split = SPLITS.find((s) => s.id === splitId)
     || SPLITS.find((s) => s.freq === p.frequence && s.objectifs.includes(p.objectif))
     || SPLITS.find((s) => s.freq === p.frequence);
@@ -2306,15 +2620,22 @@ function genererProgramme(p, splitId, semaine = 1) {
   const materiel = p.materiel?.length ? [...p.materiel, "aucun"] : ["pdc", "aucun"];
   const zones = p.zonesSensibles || [];
   const nivKey = p.niveau || "intermediaire";
+  // Un bloc va d'une décharge à la suivante : les exercices n'y bougent pas.
+  const bloc = Math.floor((semaine - 1) / niv.deloadToutes);
 
   const seances = split.jours.map((jourKey, idx) => {
     const modele = JOURS[jourKey];
     const pris = [];
     const slots = modele.slots.slice(0, niv.exosMax);
+    // Les séances « street » se font au poids du corps, comme leur description l'annonce.
+    const mat = jourKey.startsWith("street") ? ["pdc", "aucun"] : materiel;
+    const compatible = (e) => mat.includes(e.materiel) && !exerciceDeconseille(e, zones);
     const exos = slots.map(([pattern, role], si) => {
       let ex = null;
-      if (modele.forceEx && si === 0) ex = EXERCICES.find((e) => e.nom === modele.forceEx[0]);
-      if (!ex) ex = choisirExercice(pattern, role, materiel, nivKey, semaine + idx * 3 + si, pris, zones);
+      const garde = exercicePrecedent(precedent, split, idx, si, pattern, role, bloc, compatible);
+      if (garde && !pris.includes(garde.exId)) ex = exById(garde.exId);
+      if (!ex && modele.forceEx && si === 0) ex = EXERCICES.find((e) => e.nom === modele.forceEx[0]);
+      if (!ex) ex = choisirExercice(pattern, role, mat, nivKey, bloc + idx * 3 + si, pris, zones);
       if (!ex) return null;
       pris.push(ex.id);
       const sch = obj.schemes[role] || obj.schemes.accessoire;
@@ -2340,7 +2661,7 @@ function genererProgramme(p, splitId, semaine = 1) {
       // les techniques d'intensification, qui arrivent une fois la référence posée.
       const adaptation = semaine === 1;
       return {
-        exId: ex.id, role, series, reps, rpe, repos, intensite: sch.intensite,
+        exId: ex.id, slot: si, ...(garde?.choisi && garde.exId === ex.id ? { choisi: true } : {}), role, series, reps, rpe, repos, intensite: sch.intensite,
         unite: sch.unite || "reps", pourquoiRepos: sch.pourquoiRepos,
         tempo: tempoPour(role, p.objectif),
         techniques: adaptation || deload ? [] : techniquesPour(role, p.objectif, nivKey, ex),
@@ -2352,18 +2673,51 @@ function genererProgramme(p, splitId, semaine = 1) {
 
   return {
     genereLe: new Date().toISOString(), splitId: split.id, splitNom: split.nom,
-    pourquoiSplit: split.pourquoi, objectif: p.objectif, semaine, deload,
+    pourquoiSplit: split.pourquoi, objectif: p.objectif, semaine, bloc, deload,
     niveau: nivKey, progression: niv.progression, frequence: split.freq,
     methode: split.methode || "standard", adaptation: semaine === 1, seances,
   };
 }
 
-function prochaineSerie(historique, exId, scheme, niveau = "intermediaire") {
+/* Plus petit saut de charge réaliste selon le matériel de la salle. */
+const pasDeCharge = (exId) => (exById(exId)?.materiel === "halteres" ? 2 : 2.5);
+const arrondiCharge = (kg, pas) => Math.round((Math.round(kg / pas) * pas) * 10) / 10;
+
+/* Charge pour un nombre de répétitions et un RPE donnés, à partir d'une série
+   réellement faite. Les répétitions gardées en réserve comptent : 100 × 8 à
+   RPE 8 et 100 × 8 à l'échec ne disent pas la même chose. */
+function chargeEquivalente(h, reps, rpe) {
+  const max = h.charge * (1 + (h.reps + Math.max(0, 10 - (h.rpe || 8))) / 30);
+  return max / (1 + (reps + Math.max(0, 10 - rpe)) / 30);
+}
+
+function prochaineSerie(historique, exId, scheme, niveau = "intermediaire", deload = false) {
   const niv = NIVEAUX[niveau] || NIVEAUX.intermediaire;
-  const h = (historique[exId] || []).slice(-1)[0];
+  // Les séries faites en décharge sont volontairement légères : elles ne
+  // servent pas de référence, sauf s'il n'existe rien d'autre.
+  const tous = historique[exId] || [];
+  const h = tous.filter((x) => !x.deload).slice(-1)[0] || tous.slice(-1)[0];
   if (!h) return { charge: null, reps: scheme.reps[0], note: "Première fois sur cet exercice : commence prudemment et note la charge. La référence se construira à partir de là." };
   const [min, max] = scheme.reps;
-  const inc = h.charge >= 60 ? 5 : 2.5;
+  const pas = pasDeCharge(exId);
+  // Cinq kilos d'un coup ne passent que sur les gros mouvements du bas du corps.
+  const inc = h.charge >= 60 && ["squat", "charniere"].includes(exById(exId)?.pattern) ? 5 : pas;
+  const cibleRpe = scheme.rpe?.[1] ?? 8;
+  const chargeable = h.charge > 0 && scheme.unite !== "s";
+
+  if (deload) {
+    const cible = chargeable ? Math.min(h.charge, arrondiCharge(chargeEquivalente(h, max, cibleRpe), pas)) : h.charge;
+    return { charge: cible, reps: min,
+      note: "Semaine de décharge : la charge ne monte pas et la série s'arrête loin de l'échec. Tu entretiens le geste pendant que la fatigue redescend ; la progression reprend la semaine prochaine à partir de ta dernière vraie séance." };
+  }
+
+  // La fourchette a changé (passage de force à volume, ondulation) : ajouter
+  // une répétition à l'ancienne charge n'aurait aucun sens, on la recalcule.
+  if (chargeable && (h.reps < min - 1 || h.reps > max + 2)) {
+    const cible = arrondiCharge(chargeEquivalente(h, min, cibleRpe), pas);
+    return { charge: cible, reps: min,
+      note: `Ta référence est ${h.charge} kg × ${h.reps} à RPE ${h.rpe || 8}, mais la fourchette du jour est ${min} à ${max} répétitions. Converti à l'effort demandé, cela donne ${cible} kg.` };
+  }
 
   if (niv.progression === "lineaire") {
     // Débutant : la progression vient de l'apprentissage moteur, on charge dès
@@ -2378,10 +2732,17 @@ function prochaineSerie(historique, exId, scheme, niveau = "intermediaire") {
 
   if (niv.progression === "ondulatoire") {
     // Expert : la charge du jour se règle au RPE, pas à un pourcentage figé.
-    const rm = epley(h.charge, h.reps);
-    const cible = Math.round((rm * (1 - (max - 1) * 0.0275)) * 2) / 2;
-    return { charge: cible, reps: min,
-      note: `Autorégulation : à partir d'un maximum estimé à ${Math.round(rm)} kg, la charge du jour pour ${min} à ${max} répétitions ressort à ${cible} kg. Ajuste au ressenti — si le RPE monte de deux points par rapport à d'habitude, c'est la fatigue qui parle, baisse la charge plutôt que de forcer.` };
+    const rpe = h.rpe || 8;
+    if (rpe > cibleRpe + 0.5) {
+      return { charge: h.charge, reps: Math.max(min, Math.min(h.reps, max)),
+        note: `Dernière fois à RPE ${rpe} pour une cible de ${cibleRpe} : l'effort dépassait la prescription. On refait la même charge, et la progression sera de la passer plus facilement.` };
+    }
+    if (h.reps >= max) {
+      return { charge: arrondiCharge(h.charge + inc, pas), reps: min,
+        note: `${h.reps} répétitions à ${h.charge} kg avec un RPE de ${rpe}, dans la cible : haut de fourchette atteint, on ajoute ${inc} kg et on repart à ${min} répétitions.` };
+    }
+    return { charge: h.charge, reps: Math.max(min, h.reps + 1),
+      note: `${h.charge} kg × ${h.reps} à RPE ${rpe} la dernière fois, dans la cible : même charge, une répétition de plus. Si le RPE monte de deux points par rapport à d'habitude, c'est la fatigue qui parle, baisse la charge plutôt que de forcer.` };
   }
 
   // Confirmé : double progression, le modèle le plus robuste.
@@ -2393,8 +2754,43 @@ function prochaineSerie(historique, exId, scheme, niveau = "intermediaire") {
     note: `Même charge qu'à la dernière séance, une répétition de plus visée. Plafond de la fourchette : ${max}.` };
 }
 
+/* Exercices capables de remplacer celui qui est prévu : même schéma moteur,
+   matériel disponible, sans contre-indication. Ceux qui ciblent le même muscle
+   et ceux dont on connaît déjà la charge passent devant. */
+function trouverRemplacants(exId, profil, historique = {}, exclus = []) {
+  const ex = exById(exId); if (!ex) return [];
+  const rang = { debutant: 1, inter: 2, avance: 3 };
+  const materiel = [...(profil.materiel || []), "aucun"];
+  const note = (e) => (e.type === ex.type ? 4 : 0) + (e.groupe === ex.groupe ? 4 : 0)
+    + e.chefs.filter((c) => ex.chefs.includes(c)).length * 2 + (historique[e.id]?.length ? 3 : 0)
+    + (MATERIEL_CHARGEABLE.includes(e.materiel) ? 1 : 0);
+  return EXERCICES
+    .filter((e) => e.id !== exId && !exclus.includes(e.id) && e.pattern === ex.pattern && materiel.includes(e.materiel)
+      && rang[e.niveau] <= NIV(profil).complexite && !exerciceDeconseille(e, profil.zonesSensibles))
+    .sort((a, b) => note(b) - note(a)).slice(0, 10);
+}
+
+/* Un brouillon n'est repris que si la base d'exercices le connaît encore. */
+const seanceBrouillonValide = (b) => !!b?.seance?.exos?.length && b.seance.exos.every((x) => exById(x.exId));
+const nbSeriesBrouillon = (b) => Object.values(b?.logs || {}).reduce((n, l) => n + l.length, 0);
+
+/* Transforme une séance (terminée ou interrompue) en historique. */
+function enregistrerSeance(entrainement, { seance, logs, notes, date }) {
+  const hist = { ...entrainement.historiqueCharges };
+  Object.entries(logs).forEach(([exId, arr]) => {
+    if (!arr.length) return;
+    const meilleure = arr.reduce((a, b) => (epley(b.charge, b.reps) > epley(a.charge, a.reps) ? b : a), arr[0]);
+    hist[exId] = [...(hist[exId] || []), { d: date, ...meilleure, ...(seance.deload ? { deload: true } : {}) }];
+  });
+  return {
+    ...entrainement, historiqueCharges: hist,
+    seances: [...entrainement.seances, { id: Date.now(), date, jourKey: seance.jourKey, rang: seance.rang, nom: seance.nom,
+      semaine: seance.semaine, logs: Object.fromEntries(Object.entries(logs).filter(([, l]) => l.length)), notes }],
+  };
+}
+
 function detecterStagnation(historique, exId) {
-  const h = (historique[exId] || []).slice(-4);
+  const h = (historique[exId] || []).filter((x) => !x.deload).slice(-4);
   if (h.length < 4) return null;
   const e1 = epley(h[0].charge, h[0].reps), e4 = epley(h[3].charge, h[3].reps);
   if (e4 <= e1 * 1.005) {
@@ -2418,6 +2814,9 @@ const POIDS_READINESS = { sommeil: 0.22, stress: 0.13, charge: 0.30, douleur: 0.
 function joursConsecutifsEntraines(seances, dateKey) {
   let n = 0;
   const d = new Date(dateKey);
+  // Le matin, la séance du jour n'est pas encore faite : on compte à partir de
+  // la veille, sinon la fatigue accumulée disparaissait du score avant chaque séance.
+  if (!seances.some((s) => s.date === todayKey(d))) d.setDate(d.getDate() - 1);
   for (let i = 0; i < 14; i++) {
     const actif = seances.some((s) => s.date === todayKey(d));
     if (!actif) break;
@@ -2489,7 +2888,12 @@ function scoreRegularite(seances, prog, dateKey) {
   const debutSem = new Date(auj); debutSem.setDate(auj.getDate() - ((auj.getDay() + 6) % 7));
   const sem = seances.filter((s) => new Date(s.date) >= debutSem).length;
   const cible = prog.frequence || 4;
-  const score = Math.max(0, Math.min(100, Math.round(100 - Math.abs(sem / cible - 1) * 60)));
+  // On compare à ce qui était attendu à ce stade de la semaine : zéro séance un
+  // lundi matin n'est pas un retard.
+  const attendu = cible * (((auj.getDay() + 6) % 7) / 7);
+  const retard = Math.max(0, attendu - sem) / cible;
+  const exces = Math.max(0, sem - cible) / cible;
+  const score = Math.max(0, Math.min(100, Math.round(100 - (retard + exces) * 60)));
   return { score, etat: score >= 70 ? "bonne" : score >= 40 ? "moyenne" : "à surveiller",
     detail: `${sem} séance${sem > 1 ? "s" : ""} cette semaine, cible ${cible}.` };
 }
@@ -2686,8 +3090,8 @@ const CONFIANCE = { faible: "faible", moyen: "moyen", eleve: "élevé" };
 function exercicesStagnants(historique) {
   const out = [];
   Object.entries(historique || {}).forEach(([exId, series]) => {
-    if (!series || series.length < 4) return;
-    const h = series.slice(-4);
+    const h = (series || []).filter((x) => !x.deload).slice(-4);
+    if (h.length < 4) return;
     const e1 = epley(h[0].charge, h[0].reps), e4 = epley(h[3].charge, h[3].reps);
     if (e4 <= e1 * 1.005) out.push({ exId, nom: exById(exId)?.nom || exId, depart: Math.round(e1), arrivee: Math.round(e4), seances: h.length });
   });
@@ -2731,9 +3135,9 @@ function diagnostiquerStagnation(app) {
   if (prog && prog.semaine >= niv.deloadToutes && !prog.deload && !prog.adapte) {
     causes.push({
       titre: "Aucune décharge depuis trop longtemps",
-      detail: `Tu es en semaine ${prog.semaine} et ton niveau appelle une décharge toutes les ${niv.deloadToutes} semaines. La fatigue accumulée masque l'adaptation : c'est la cause de stagnation la plus fréquente chez les pratiquants assidus, et la plus facile à corriger.`,
-      confiance: CONFIANCE.eleve,
-      action: { action: "activer_deload", params: {}, resume: "Je passe la semaine en cours en décharge.", pourquoi: "Volume à 55 % et RPE abaissé d'un point pour laisser la supercompensation s'exprimer." },
+      detail: `Tu es en semaine ${prog.semaine} et ton niveau appelle une décharge toutes les ${niv.deloadToutes} semaines. La fatigue accumulée peut masquer tes progrès. C'est une piste simple à tester, pas une cause démontrée.`,
+      confiance: CONFIANCE.moyen,
+      action: { action: "activer_deload", params: {}, resume: "Je passe la semaine en cours en décharge.", pourquoi: "Volume à 55 % et RPE abaissé d'un point pour laisser la fatigue redescendre." },
     });
   }
 
@@ -3323,6 +3727,13 @@ const trimestreDe = (dateKey) => {
 };
 
 function moisDe(dateKey) { return dateKey.slice(0, 7); }
+function moisPrecedent(dateKey) {
+  const [a, m] = dateKey.split("-").map(Number);
+  return m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, "0")}`;
+}
+/* Le journal enregistré porte aussi son numéro de schéma, qui n'est pas un jour :
+   il apparaissait comme une barre « undefined » dans la tendance sur 7 jours. */
+const joursSeuls = (bloc) => Object.fromEntries(Object.entries(bloc || {}).filter(([k]) => /^\d{4}-\d{2}-\d{2}$/.test(k)));
 
 /* ==========================================================================
    ÉCRAN — ONBOARDING
@@ -3885,8 +4296,9 @@ function Dashboard({ app }) {
         <Eyebrow>Aller directement à</Eyebrow>
         <div className="grid grid-cols-2 gap-2">
           {[["Semainier & budget", "nutrition", Calendar], ["Muscles en 3D", "entrainement", Dumbbell],
-            ["Plan de recomposition", "profil", TrendingUp], ["Glossaire", "profil", Info]].map(([l, t, I]) => (
-            <button key={l} onClick={() => { haptic(); aller(t); }} className="fit-tap rounded-xl px-3 py-3 text-left flex items-center gap-2.5"
+            ["Plan de recomposition", "profil", TrendingUp, "plan"], ["Glossaire", "profil", Info, "glossaire"],
+            ["Pôle scientifique", "profil", Search, "science"]].map(([l, t, I, sec]) => (
+            <button key={l} onClick={() => { haptic(); app.sectionProfil.current = sec || null; aller(t); }} className="fit-tap rounded-xl px-3 py-3 text-left flex items-center gap-2.5"
               style={{ background: THEME.surface, border: `1px solid ${THEME.rule}` }}>
               <I size={16} style={{ color: THEME.gris, flexShrink: 0 }} />
               <span style={{ fontSize: 12.5, lineHeight: 1.25 }}>{l}</span>
@@ -5067,12 +5479,19 @@ function CarteRecette({ r, foods, ajouterItem, cuisine, setCuisine }) {
 function Entrainement({ app }) {
   const { profil, setProfil, entrainement, setEntrainement } = app;
   const [onglet, setOnglet] = useState("programme");
-  const [enCours, setEnCours] = useState(null);
+  // Changer d'onglet ou fermer l'application démonte cet écran : la séance
+  // repart de son brouillon au lieu d'être perdue.
+  const [enCours, setEnCours] = useState(() => {
+    const b = app.brouillon.current;
+    return seanceBrouillonValide(b) && !b.enPause ? b : null;
+  });
+  const [, rafraichir] = useState(0);
+  const enPause = !enCours && seanceBrouillonValide(app.brouillon.current) ? app.brouillon.current : null;
   const prog = entrainement.programme;
   const obj = OBJECTIFS_ENTRAINEMENT[profil.objectif];
 
   const generer = (splitId) => {
-    const p = genererProgramme(profil, splitId || profil.splitId, prog?.semaine || 1);
+    const p = genererProgramme(profil, splitId || profil.splitId, prog?.semaine || 1, prog);
     setEntrainement({ ...entrainement, programme: p });
     if (splitId) setProfil({ ...profil, splitId });
     haptic(16);
@@ -5082,7 +5501,7 @@ function Entrainement({ app }) {
 
   const splitsDispo = SPLITS.filter((s) => s.freq === profil.frequence);
 
-  if (enCours) return <SeanceEnCours seance={enCours} app={app} fermer={() => setEnCours(null)} />;
+  if (enCours) return <SeanceEnCours depart={enCours} app={app} fermer={() => setEnCours(null)} />;
 
   return (
     <div className="pb-6">
@@ -5094,6 +5513,20 @@ function Entrainement({ app }) {
 
       {onglet === "programme" && (
         <div className="px-5 pt-5 space-y-5">
+          {enPause && (
+            <Card accent="jaune" style={{ padding: 14 }}>
+              <div className="fit-eyebrow" style={{ color: THEME.jaune }}>Séance non terminée</div>
+              <div className="fit-display" style={{ fontSize: 17, marginTop: 5 }}>{enPause.seance.nom}</div>
+              <div className="fit-data" style={{ fontSize: 11.5, color: THEME.gris, marginTop: 4 }}>
+                {dateFr(enPause.date)} · {nbSeriesBrouillon(enPause)} série{nbSeriesBrouillon(enPause) > 1 ? "s" : ""} notée{nbSeriesBrouillon(enPause) > 1 ? "s" : ""}
+              </div>
+              <div className="flex gap-2 mt-3 flex-wrap">
+                <Btn small icon={Play} onClick={() => setEnCours({ ...enPause, enPause: false })}>Reprendre</Btn>
+                <Btn small variant="ghost" icon={Check} onClick={() => { setEntrainement(enregistrerSeance(entrainement, enPause)); app.majBrouillon(null); }}>Enregistrer</Btn>
+                <Btn small variant="ghost" onClick={() => { app.majBrouillon(null); rafraichir((n) => n + 1); }}>Supprimer</Btn>
+              </div>
+            </Card>
+          )}
           {prog && (
             <>
               <div>
@@ -5128,14 +5561,15 @@ function Entrainement({ app }) {
                 <Card accent="vert" style={{ padding: 14 }}>
                   <div className="fit-display" style={{ fontSize: 14 }}>Semaine de décharge</div>
                   <div style={{ fontSize: 12.5, marginTop: 6, lineHeight: 1.5 }}>
-                    Volume réduit d'environ 45 %, RPE abaissé d'un point. Ce n'est pas une semaine perdue : c'est le moment où la supercompensation s'exprime. Sauter les décharges est la cause la plus fréquente de stagnation chez les pratiquants assidus.
+                    Volume réduit d'environ 45 %, RPE abaissé d'un point. Le but est de laisser redescendre la fatigue et de ménager les articulations avant le bloc suivant.
                   </div>
+                  <Preuves ids={["decharge"]} />
                 </Card>
               )}
 
               <Carrousel titre="Ta semaine" sousTitre={`${prog.frequence} séances · ${METHODES[prog.methode]?.court || "standard"}`} largeur={244}
                 enfants={prog.seances.map((sc, i) => {
-                  const faite = entrainement.seances.some((x) => x.jourKey === sc.jourKey && x.semaine === prog.semaine);
+                  const faite = entrainement.seances.some((x) => x.jourKey === sc.jourKey && x.semaine === prog.semaine && (x.rang == null || x.rang === i));
                   const premier = exById(sc.exos[0]?.exId);
                   return (
                     <CarteVerre key={i} accent={faite ? "vert" : obj.couleur} style={{ padding: 0 }}>
@@ -5153,7 +5587,8 @@ function Entrainement({ app }) {
                         <div className="fit-data" style={{ fontSize: 11, color: THEME.gris, lineHeight: 1.5, minHeight: 30 }}>
                           {sc.exos.map((e) => exById(e.exId)?.nom).filter(Boolean).slice(0, 3).join(" · ")}{sc.exos.length > 3 ? ` +${sc.exos.length - 3}` : ""}
                         </div>
-                        <Btn small full onClick={() => setEnCours({ ...sc, semaine: prog.semaine })} icon={Play} style={{ marginTop: 10 }}>
+                        <Btn small full disabled={!!enPause} onClick={() => setEnCours({
+                          seance: { ...sc, semaine: prog.semaine, deload: !!prog.deload, rang: i, splitId: prog.splitId }, idx: 0, logs: {}, notes: "", date: todayKey() })} icon={Play} style={{ marginTop: 10 }}>
                           {faite ? "Refaire" : "Lancer"}
                         </Btn>
                       </div>
@@ -5192,7 +5627,7 @@ function Entrainement({ app }) {
 
               <div className="flex gap-2">
                 <Btn full variant="ghost" icon={RotateCcw} onClick={() => {
-                  setEntrainement({ ...entrainement, programme: genererProgramme(profil, prog.splitId, prog.semaine + 1) }); haptic(14);
+                  setEntrainement({ ...entrainement, programme: genererProgramme(profil, prog.splitId, prog.semaine + 1, prog) }); haptic(14);
                 }}>Passer à la semaine {prog.semaine + 1}</Btn>
               </div>
             </>
@@ -5208,11 +5643,62 @@ function Entrainement({ app }) {
   );
 }
 
-function SeanceEnCours({ seance, app, fermer }) {
-  const { profil, entrainement, setEntrainement, dateKey } = app;
+/* Garde l'écran allumé pendant la séance : sans cela le minuteur sonne dans le
+   vide. Le verrou saute à chaque passage en arrière-plan, on le redemande au retour. */
+function useEcranAllume() {
+  useEffect(() => {
+    let verrou = null, fini = false;
+    const demander = async () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const v = await navigator.wakeLock?.request("screen");
+        if (fini) v?.release?.(); else verrou = v;
+      } catch (e) { /* non géré ou batterie faible : l'écran se mettra en veille normalement */ }
+    };
+    demander();
+    document.addEventListener("visibilitychange", demander);
+    return () => { fini = true; document.removeEventListener("visibilitychange", demander); try { verrou?.release?.(); } catch (e) { /* déjà relâché */ } };
+  }, []);
+}
+
+function SheetRemplacement({ open, onClose, exo, app, exclus, onChoisir }) {
+  const [duree, setDuree] = useState("jour");
+  const hist = app.entrainement.historiqueCharges;
+  const liste = useMemo(() => (open ? trouverRemplacants(exo.id, app.profil, hist, exclus) : []), [open, exo.id, app.profil, hist, exclus]);
+  return (
+    <Sheet open={open} onClose={onClose} titre="Remplacer l'exercice">
+      <Segmented cols={2} value={duree} onChange={setDuree} options={[{ v: "jour", l: "Cette séance" }, { v: "programme", l: "Tout le programme" }]} />
+      <div style={{ fontSize: 12, color: THEME.gris, margin: "10px 0 14px", lineHeight: 1.5 }}>
+        {duree === "jour" ? "Machine prise ou gêne passagère : ton programme ne change pas." : "Le nouvel exercice prend cette place chaque semaine, pour que ta progression s'y construise."}
+      </div>
+      <div className="space-y-2">
+        {liste.map((e) => {
+          const der = (hist[e.id] || []).at(-1);
+          return (
+            <button key={e.id} onClick={() => { haptic(14); onChoisir(e.id, duree === "programme"); }} className="fit-tap w-full text-left rounded-xl px-3 py-3"
+              style={{ background: THEME.surface, border: `1px solid ${THEME.rule}` }}>
+              <div style={{ fontSize: 14, fontWeight: 600 }}>{e.nom}</div>
+              <div className="fit-data" style={{ fontSize: 11, color: THEME.gris, marginTop: 3 }}>
+                {e.groupe} · {der ? `dernière fois ${der.charge} kg × ${der.reps}` : "jamais fait"}
+              </div>
+            </button>
+          );
+        })}
+        {!liste.length && <Vide titre="Aucun équivalent avec ton matériel." />}
+      </div>
+    </Sheet>
+  );
+}
+
+function SeanceEnCours({ depart, app, fermer }) {
+  const { profil, entrainement, setEntrainement, majBrouillon } = app;
+  const [seance, setSeance] = useState(depart.seance);
+  const [echange, setEchange] = useState(false);
+  const [enPlus, setEnPlus] = useState(null);
+  useEcranAllume();
   const obj = OBJECTIFS_ENTRAINEMENT[profil.objectif];
-  const [idx, setIdx] = useState(0);
-  const [logs, setLogs] = useState({});
+  const [idx, setIdx] = useState(Math.min(depart.idx || 0, depart.seance.exos.length - 1));
+  const [logs, setLogs] = useState(depart.logs || {});
   // Le minuteur mémorise son instant de fin plutôt qu'un compte à rebours :
   // il se reconstitue correctement après un verrouillage d'écran ou un retour
   // depuis une autre application, là où un décompte en mémoire repartait à zéro.
@@ -5226,8 +5712,11 @@ function SeanceEnCours({ seance, app, fermer }) {
     setFinRepos(fin); setReposBrut(secondes);
     try { sessionStorage.setItem("wgu-repos", String(fin)); } catch (e) { /* stockage de session refusé */ }
   }, []);
-  const [notes, setNotes] = useState("");
+  const [notes, setNotes] = useState(depart.notes || "");
   const timerRef = useRef(null);
+  // Chaque série validée est écrite tout de suite sur l'appareil.
+  const courant = { seance, idx, logs, notes, date: depart.date };
+  useEffect(() => { majBrouillon({ seance, idx, logs, notes, date: depart.date }); }, [seance, idx, logs, notes, depart.date, majBrouillon]);
 
   const reposActif = finRepos != null;
   useEffect(() => {
@@ -5250,9 +5739,12 @@ function SeanceEnCours({ seance, app, fermer }) {
   const ex = seance.exos[idx];
   const exo = exById(ex.exId);
   const exoRef = useRef(exo); exoRef.current = exo;
-  const suggestion = prochaineSerie(entrainement.historiqueCharges, ex.exId, ex, profil.niveau);
+  const suggestion = prochaineSerie(entrainement.historiqueCharges, ex.exId, ex, profil.niveau, seance.deload);
   const stagnation = detecterStagnation(entrainement.historiqueCharges, ex.exId);
   const series = logs[ex.exId] || [];
+
+  const idsSeance = useMemo(() => seance.exos.map((e) => e.exId), [seance]);
+  const fermerEchange = useCallback(() => setEchange(false), []);
 
   const [record, setRecord] = useState(null);
   const validerSerie = (charge, reps, rpe) => {
@@ -5260,28 +5752,41 @@ function SeanceEnCours({ seance, app, fermer }) {
     const arr = [...series, { charge: c, reps: r, rpe: +rpe || 8 }];
     setLogs({ ...logs, [ex.exId]: arr });
     setRepos(ex.repos);
-    const rec = recordBattu(entrainement.historiqueCharges, ex.exId, c, r);
+    // Le record se compare aussi aux séries déjà faites aujourd'hui.
+    const reference = [...(entrainement.historiqueCharges[ex.exId] || []), ...series];
+    const rec = entrainement.historiqueCharges[ex.exId]?.length ? recordBattu({ [ex.exId]: reference }, ex.exId, c, r) : null;
     setRecord(rec);
     haptic(rec ? 40 : 20);
   };
 
+  const supprimerSerie = (i) => { setLogs({ ...logs, [ex.exId]: series.filter((_, k) => k !== i) }); setRecord(null); haptic(14); };
+
+  const remplacer = (exId, durable) => {
+    const poser = (e) => ({ ...e, exId, alerte: null, techniques: [], ...(durable ? { choisi: true } : {}) });
+    setSeance({ ...seance, exos: seance.exos.map((e, i) => (i === idx ? poser(e) : e)) });
+    const prog = entrainement.programme;
+    if (durable && prog?.splitId === seance.splitId && prog.seances[seance.rang]?.jourKey === seance.jourKey) {
+      setEntrainement({ ...entrainement, programme: { ...prog, seances: prog.seances.map((sc, i) => (i !== seance.rang ? sc
+        : { ...sc, exos: sc.exos.map((e, k) => (k === idx ? poser(e) : e)) })) } });
+    }
+    setRecord(null); setEchange(false);
+  };
+
+  const quitter = () => {
+    majBrouillon(nbSeriesBrouillon(courant) || notes.trim() ? { ...courant, enPause: true } : null);
+    setRepos(null); fermer();
+  };
+
   const terminer = () => {
-    const hist = { ...entrainement.historiqueCharges };
-    Object.entries(logs).forEach(([exId, arr]) => {
-      const meilleure = arr.reduce((a, b) => (epley(b.charge, b.reps) > epley(a.charge, a.reps) ? b : a), arr[0]);
-      if (meilleure) hist[exId] = [...(hist[exId] || []), { d: dateKey, ...meilleure }];
-    });
-    setEntrainement({
-      ...entrainement, historiqueCharges: hist,
-      seances: [...entrainement.seances, { date: dateKey, jourKey: seance.jourKey, nom: seance.nom, semaine: seance.semaine, logs, notes }],
-    });
+    setEntrainement(enregistrerSeance(entrainement, courant));
+    majBrouillon(null); setRepos(null);
     haptic(30); fermer();
   };
 
   return (
     <div className="pb-8">
       <div className="px-5 pt-2 flex items-center justify-between">
-        <button onClick={fermer} className="fit-tap flex items-center gap-1" style={{ color: THEME.gris, fontSize: 13 }}><ChevronLeft size={16} />Quitter</button>
+        <button onClick={quitter} className="fit-tap flex items-center gap-1" style={{ color: THEME.gris, fontSize: 13 }}><ChevronLeft size={16} />Quitter</button>
         <span className="fit-data" style={{ fontSize: 11, color: THEME.gris }}>{idx + 1} / {seance.exos.length}</span>
       </div>
 
@@ -5322,6 +5827,7 @@ function SeanceEnCours({ seance, app, fermer }) {
               </div>
             </div>
             <Pourquoi couleur={obj.couleur} titre="Pourquoi ce temps de repos">{ex.pourquoiRepos}</Pourquoi>
+            <Preuves ids={["repos"]} />
           </Card>
         </div>
       )}
@@ -5329,6 +5835,10 @@ function SeanceEnCours({ seance, app, fermer }) {
       <div className="px-5 pt-5">
         <div className="fit-eyebrow" style={{ color: C(obj.couleur) }}>{ROLE_LABEL[ex.role]} · {exo.groupe}</div>
         <h2 className="fit-display" style={{ fontSize: 26, lineHeight: 1.08, marginTop: 4 }}>{exo.nom}</h2>
+        <button onClick={() => { haptic(6); setEchange(true); }} className="fit-tap flex items-center gap-1.5" style={{ color: THEME.gris, fontSize: 12.5 }}>
+          <RotateCcw size={13} />Remplacer cet exercice
+        </button>
+        <SheetRemplacement open={echange} onClose={fermerEchange} exo={exo} app={app} exclus={idsSeance} onChoisir={remplacer} />
         <div className="fit-data mt-2" style={{ fontSize: 13 }}>
           {ex.series} × {ex.reps[0]}-{ex.reps[1]} {ex.unite === "s" ? "s" : "reps"} · RPE {ex.rpe[0]}-{ex.rpe[1]} · repos {Math.floor(ex.repos / 60)}′{ex.repos % 60 ? String(ex.repos % 60) + "″" : ""}
           {ex.tempo && ex.tempo.code !== "—" && <> · tempo {ex.tempo.code}</>}
@@ -5382,10 +5892,16 @@ function SeanceEnCours({ seance, app, fermer }) {
               <div key={i} className="flex items-center justify-between px-3 py-2.5 rounded-lg" style={{ background: THEME.surface, border: `1px solid ${THEME.rule}` }}>
                 <span className="fit-data" style={{ fontSize: 12, color: THEME.gris }}>Série {i + 1}</span>
                 <span className="fit-data" style={{ fontSize: 13 }}>{s.charge} kg × {s.reps} · RPE {s.rpe} <span style={{ color: THEME.gris }}>· 1RM ≈ {epley(s.charge, s.reps)}</span></span>
+                <button onClick={() => supprimerSerie(i)} aria-label={`Supprimer la série ${i + 1}`} className="fit-tap flex items-center justify-center" style={{ color: THEME.gris2, minHeight: 28, minWidth: 28 }}><X size={14} /></button>
               </div>
             ))}
-            {series.length < ex.series && <SaisieSerie defautCharge={suggestion.charge ?? series.at(-1)?.charge ?? 20} defautReps={suggestion.reps ?? ex.reps[0]} onValider={validerSerie} unite={ex.unite} />}
-            {series.length >= ex.series && <div className="fit-data text-center py-2" style={{ fontSize: 12, color: THEME.vert }}>Séries prescrites terminées</div>}
+            {(series.length < ex.series || enPlus === ex.exId) && <SaisieSerie key={ex.exId} defautCharge={series.at(-1)?.charge ?? suggestion.charge ?? 20} defautReps={series.at(-1)?.reps ?? suggestion.reps ?? ex.reps[0]} onValider={(c, r, rpe) => { setEnPlus(null); validerSerie(c, r, rpe); }} unite={ex.unite} />}
+            {series.length >= ex.series && enPlus !== ex.exId && (
+              <div className="flex items-center justify-between py-2">
+                <span className="fit-data" style={{ fontSize: 12, color: THEME.vert }}>Séries prescrites terminées</span>
+                <Btn small variant="ghost" icon={Plus} onClick={() => setEnPlus(ex.exId)}>Une de plus</Btn>
+              </div>
+            )}
           </div>
         </div>
 
@@ -5402,6 +5918,9 @@ function SeanceEnCours({ seance, app, fermer }) {
             ? <Btn full onClick={() => { setIdx(idx + 1); setRepos(null); }}>Exercice suivant</Btn>
             : <Btn full onClick={terminer} icon={Check}>Terminer la séance</Btn>}
         </div>
+        {idx < seance.exos.length - 1 && nbSeriesBrouillon(courant) > 0 && (
+          <Btn small full variant="ghost" icon={Check} onClick={terminer} style={{ marginTop: 8 }}>Terminer la séance ici</Btn>
+        )}
 
         {idx === seance.exos.length - 1 && (
           <div className="mt-4">
@@ -5593,6 +6112,7 @@ function VolumeHebdo({ seances }) {
             </div>
           </div>
         ))}
+        <Preuves ids={["volume", "indirect", "echec"]} />
         {bas.length > 0 && (
           <Pourquoi couleur="jaune" titre={`${bas.length} groupe${bas.length > 1 ? "s" : ""} sous la fourchette`}>
             <p>{bas.map((v) => GROUPES_MUSCULAIRES[v.groupe]?.nom || v.groupe).join(", ")} {bas.length > 1 ? "reçoivent" : "reçoit"} moins de {FOURCHETTE_VOLUME[0]} séries efficaces par semaine.</p>
@@ -6637,6 +7157,7 @@ function Anatomie({ app }) {
             <div className="fit-eyebrow mb-1.5">Ce qu'il fait, et comment</div>
             <div style={{ fontSize: 13, lineHeight: 1.55 }}>{m.fonction}</div>
           </Card>
+          <FicheAnatomique id={faisceau} />
         </div>
         <div className="flex items-center justify-between">
           <span className="fit-eyebrow">Filtrer sur mon matériel</span>
@@ -6951,10 +7472,18 @@ ${chat.resume ? `RÉSUMÉ DES ÉCHANGES ANTÉRIEURS — ${chat.resume}` : ""}`;
       setCharge(false); return;
     }
 
+    const faits = chercherFaits(t);
+    const savoir = faits.length ? `\nBASE SCIENTIFIQUE VÉRIFIÉE (à citer en priorité, avec ses limites) — ${faits.map((f) => `${f.t}. ${f.fait} Limites : ${f.limites} [${citer(f)}]`).join(" | ")}` : "";
     const historique = msgs.slice(-10).map((m) => ({ role: m.role, content: m.content }));
-    const rep = await appelClaude([{ role: "user", content: contexte() }, { role: "assistant", content: "Contexte enregistré." }, ...historique], SYSTEME_COACH);
+    const rep = await appelClaude([{ role: "user", content: contexte() + savoir }, { role: "assistant", content: "Contexte enregistré." }, ...historique], SYSTEME_COACH);
     setCharge(false);
     if (rep == null) {
+      // Sans modèle joignable, la base scientifique locale répond si elle peut.
+      if (faits.length) {
+        const local = faits.slice(0, 1).map((f) => `${f.t}.\n\n${f.fait}\n\nLimites : ${f.limites}\n\nDans l'application : ${f.regle.texte}\n\nSource : ${citer(f)}`).join("\n\n———\n\n");
+        setChat((c) => ({ ...c, messages: [...msgs, { role: "assistant", content: local, local: true }] }));
+        return;
+      }
       const texte = apiEtat === "sansCle"
         ? "Le coach n'est pas encore connecté à l'API. Ouvre Profil puis iPhone pour renseigner un proxy ou une clé. En attendant, les fiches d'exercices, le programme et le journal fonctionnent hors connexion."
         : (apiDiag ? apiDiag + "\n\nLes fiches d'exercices, le programme et le journal restent accessibles hors connexion."
@@ -7378,6 +7907,158 @@ function Glossaire() {
 }
 
 /* ==========================================================================
+   ÉCRAN — PÔLE SCIENTIFIQUE
+   ========================================================================== */
+
+const STATUT_REGLE = {
+  appliquee: { l: "Ce que l'application en fait", c: "vert" },
+  prudence: { l: "Ce que l'application s'interdit", c: "jaune" },
+  prevue: { l: "Prévu, pas encore appliqué", c: "bleu" },
+};
+
+function CarteFait({ f, ouvertParDefaut }) {
+  const [ouvert, setOuvert] = useState(!!ouvertParDefaut);
+  const p = PREUVE[f.preuve], st = STATUT_REGLE[f.regle.statut];
+  return (
+    <div className="rounded-lg" style={{ background: THEME.surface, border: `1px solid ${THEME.rule}`, borderLeft: `3px solid ${C(p.c)}` }}>
+      <button onClick={() => { haptic(6); setOuvert(!ouvert); }} aria-expanded={ouvert} className="w-full text-left px-3 py-3">
+        <div className="fit-eyebrow" style={{ color: C(p.c) }}>{p.l}</div>
+        <div style={{ fontSize: 13.5, fontWeight: 600, lineHeight: 1.4, marginTop: 4 }}>{f.t}</div>
+      </button>
+      {ouvert && (
+        <div className="px-3 pb-3 fit-fade space-y-3" style={{ fontSize: 12.5, lineHeight: 1.55 }}>
+          <p>{f.fait}</p>
+          <p style={{ color: THEME.gris }}><span style={{ color: THEME.craie }}>Limites. </span>{f.limites}</p>
+          <div className="pl-2.5" style={{ borderLeft: `2px solid ${C(st.c)}` }}>
+            <div className="fit-eyebrow" style={{ color: C(st.c) }}>{st.l}</div>
+            <p className="mt-1">{f.regle.texte}</p>
+          </div>
+          <div className="space-y-1.5">
+            {f.src.map((k) => (
+              <a key={k} href={PUBLICATIONS[k].url} target="_blank" rel="noreferrer" className="block" style={{ color: THEME.craie }}>
+                <span style={{ textDecoration: "underline", textUnderlineOffset: 3 }}>{PUBLICATIONS[k].ref}</span>
+                <span className="block" style={{ fontSize: 11.5, color: THEME.gris }}>{PUBLICATIONS[k].type}</span>
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* À poser à côté d'une règle de l'application pour montrer sur quoi elle repose. */
+function Preuves({ ids, titre = "Ce que dit la recherche" }) {
+  return <Pourquoi couleur="bleu" titre={titre}><div className="space-y-2">{ids.map((id) => <CarteFait key={id} f={FAITS.find((f) => f.id === id)} />)}</div></Pourquoi>;
+}
+
+function Science() {
+  const [vue, setVue] = useState("faits");
+  const [agent, setAgent] = useState(null);
+  const [q, setQ] = useState("");
+  const liste = FAITS.filter((f) => (!agent || f.agent === agent)
+    && (!q || sansAccent(f.t + " " + f.fait + " " + f.mots).includes(sansAccent(q))));
+  const roles = POLE_SCIENTIFIQUE.filter((a) => FAITS.some((f) => f.agent === a.id));
+  return (
+    <div className="space-y-4">
+      <div>
+        <h2 className="fit-display" style={{ fontSize: 22, lineHeight: 1.1 }}>Pôle scientifique</h2>
+        <div style={{ fontSize: 12.5, color: THEME.gris, lineHeight: 1.55, marginTop: 6 }}>
+          {FAITS.length} connaissances, {Object.keys(PUBLICATIONS).length} publications. Chacune indique ses limites et ce que l'application en fait.
+        </div>
+      </div>
+      <Segmented cols={3} value={vue} onChange={setVue} options={[{ v: "faits", l: "Savoirs" }, { v: "roles", l: "Rôles" }, { v: "controle", l: "Contrôle" }]} />
+
+      {vue === "faits" && (
+        <>
+          <div className="relative">
+            <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2" style={{ color: THEME.gris }} />
+            <input className="fit-input" style={{ paddingLeft: 38, fontFamily: FF.body }} placeholder="Volume, sommeil, créatine…" value={q} onChange={(e) => setQ(e.target.value)} />
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {roles.map((a) => <Chip key={a.id} actif={agent === a.id} onClick={() => setAgent(agent === a.id ? null : a.id)}>{a.nom}</Chip>)}
+          </div>
+          <div className="space-y-2">
+            {liste.map((f) => <CarteFait key={f.id} f={f} />)}
+            {!liste.length && <Vide titre="Rien sur ce sujet dans la base. Mieux vaut un vide qu'une affirmation sans source." />}
+          </div>
+        </>
+      )}
+
+      {vue === "roles" && (
+        <div className="space-y-2">
+          {POLE_SCIENTIFIQUE.map((a) => {
+            const n = FAITS.filter((f) => f.agent === a.id).length;
+            return (
+              <Card key={a.id} style={{ padding: 14 }}>
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="fit-display" style={{ fontSize: 14.5 }}>{a.nom}</span>
+                  {n > 0 && <button onClick={() => { haptic(6); setAgent(a.id); setQ(""); setVue("faits"); }} className="fit-data" style={{ fontSize: 11.5, color: THEME.craie, textDecoration: "underline", textUnderlineOffset: 3, whiteSpace: "nowrap" }}>{n} savoir{n > 1 ? "s" : ""}</button>}
+                </div>
+                <div style={{ fontSize: 12.5, lineHeight: 1.5, marginTop: 6 }}>{a.mission}</div>
+                <div style={{ fontSize: 12, color: THEME.gris, lineHeight: 1.5, marginTop: 6 }}>{a.limite}</div>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+
+      {vue === "controle" && (
+        <div className="space-y-4">
+          <div>
+            <Eyebrow>Niveaux de preuve</Eyebrow>
+            <Card style={{ padding: 14 }}>
+              {Object.entries(PREUVE).map(([k, p]) => (
+                <div key={k} className="py-1.5">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="fit-eyebrow" style={{ color: C(p.c) }}>{p.l}</span>
+                    <span className="fit-data" style={{ fontSize: 11.5, color: THEME.gris }}>{FAITS.filter((f) => f.preuve === k).length}</span>
+                  </div>
+                  <div style={{ fontSize: 12.5, color: THEME.gris, lineHeight: 1.5, marginTop: 3 }}>{p.d}</div>
+                </div>
+              ))}
+            </Card>
+          </div>
+          <div>
+            <Eyebrow>Corrigé dans l'application</Eyebrow>
+            <div className="space-y-2">
+              {CONTROLES.map((c) => (
+                <Card key={c.fait} style={{ padding: 14 }}>
+                  <div style={{ fontSize: 12.5, color: THEME.gris, lineHeight: 1.5 }}>{c.avant}</div>
+                  <div style={{ fontSize: 13, lineHeight: 1.5, marginTop: 6 }}>{c.apres}</div>
+                </Card>
+              ))}
+            </div>
+          </div>
+          <div style={{ fontSize: 12, color: THEME.gris, lineHeight: 1.55 }}>
+            Cette base a été rédigée par une IA à partir des publications citées, sans relecture par un professionnel de santé. En cas de douleur persistante, de malaise ou de symptôme inhabituel, arrête la séance et consulte.
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function FicheAnatomique({ id }) {
+  const a = ANATOMIE[id];
+  if (!a) return null;
+  const lignes = [["Origine", a.o], ["Insertion", a.i], ["Articulation", a.art], ["Actions", a.act], ["Position étirée", a.etire], ["Profondeur", a.plan]];
+  return (
+    <Card style={{ padding: 14, marginTop: 10 }}>
+      <div className="fit-eyebrow mb-1">Fiche anatomique</div>
+      {lignes.map(([l, v], i) => (
+        <div key={l} className="flex gap-3 py-2" style={{ borderTop: i ? `1px solid ${THEME.rule}` : "none", fontSize: 12.5, lineHeight: 1.45 }}>
+          <span style={{ color: THEME.gris, width: 104, flexShrink: 0 }}>{l}</span><span>{v}</span>
+        </div>
+      ))}
+      {a.bi && <div style={{ fontSize: 12, color: THEME.jaune, lineHeight: 1.5, marginTop: 6 }}>
+        Ce muscle croise deux articulations : sa longueur, et donc l'effet d'un exercice, dépend de la position des deux.
+      </div>}
+    </Card>
+  );
+}
+
+/* ==========================================================================
    ÉCRAN — COURSES
    ========================================================================== */
 
@@ -7484,7 +8165,8 @@ function Profil({ app }) {
   const p = profil;
   const set = (k, v) => setProfil({ ...p, [k]: v });
   const obj = useMemo(() => objectifsDuJour(p, jour), [p, jour]);
-  const [section, setSection] = useState("mesures");
+  const [section, setSection] = useState(app.sectionProfil.current || "mesures");
+  useEffect(() => { app.sectionProfil.current = null; }, [app.sectionProfil]);
   const [nouveauPoids, setNouveauPoids] = useState(null);
 
   const enregistrerPoids = () => {
@@ -7496,13 +8178,15 @@ function Profil({ app }) {
   const sections = [
     { v: "mesures", l: "Mesures" }, { v: "vie", l: "Mode de vie" },
     { v: "objectifs", l: "Objectifs" }, { v: "calculs", l: "Calculs" },
-    { v: "plan", l: "Plan" }, { v: "glossaire", l: "Glossaire" },
+    { v: "plan", l: "Plan" }, { v: "science", l: "Science" }, { v: "glossaire", l: "Glossaire" },
     { v: "appareil", l: "iPhone" }, { v: "donnees", l: "Données" },
   ];
 
   return (
     <div className="px-5 pt-2 pb-6 space-y-5">
       <div className="flex flex-wrap gap-1.5">{sections.map((s) => <Chip key={s.v} actif={section === s.v} onClick={() => setSection(s.v)}>{s.l}</Chip>)}</div>
+
+      {section === "science" && <Science />}
 
       {section === "mesures" && (
         <div className="space-y-4">
@@ -8038,6 +8722,10 @@ function Application() {
     }
   }, []);
 
+  const brouillon = useRef(null);
+  const sectionProfil = useRef(null);
+  // Chaque écran s'ouvre en haut, pas à la hauteur où l'on a quitté le précédent.
+  useLayoutEffect(() => { window.scrollTo(0, 0); }, [tab]);
   const mois = moisDe(dateKey);
   const jour = useMemo(() => journalMois[dateKey] || JOUR_VIDE(), [journalMois, dateKey]);
   const setJour = useCallback((j) => setJournalMois((m) => ({ ...m, [dateKey]: j })), [dateKey]);
@@ -8064,7 +8752,7 @@ function Application() {
             if (Array.isArray(bloc?.seances)) chargees.push(...bloc.seances);
           }
           const parCle = new Map();
-          [...anciennes, ...chargees].forEach((sc) => parCle.set(sc.date + "|" + sc.jourKey, sc));
+          [...anciennes, ...chargees].forEach((sc) => parCle.set(sc.date + "|" + sc.jourKey + "|" + (sc.id || ""), sc));
           const e2 = { programme: null, historiqueCharges: {}, ...en, seances: [...parCle.values()].sort((a, b) => a.date.localeCompare(b.date)) };
           // La base d'exercices a pu évoluer : un programme qui référence des
           // identifiants disparus est régénéré au lieu de planter.
@@ -8074,8 +8762,17 @@ function Application() {
         }
         if (cu) setCuisine((c) => ({ ...c, ...cu }));
         if (ch) setChat((c) => ({ ...c, ...ch }));
-        const j = await store.get(`journal:${moisDe(todayKey())}`);
-        if (j) setJournalMois(j);
+        // Le mois précédent est chargé aussi : sans lui, les tendances et la
+        // régularité repartaient de zéro le premier de chaque mois.
+        const blocs = await Promise.all([moisPrecedent(todayKey()), moisDe(todayKey())].map((m) => store.get(`journal:${m}`)));
+        setJournalMois(Object.assign({}, ...blocs.map(joursSeuls)));
+        const b = await store.get("seance-brouillon");
+        if (seanceBrouillonValide(b)) {
+          // Séance interrompue il y a peu : on y retourne directement.
+          if (Date.now() - (b.le || 0) > 3 * 36e5) b.enPause = true;
+          brouillon.current = b;
+          if (!b.enPause) setTab("entrainement");
+        }
       } catch (e) {
         console.error("Chargement partiel", e);
       } finally { setPret(true); }
@@ -8083,36 +8780,77 @@ function Application() {
   }, []);
 
   /* Chargement du mois quand on navigue dans le calendrier */
-  const moisCharges = useRef(new Set([moisDe(todayKey())]));
+  const moisCharges = useRef(new Set([moisDe(todayKey()), moisPrecedent(todayKey())]));
+  // Un mois n'est réécrit qu'une fois relu, pour ne jamais écraser un journal
+  // existant avec un mois encore vide en mémoire.
+  const moisLus = useRef(new Set(moisCharges.current));
   useEffect(() => {
     if (!pret || moisCharges.current.has(mois)) return;
     moisCharges.current.add(mois);
-    store.get(`journal:${mois}`).then((j) => { if (j) setJournalMois((m) => ({ ...j, ...m })); });
+    store.get(`journal:${mois}`).then((j) => { moisLus.current.add(mois); setJournalMois((m) => ({ ...joursSeuls(j), ...m })); });
   }, [mois, pret]);
 
+  /* Passage de minuit : l'application reste ouverte des jours sur un téléphone,
+     et continuait d'écrire repas et séances à la date de son lancement. */
+  const jourConnu = useRef(todayKey());
+  useEffect(() => {
+    const verifier = () => {
+      const t = todayKey();
+      if (t === jourConnu.current) return;
+      const avant = jourConnu.current; jourConnu.current = t;
+      setDateKey((d) => (d === avant ? t : d));
+    };
+    const visible = () => { if (document.visibilityState === "visible") verifier(); };
+    document.addEventListener("visibilitychange", visible);
+    const iv = setInterval(verifier, 30000);
+    return () => { document.removeEventListener("visibilitychange", visible); clearInterval(iv); };
+  }, []);
+
+  /* Séance en cours : écrite immédiatement, sans passer par l'état React pour
+     ne pas redessiner l'application à chaque série. */
+  const majBrouillon = useCallback((b) => {
+    brouillon.current = b ? { ...b, le: Date.now() } : null;
+    return b ? store.set("seance-brouillon", brouillon.current) : store.del("seance-brouillon");
+  }, []);
+
   /* Sauvegardes groupées et différées */
-  const useSave = (key, value, deps) => {
+  const enAttente = useRef(new Map());
+  // iOS peut tuer l'application dès qu'elle passe en arrière-plan : tout ce qui
+  // attendait encore son délai est écrit à ce moment-là.
+  useEffect(() => {
+    const vider = () => { [...enAttente.current.values()].forEach((ecrire) => ecrire()); };
+    const cache = () => { if (document.visibilityState === "hidden") vider(); };
+    document.addEventListener("visibilitychange", cache);
+    window.addEventListener("pagehide", vider);
+    return () => { document.removeEventListener("visibilitychange", cache); window.removeEventListener("pagehide", vider); };
+  }, []);
+
+  const useSave = (key, value, deps, autorise) => {
     const first = useRef(true);
-    // La valeur passe par une ref : le tableau de dependances reste explicite
-    // et verifiable, sans refermer sur une valeur perimee.
-    const valRef = useRef(value); valRef.current = value;
     const cleRef = useRef(key); cleRef.current = key;
     useEffect(() => {
       if (!pret) return;
       if (first.current) { first.current = false; return; }
-      const t = setTimeout(async () => {
-        const charge = valRef.current;
-        const marque = charge && typeof charge === "object" && !Array.isArray(charge)
-          ? { ...charge, __schema: SCHEMA } : charge;
-        const ok = await store.set(cleRef.current, marque);
+      if (autorise && !autorise()) return;
+      const ecrire = async () => {
+        clearTimeout(t);
+        if (enAttente.current.get(key) === ecrire) enAttente.current.delete(key);
+        const marque = value && typeof value === "object" && !Array.isArray(value)
+          ? { ...value, __schema: SCHEMA } : value;
+        const ok = await store.set(key, marque);
         // On ne signale que la perte réelle de persistance : un échec isolé est
         // absorbé par la mémoire de session sans inquiéter inutilement.
         setErreurStockage(!ok && store.diag.mode === "memoire");
-      }, 900);
-      return () => clearTimeout(t);
+      };
+      const t = setTimeout(ecrire, 900);
+      enAttente.current.set(key, ecrire);
+      return () => {
+        clearTimeout(t);
+        // La clé change (autre mois) : on écrit l'ancienne au lieu de l'oublier.
+        if (cleRef.current !== key && enAttente.current.get(key) === ecrire) ecrire();
+      };
       // Les dépendances sont fournies par l'appelant, avec une liste fixe et un
-      // ordre d'appel constant. La valeur et la clé transitant par des refs,
-      // l'effet ne peut pas se refermer sur une donnée périmée.
+      // ordre d'appel constant ; elles couvrent toujours la valeur et la clé.
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, deps);
   };
@@ -8125,15 +8863,24 @@ function Application() {
     [entrainement.programme, entrainement.historiqueCharges]);
   useSave("entrainement", entrainementLeger, [entrainementLeger, pret]);
 
-  const trimestreCourant = trimestreDe(dateKey);
-  const seancesDuTrimestre = useMemo(
-    () => ({ seances: entrainement.seances.filter((sc) => trimestreDe(sc.date) === trimestreCourant) }),
-    [entrainement.seances, trimestreCourant]);
-  useSave(`seances:${trimestreCourant}`, seancesDuTrimestre, [seancesDuTrimestre, trimestreCourant, pret]);
+  /* Chaque trimestre dont le contenu a changé est réécrit, quelle que soit la
+     date affichée : une séance ne peut plus tomber entre deux partitions. */
+  const trimestresEcrits = useRef(new Map());
+  useEffect(() => {
+    if (!pret) return;
+    const groupes = new Map([...trimestresEcrits.current.keys()].map((k) => [k, []]));
+    entrainement.seances.forEach((sc) => { const k = trimestreDe(sc.date); groupes.set(k, [...(groupes.get(k) || []), sc]); });
+    groupes.forEach((liste, k) => {
+      const avant = trimestresEcrits.current.get(k);
+      if (avant && avant.length === liste.length && avant.every((x, i) => x === liste[i])) return;
+      trimestresEcrits.current.set(k, liste);
+      store.set(`seances:${k}`, { seances: liste, __schema: SCHEMA }).then((ok) => setErreurStockage(!ok && store.diag.mode === "memoire"));
+    });
+  }, [entrainement.seances, pret]);
   useSave("cuisine", cuisine, [cuisine, pret]);
   useSave("chat", chat, [chat, pret]);
   useSave("reglages", reglages, [reglages, pret]);
-  useSave(`journal:${mois}`, Object.fromEntries(Object.entries(journalMois).filter(([k]) => moisDe(k) === mois)), [journalMois, mois, pret]);
+  useSave(`journal:${mois}`, Object.fromEntries(Object.entries(journalMois).filter(([k]) => moisDe(k) === mois)), [journalMois, mois, pret], () => moisLus.current.has(mois));
 
   /* Appel au modèle — contexte maîtrisé, erreurs gérées proprement */
   const appelClaude = useCallback(async (messages, systeme, opts = {}) => {
@@ -8204,6 +8951,7 @@ function Application() {
       const paquet = JSON.parse(texte);
       if (paquet.application !== "wonna-grow-up" || !paquet.data) throw new Error("Ce fichier n'est pas une sauvegarde de l'application.");
       let n = 0;
+      enAttente.current.clear();
       for (const [c, v] of Object.entries(paquet.data)) { await store.set(c, migrer(c, v)); n++; }
       setRestauration({ ok: true, n });
       setTimeout(() => window.location.reload(), 1400);
@@ -8229,6 +8977,10 @@ function Application() {
 
   const reinitialiser = useCallback(async () => {
     await Promise.all([store.del("profil"), store.del("entrainement"), store.del("cuisine"), store.del("chat"), store.del("reglages"), store.del(`journal:${mois}`)]);
+    // Les autres mois, les séances archivées et le brouillon font partie de « tout ».
+    const reste = (await store.liste("")) || [];
+    await Promise.all(reste.filter((c) => /^(journal:|seances:|seance-brouillon$)/.test(c)).map((c) => store.del(c)));
+    brouillon.current = null; trimestresEcrits.current = new Map();
     setProfil(PROFIL_DEFAUT); setPoidsHist([]); setJournalMois({});
     setEntrainement({ programme: null, seances: [], historiqueCharges: {} });
     setCuisine({ customFoods: [], barcodes: {}, frigo: [], favoris: [], courses: [], coches: [], recents: [] });
@@ -8243,10 +8995,10 @@ function Application() {
     journalMois, entrainement, setEntrainement, cuisine, setCuisine, chat, setChat,
     appelClaude, apiEtat, exporter, reinitialiser, aller: setTab,
     reglages, setReglages, installe, apiDiag,
-    sauvegarder, restaurer, restauration,
+    sauvegarder, restaurer, restauration, brouillon, majBrouillon, sectionProfil,
   }), [profil, poidsHist, jour, setJour, dateKey, journalMois, entrainement, cuisine, chat,
        appelClaude, apiEtat, exporter, reinitialiser, reglages, installe, apiDiag,
-       sauvegarder, restaurer, restauration]);
+       sauvegarder, restaurer, restauration, majBrouillon]);
 
   if (!pret) return <EcranLancement />;
 
@@ -8309,7 +9061,7 @@ function Application() {
                 aria-current={on ? "page" : undefined} aria-label={t.l}
                 style={{ color: on ? THEME.craie : THEME.gris2, paddingTop: 9, paddingBottom: 7 }}>
                 <t.i size={19} strokeWidth={on ? 2.4 : 1.7} aria-hidden="true" />
-                <span className="fit-eyebrow" style={{ fontSize: 11, color: on ? THEME.craie : THEME.gris2, letterSpacing: ".07em" }}>{t.l}</span>
+                <span style={{ fontSize: 11, fontFamily: FF.body, fontWeight: 500, lineHeight: 1.2, whiteSpace: "nowrap", color: on ? THEME.craie : THEME.gris2 }}>{t.l}</span>
               </button>
             );
           })}
