@@ -10991,8 +10991,9 @@ function Exo3D({ pattern, exercice, muscles = [], hauteur = 300, nom, onEchec })
         if (dessine && !S.visible()) return;
         if (api.current.joue !== false) phase = (phase + (dt * (api.current.vitesse || 1)) / duree) % 1;
         appliquer(avancement(m, phase));
-        const repos = maintenant - derniere - 2500; sens = !calme && !actif && repos > 0 ? 0.22 * Math.sin(repos / 2600) : sens * 0.9;
-        curY += (cibleY + sens - curY) * 0.11; pivot.rotation.y = curY;
+        const repos = maintenant - derniere - 2500; sens = !calme && !actif && api.current.joue !== false && repos > 0 ? 0.22 * Math.sin(repos / 2600) : 0;
+        // Même vitesse de rotation à 30, 60 ou 120 images par seconde.
+        curY += (cibleY + sens - curY) * (1 - Math.exp(-7 * dt)); pivot.rotation.y = curY;
         renderer.render(scene, camera); dessine = true;
       };
       boucle(performance.now());
@@ -11018,7 +11019,7 @@ function Exo3D({ pattern, exercice, muscles = [], hauteur = 300, nom, onEchec })
       <div className="flex items-center justify-between mt-1.5 gap-2">
         <span className="fit-eyebrow" style={{ flex: 1, minWidth: 0 }}>{pret ? "Tourne du doigt" : "Chargement…"}</span>
         <div className="flex gap-1.5 items-center">
-          <button onClick={() => { haptic(6); setJoue(!joue); }} className="fit-tap flex items-center justify-center"
+          <button aria-label={joue ? "Mettre en pause" : "Lancer le mouvement"} onClick={() => { haptic(6); setJoue(!joue); }} className="fit-tap flex items-center justify-center"
             style={{ color: THEME.craie, minWidth: 34 }}>{joue ? <Pause size={14} /> : <Play size={14} />}</button>
           <Chip actif={vitesse === 0.45} onClick={() => setVitesse(vitesse === 0.45 ? 1 : 0.45)}>Ralenti</Chip>
           <Chip onClick={() => api.current.tourner?.(0)}>Face</Chip>
