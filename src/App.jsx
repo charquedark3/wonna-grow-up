@@ -2370,7 +2370,7 @@ function volumeParGroupe(seances, semaines = 1, finSemaine = new Date()) {
 function recordsPersonnels(historique) {
   const out = [];
   Object.entries(historique).forEach(([exId, series]) => {
-    const ex = exById(exId); if (!ex || !series.length) return;
+    const ex = exById(exId); series = series.filter((x) => !x.ignore); if (!ex || !series.length) return;
     let charge = series[0], rm = series[0], volume = series[0];
     series.forEach((x) => {
       if (x.charge > charge.charge) charge = x;
@@ -2385,7 +2385,7 @@ function recordsPersonnels(historique) {
 
 /* Détecte, au moment de valider, si la série vient de battre un record. */
 function recordBattu(historique, exId, charge, reps) {
-  const h = historique[exId] || [];
+  const h = (historique[exId] || []).filter((x) => !x.ignore);
   if (!h.length) return null;
   const maxCharge = Math.max(...h.map((x) => x.charge));
   const maxRm = Math.max(...h.map((x) => epley(x.charge, x.reps)));
@@ -2580,9 +2580,19 @@ const POLE_SCIENTIFIQUE = [
   { id: "32", nom: "Récupération musculaire", mission: "Donne un repère de temps avant de resolliciter un muscle.", limite: "Ne mesure pas l'état réel du muscle." },
   { id: "33", nom: "Santé et orientation", mission: "Reconnaît les signes qui demandent un avis médical et suspend la séance.", limite: "Ne pose aucun diagnostic et ne remplace aucun professionnel." },
   { id: "34", nom: "Stress et charge de vie", mission: "Tient compte des semaines chargées en dehors de la salle.", limite: "Une seule journée stressante ne change rien." },
+  { id: "35", nom: "Direction des données", mission: "Dit quelles données existent, à quoi elles servent, et sépare ce qui est observé, supposé et décidé.", limite: "Ne conclut pas quand il manque des mesures, et ne mélange pas les données de plusieurs personnes." },
+  { id: "36", nom: "Analyse de performance", mission: "Sépare un vrai progrès d'un bon jour, exercice par exercice et muscle par muscle.", limite: "Une séance isolée ne prouve rien." },
+  { id: "37", nom: "Détection des plateaux", mission: "Repère un exercice bloqué et propose plusieurs pistes à tester, une à la fois.", limite: "Ne désigne jamais une cause unique." },
+  { id: "38", nom: "Projection", mission: "Prolonge la tendance en donnant une fourchette, et vérifie ses anciennes projections.", limite: "Ne promet aucun résultat à une date." },
+  { id: "39", nom: "Habitudes", mission: "Regarde quand et comment tu t'entraînes vraiment, pour adapter le programme à ta vie.", limite: "Ne cherche pas à te faire passer plus de temps dans l'application." },
+  { id: "40", nom: "Mensurations et photos", mission: "Compare des mesures et des images prises dans les mêmes conditions.", limite: "N'estime ni muscle ni graisse à partir d'une photo." },
 ];
 
 const PUBLICATIONS = {
+  grgic1rm: { ref: "Grgic et al., 2020, Sports Med Open", type: "Revue systématique, 32 études, 1 595 participants (résumé lu)", url: "https://pubmed.ncbi.nlm.nih.gov/32681399/" },
+  nuzzo: { ref: "Nuzzo et al., 2024, Sports Medicine", type: "Méta-régression, 269 études, 7 289 personnes (résumé lu)", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC10933212" },
+  steele: { ref: "Steele et al., 2022, Res Q Exerc Sport", type: "Suivi de 14 690 pratiquants, jusqu'à 6,8 ans (résumé lu)", url: "https://pure.solent.ac.uk/en/publications/long-term-time-course-of-strength-adaptation-to-minimal-dose-resi/" },
+  verweij: { ref: "Verweij et al., 2013, Public Health Nutr", type: "Revue systématique, 9 études", url: "https://www.cambridge.org/core/product/A92F39494EFCF5CE236AE42B9B229302/core-reader" },
   pelland: { ref: "Pelland et al., 2024", type: "Méta-régressions, 67 études, 2 058 participants (prépublication)", url: "https://sportrxiv.org/index.php/server/preprint/view/460" },
   schoenfeld19: { ref: "Schoenfeld et al., 2019, Med Sci Sports Exerc", type: "Essai randomisé, 34 hommes entraînés, 8 semaines", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC6303131/" },
   robinson: { ref: "Robinson et al., 2023", type: "Méta-régressions exploratoires (prépublication, parue ensuite en revue)", url: "https://sportrxiv.org/index.php/server/preprint/view/295" },
@@ -2807,6 +2817,21 @@ const FAITS = [
     fait: "Dans les quatre jours suivant une séance de jambes très dure, les personnes les plus stressées ont retrouvé leur force plus lentement.",
     limites: "Trente et un étudiants, un seul exercice, un lien et non une preuve de cause.",
     regle: { statut: "appliquee", texte: "Le stress compte dans le point de récupération, à côté du sommeil et de l'entraînement." }, src: ["stults"] },
+  { id: "bruit1rm", agent: "36", preuve: "solide", mots: "maximum estime marge erreur variation mesure 1rm progres reel",
+    t: "Un maximum varie d'environ 4 % sans que tu aies changé",
+    fait: "Quand on mesure deux fois le même maximum chez la même personne, l'écart typique est de 4,2 %, et va de 0,5 à 12,1 % selon les études. Le nombre de répétitions possibles à un même pourcentage varie aussi d'une personne à l'autre.",
+    limites: "Mesures en laboratoire sur de vrais maximums. Un maximum estimé depuis tes séries ajoute sa propre erreur.",
+    regle: { statut: "appliquee", texte: "Un progrès n'est annoncé que si la tendance de plusieurs séances dépasse sa marge d'erreur." }, src: ["grgic1rm", "nuzzo"] },
+  { id: "ralentit", agent: "38", preuve: "probable", mots: "projection progression ralentit long terme annees plateau",
+    t: "La force monte vite au début, puis de plus en plus lentement",
+    fait: "Chez 14 690 pratiquants, la force a gagné environ 30 à 50 % la première année, puis presque plus : 50 à 60 % au bout de six ans.",
+    limites: "Un entraînement minimal, une séance par semaine et une série par exercice, à 48 ans en moyenne. Un programme plus complet peut donner autre chose.",
+    regle: { statut: "appliquee", texte: "Les projections s'arrêtent à quatre semaines. Au-delà, prolonger une droite serait trompeur." }, src: ["steele"] },
+  { id: "ruban", agent: "40", preuve: "probable", mots: "tour de taille mensuration metre ruban erreur mesure",
+    t: "Un ou deux centimètres de tour de taille peuvent venir du mètre ruban",
+    fait: "L'erreur quand la même personne mesure deux fois va de 0,7 à 9,2 cm selon les études, et davantage quand la personne qui mesure change.",
+    limites: "Neuf études aux méthodes très différentes. Peu de données pour les bras et les cuisses.",
+    regle: { statut: "appliquee", texte: "Un changement n'est signalé qu'à partir de 2 cm à la taille et de 1 à 2 cm ailleurs. Ces seuils sont un choix prudent de l'application." }, src: ["verweij"] },
   { id: "betaalanine", agent: "27", preuve: "probable", mots: "beta alanine complement picotement supplement",
     t: "La bêta-alanine aide surtout les efforts d'une à quatre minutes",
     fait: "À 4 à 6 g par jour pendant au moins 2 à 4 semaines, elle améliore les efforts d'environ 1 à 4 minutes. L'effet sur la force n'est pas établi.",
@@ -3256,7 +3281,7 @@ function pointDuCycle(entrainement, semaine, aujourdhui) {
   const vus = new Set();
   const suivis = prog.seances.flatMap((sc) => sc.exos).filter((e) => ["principal", "secondaire"].includes(e.role) && e.unite !== "s" && !vus.has(e.exId) && vus.add(e.exId))
     .map((e) => {
-      const h = (hist[e.exId] || []).filter((x) => !x.deload && x.charge > 0 && new Date(x.d) >= limite).slice(-5);
+      const h = (hist[e.exId] || []).filter((x) => !x.deload && !x.ignore && x.charge > 0 && new Date(x.d) >= limite).slice(-5);
       return h.length < 3 ? null : { exId: e.exId, n: h.length, pct: tendancePct(h.map(maxEstime)), ecart: h.reduce((a, x) => a + (x.rpe || 8), 0) / h.length - e.rpe[1] };
     }).filter(Boolean);
   // Assiduité : semaines terminées du bloc en cours seulement.
@@ -3517,8 +3542,9 @@ function enregistrerSeance(entrainement, { seance, logs, notes, date }) {
 }
 
 function detecterStagnation(historique, exId) {
-  const h = (historique[exId] || []).filter((x) => !x.deload).slice(-4);
+  const h = (historique[exId] || []).filter((x) => !x.deload && !x.ignore).slice(-4);
   if (h.length < 4) return null;
+  if (progressionExercice(historique, exId, h[3].d).etat === "progresse") return null;
   const e1 = epley(h[0].charge, h[0].reps), e4 = epley(h[3].charge, h[3].reps);
   if (e4 <= e1 * 1.005) {
     return "Aucune progression sur les 4 dernières séances de cet exercice. Avant de changer le programme, vérifie le sommeil et les calories : c'est là que se joue la récupération. Si le contexte est bon, change de fourchette de répétitions, insère une décharge ou varie le mouvement.";
@@ -3909,6 +3935,340 @@ const niveauxSignales = (signal) => ORDRE_SIGNAUX.filter((n) => SIGNAUX.some((x)
 const seanceSuspendue = (signal) => niveauxSignales(signal).some((n) => n !== "ecoute");
 
 /* --------------------------------------------------------------------------
+   ANALYSE DES DONNÉES PERSONNELLES
+   Tout se calcule ici, sur l'appareil. Une droite est ajustée sur les séances
+   et sa marge d'erreur décide de ce qu'on a le droit d'en dire : tant que la
+   marge contient zéro, l'application n'annonce ni progrès ni recul.
+   -------------------------------------------------------------------------- */
+const FENETRE_ANALYSE = 84, COUPURE_REPRISE = 28;
+const STUDENT_90 = [0, 6.31, 2.92, 2.35, 2.13, 2.02, 1.94, 1.89, 1.86, 1.83, 1.81];
+const student = (ddl) => (ddl < 1 ? Infinity : STUDENT_90[ddl] ?? (ddl < 20 ? 1.77 : ddl < 40 ? 1.71 : 1.66));
+
+/* pts : [{ x: jours, y }]. Le plancher évite une fausse précision quand toutes
+   les valeurs sont identiques, ce qui arrive avec des charges qui vont de 2,5 en 2,5 kg. */
+function ajusterDroite(pts, plancher = 0.01) {
+  const n = pts.length;
+  if (n < 3) return null;
+  const mx = moyenne(pts.map((p) => p.x)), my = moyenne(pts.map((p) => p.y));
+  const sxx = pts.reduce((a, p) => a + (p.x - mx) ** 2, 0);
+  if (!sxx || !(my > 0)) return null;
+  const pente = pts.reduce((a, p) => a + (p.x - mx) * (p.y - my), 0) / sxx;
+  const s = Math.max(plancher * my, Math.sqrt(pts.reduce((a, p) => a + (p.y - my - pente * (p.x - mx)) ** 2, 0) / (n - 2)));
+  const t = student(n - 2), duree = Math.max(...pts.map((p) => p.x)) - Math.min(...pts.map((p) => p.x));
+  return { n, duree, pente, my, marge: (t * s) / Math.sqrt(sxx), valeur: (x) => my + pente * (x - mx),
+    fourchette: (x) => t * s * Math.sqrt(1 + 1 / n + (x - mx) ** 2 / sxx) };
+}
+
+/* Séances comparables d'un exercice : sans les décharges ni les saisies
+   écartées, et seulement depuis la dernière reprise. Après un mois d'arrêt, la
+   remontée rapide n'a rien à voir avec un progrès de fond. */
+function serieAnalysee(historique, exId, fin, jours = FENETRE_ANALYSE) {
+  const l = (historique?.[exId] || []).filter((x) => !x.deload && !x.ignore && x.d <= fin && x.reps > 0).sort((a, b) => a.d.localeCompare(b.d));
+  let debut = 0;
+  l.forEach((x, i) => { if (i && joursEntre(l[i - 1].d, x.d) > COUPURE_REPRISE) debut = i; });
+  const suite = l.slice(debut).filter((x) => joursEntre(x.d, fin) <= jours);
+  const auPoids = suite.length > 0 && suite.every((x) => !(x.charge > 0));
+  const unite = auPoids ? (exId.startsWith("planche") || exById(exId)?.nom.startsWith("Planche") ? "s" : "rép.") : "kg";
+  const parJour = new Map();
+  suite.filter((x) => auPoids || x.charge > 0).forEach((x) => {
+    const y = auPoids ? x.reps : maxEstime(x), deja = parJour.get(x.d);
+    if (!deja || y > deja.y) parJour.set(x.d, { d: x.d, x: -joursEntre(x.d, fin), y, s: x });
+  });
+  return { pts: [...parJour.values()], unite, reprise: debut > 0 ? l[debut].d : null };
+}
+
+const ETATS_PROGRES = {
+  progresse: { nom: "Progresse", couleur: "vert" }, freine: { nom: "Freine", couleur: "jaune" }, stable: { nom: "Stable", couleur: "jaune" },
+  recule: { nom: "Recule", couleur: "rouge" }, incertain: { nom: "Pas encore net", couleur: "blanc" }, attente: { nom: "Trop tôt", couleur: "blanc" },
+};
+const ETATS_BLOQUES = ["stable", "freine", "recule"];
+
+function etatDroite(a) {
+  if (!a || a.n < 4 || a.duree < 14) return { etat: "attente", pct: null, marge: null };
+  const pct = (a.pente * 28 / a.my) * 100, marge = (a.marge * 28 / a.my) * 100, total = pct * a.duree / 28;
+  const etat = pct - marge > 0 && total >= 1.5 ? "progresse" : pct + marge < 0 && total <= -1.5 ? "recule"
+    : a.n >= 5 && a.duree >= 35 && Math.abs(pct) < 1 && marge <= 3 ? "stable" : "incertain";
+  return { etat, pct, marge };
+}
+
+function progressionExercice(historique, exId, fin) {
+  const { pts, unite, reprise } = serieAnalysee(historique, exId, fin);
+  const droite = ajusterDroite(pts), r = etatDroite(droite), ex = exById(exId);
+  const recents = pts.filter((p) => p.x >= -42), rec = ajusterDroite(recents), rr = etatDroite(rec);
+  // Une belle pente sur trois mois peut cacher six semaines plates.
+  if (r.etat === "progresse" && rec && rec.n >= 5 && rec.duree >= 28 && rr.pct < 0.5 && rr.pct < r.pct / 3) r.etat = "freine";
+  return { exId, nom: ex?.nom || exId, groupe: ex ? MUSCLES[ex.chefs[0]]?.groupe : null, ...r, n: pts.length, duree: droite?.duree || 0,
+    unite, reprise, pts, droite, recent: rr.pct == null ? null : rr,
+    repsHautes: unite === "kg" && pts.length > 0 && moyenne(pts.map((p) => p.s.reps)) > 12, dernier: pts.at(-1) || null };
+}
+
+function progressions(historique, fin) {
+  const ordre = ["recule", "freine", "stable", "progresse", "incertain", "attente"];
+  return Object.keys(historique || {}).filter((id) => exById(id)).map((id) => progressionExercice(historique, id, fin)).filter((p) => p.n > 0)
+    .sort((a, b) => ordre.indexOf(a.etat) - ordre.indexOf(b.etat) || (b.pct ?? 0) - (a.pct ?? 0));
+}
+
+/* Un muscle est jugé sur la moyenne de ses exercices : la marge se resserre
+   quand plusieurs mouvements racontent la même chose. */
+function progressionGroupes(liste) {
+  const g = {};
+  liste.filter((p) => p.pct != null && p.groupe).forEach((p) => { (g[p.groupe] ??= []).push(p); });
+  return Object.entries(g).map(([id, l]) => {
+    const pct = moyenne(l.map((p) => p.pct));
+    const marge = Math.max(Math.sqrt(l.reduce((a, p) => a + p.marge ** 2, 0)) / l.length, (student(l.length - 1) < 9 ? ecartType(l.map((p) => p.pct)) / Math.sqrt(l.length) : 0));
+    const etat = pct - marge > 0 ? "progresse" : pct + marge < 0 ? "recule" : Math.abs(pct) < 1 && marge <= 3 ? "stable" : "incertain";
+    return { exId: id, nom: GROUPES_MUSCULAIRES[id]?.nom || id, pct, marge, etat, n: l.length };
+  }).sort((a, b) => b.pct - a.pct);
+}
+
+function phraseProgression(p) {
+  const duree = `${p.n} séances en ${Math.max(1, Math.round(p.duree / 7))} semaines`, s = p.etat === "attente" ? "" : `${signe(p.pct, 1)} % toutes les 4 semaines, à ${fr(p.marge, 1)} point${p.marge >= 2 ? "s" : ""} près`;
+  return { attente: `${p.n} séance${p.n > 1 ? "s" : ""} comparable${p.n > 1 ? "s" : ""}. Il en faut quatre, sur deux semaines au moins.`,
+    progresse: `${s}, sur ${duree}. L'écart dépasse la variation normale d'une séance à l'autre.`,
+    freine: `${s}, sur ${duree}. Mais presque rien n'a bougé depuis six semaines.`,
+    stable: `${s}, sur ${duree}. Aucun changement mesurable.`,
+    recule: `${s}, sur ${duree}. La baisse dépasse la variation normale.`,
+    incertain: `${s}, sur ${duree}. La marge est trop large pour trancher.` }[p.etat];
+}
+
+/* ----- Projection : une fourchette, jamais une promesse ----- */
+const PROJECTION_JOURS = 28;
+function projeter(pts, { plancher = 0.01, n = 6, duree = 28 } = {}) {
+  const a = ajusterDroite(pts, plancher);
+  if (!a || a.n < n || a.duree < duree) return null;
+  // La marge est calculée au dernier point : le temps passé sans mesure l'élargit d'autant.
+  const v = a.valeur(PROJECTION_JOURS), m = a.fourchette(PROJECTION_JOURS);
+  const p = { milieu: v, bas: Math.max(0, v - m), haut: v + m };
+  // Même calcul refait avec ce qu'on savait il y a quatre semaines.
+  const avant = pts.filter((q) => q.x <= -PROJECTION_JOURS), reels = pts.filter((q) => q.x > -7);
+  const b = ajusterDroite(avant, plancher);
+  if (b && b.n >= 4 && b.duree >= 14 && reels.length) {
+    const reel = moyenne(reels.map((q) => q.y)), x = moyenne(reels.map((q) => q.x)), c = b.valeur(x), e = b.fourchette(x);
+    p.controle = { bas: Math.max(0, c - e), haut: c + e, reel, juste: Math.abs(reel - c) <= e };
+  }
+  return p;
+}
+
+/* ----- Plateau : plusieurs hypothèses, une seule testée à la fois ----- */
+const HYPOTHESES = {
+  effort: { nom: "Séries arrêtées trop tôt", test: "Mène tes séries de travail à une ou deux répétitions de l'échec, sans changer le reste." },
+  volumeBas: { nom: "Pas assez de séries", test: "Ajoute une à deux séries par séance sur ce muscle, à effort égal." },
+  volumeHaut: { nom: "Trop de séries", test: "Retire environ un tiers des séries de ce muscle et garde les charges." },
+  recuperation: { nom: "Récupération insuffisante", test: "Vise sept heures de sommeil et garde un cran d'effort en réserve." },
+  charge: { nom: "Charge ou répétitions figées", test: "Change de fourchette : par exemple 5 à 7 répétitions plus lourd, ou 10 à 12 plus léger." },
+  energie: { nom: "Pas assez à manger", test: "Reviens autour de ta maintenance, sans la dépasser de beaucoup." },
+  regularite: { nom: "Exercice trop espacé", test: "Fais cet exercice, ou un très proche, au moins une fois par semaine." },
+  technique: { nom: "Exécution qui a changé", test: "Filme une série par séance, au même angle, et garde la même amplitude et le même temps de repos." },
+  programme: { nom: "Même exercice depuis longtemps", test: "Remplace-le par une variante proche, puis reviens-y." },
+};
+
+function hypothesesPlateau(p, { entrainement, journalMois, profil }, fin) {
+  const out = [], pour = (id, appui, observe) => out.push({ id, appui, observe, ...HYPOTHESES[id] });
+  const recents = p.pts.filter((q) => q.x >= -42);
+  const series = entrainement.seances.filter((s) => s.date <= fin && joursEntre(s.date, fin) <= 42).flatMap((s) => s.logs?.[p.exId] || []);
+  const rpe = series.map((x) => x.rpe).filter((x) => x != null);
+  if (rpe.length >= 6) { const m = moyenne(rpe); pour("effort", m < 7.5 ? "pour" : m >= 8.5 ? "contre" : "neutre", `Effort moyen de ${fr(m, 1)} sur 10, sur ${rpe.length} séries.`); }
+  else pour("effort", "neutre", "Trop peu de séries avec un effort noté.");
+  if (p.groupe) {
+    const v = volumeParGroupe(entrainement.seances.filter((s) => s.date <= fin), 4, new Date(fin + "T12:00")).find((x) => x.groupe === p.groupe)?.series || 0;
+    const t = `${fr(v, 1)} séries efficaces par semaine pour ce muscle, sur quatre semaines.`;
+    pour("volumeBas", v < FOURCHETTE_VOLUME[0] ? "pour" : "contre", t);
+    pour("volumeHaut", v > FOURCHETTE_VOLUME[1] ? "pour" : "contre", t);
+  }
+  const nuits = [], apports = [], stress = [];
+  for (let i = 1; i <= 14; i++) {
+    const j = journalMois?.[cleMoins(fin, i)]; if (!j) continue;
+    if (j.sommeilNuit != null) nuits.push(+j.sommeilNuit);
+    if (j.stressJour != null) stress.push(+j.stressJour);
+    const k = totauxJour(j).kcal; if (k > bmr(profil).valeur * 0.6) apports.push(k / objectifsDuJour(profil, j).maintenance);
+  }
+  if (nuits.length >= 5) { const m = moyenne(nuits), st = stress.length >= 5 ? moyenne(stress) : null;
+    pour("recuperation", m < 6.5 || st >= 4 ? "pour" : m >= 7 ? "contre" : "neutre", `${fr(m, 1)} h de sommeil en moyenne sur ${nuits.length} nuits${st != null ? `, stress à ${fr(st, 1)} sur 5` : ""}.`); }
+  else pour("recuperation", "neutre", "Moins de cinq nuits notées sur deux semaines.");
+  if (apports.length >= 7) { const m = moyenne(apports); pour("energie", m < 0.92 ? "pour" : m >= 0.98 ? "contre" : "neutre", `Tu manges environ ${fr(m * 100)} % de ta maintenance, sur ${apports.length} jours notés.`); }
+  else pour("energie", "neutre", "Moins de sept jours de repas complets sur deux semaines.");
+  if (recents.length >= 4) {
+    const ch = new Set(recents.map((q) => q.s.charge)), rp = recents.map((q) => q.s.reps), fige = ch.size === 1 && Math.max(...rp) - Math.min(...rp) <= 1;
+    pour("charge", fige ? "pour" : ch.size >= 3 ? "contre" : "neutre", fige ? `Toujours ${recents[0].s.charge ? `${fr(recents[0].s.charge, 1)} kg` : "le poids du corps"} et ${Math.min(...rp) === Math.max(...rp) ? rp[0] : `${Math.min(...rp)} à ${Math.max(...rp)}`} répétitions depuis six semaines.` : `${ch.size} charge${ch.size > 1 ? "s" : ""} différente${ch.size > 1 ? "s" : ""}, de ${Math.min(...rp)} à ${Math.max(...rp)} répétitions.`);
+  }
+  const ecarts = recents.slice(1).map((q, i) => q.x - recents[i].x);
+  if (ecarts.length >= 2) { const m = moyenne(ecarts); pour("regularite", m > 9 ? "pour" : "contre", `Un passage tous les ${fr(m)} jours en moyenne.`); }
+  pour("technique", "neutre", "L'application ne voit pas tes répétitions : toi seul peux vérifier.");
+  const tout = (entrainement.historiqueCharges?.[p.exId] || []);
+  if (tout.length) { const sem = Math.round(joursEntre(tout[0].d, fin) / 7); pour("programme", sem >= 16 ? "pour" : "contre", `Dans ton entraînement depuis ${sem} semaine${sem > 1 ? "s" : ""}.`); }
+  const ordre = { pour: 0, neutre: 1, contre: 2 };
+  return out.sort((a, b) => ordre[a.appui] - ordre[b.appui]);
+}
+
+const DUREE_TEST = 28;
+const testEnCours = (ent) => (ent.tests || []).find((t) => !t.fin) || null;
+function lancerTest(ent, p, hyp, le) {
+  if (testEnCours(ent)) return ent;
+  return { ...ent, tests: [...(ent.tests || []), { id: `${le}-${p.exId}-${hyp}`, exId: p.exId, hyp, debut: le, avant: { pct: (p.recent || p).pct, marge: (p.recent || p).marge } }] };
+}
+function bilanTest(test, historique, fin) {
+  const passes = joursEntre(test.debut, fin);
+  const { pts, unite } = serieAnalysee(historique, test.exId, fin, passes - 1);
+  const apres = etatDroite(ajusterDroite(pts)), observe = [];
+  if (test.avant.pct != null) observe.push(`Avant : ${signe(test.avant.pct, 1)} % toutes les 4 semaines, à ${fr(test.avant.marge, 1)} près.`);
+  observe.push(apres.pct == null ? `Depuis : ${pts.length} séance${pts.length > 1 ? "s" : ""} comparable${pts.length > 1 ? "s" : ""}.` : `Depuis : ${signe(apres.pct, 1)} %, à ${fr(apres.marge, 1)} près, sur ${pts.length} séances.`);
+  const base = { observe, passes, n: pts.length, unite, apres };
+  if (passes < DUREE_TEST) return { ...base, etat: "cours", hypothese: null, texte: `Encore ${DUREE_TEST - passes} jour${DUREE_TEST - passes > 1 ? "s" : ""}. Ne change rien d'autre, sinon le résultat ne voudra rien dire.` };
+  if (apres.pct == null) return { ...base, etat: "vide", hypothese: "Trop peu de séances depuis le début du test pour comparer.", texte: "Prolonge le test en faisant l'exercice, ou arrête-le." };
+  const ecart = apres.pct - (test.avant.pct ?? 0), marge = Math.sqrt(apres.marge ** 2 + (test.avant.marge ?? 0) ** 2);
+  if (ecart > marge && apres.pct > 0) return { ...base, etat: "mieux", hypothese: `Les résultats vont dans le sens de « ${HYPOTHESES[test.hyp].nom.toLowerCase()} ». Ce n'est pas une preuve : autre chose a pu changer en même temps.`, texte: "Garde ce changement." };
+  if (ecart < -marge) return { ...base, etat: "pire", hypothese: "La tendance est moins bonne qu'avant le test.", texte: "Reviens à ce que tu faisais, puis essaie une autre piste." };
+  return { ...base, etat: "pareil", hypothese: "Aucune différence mesurable. Cette piste n'explique sans doute pas tout, ou l'effet est trop petit pour être vu en quatre semaines.", texte: "Essaie une autre piste." };
+}
+const finirTest = (ent, id, garde, le) => ({ ...ent, tests: (ent.tests || []).map((t) => (t.id === id ? { ...t, fin: { date: le, garde } } : t)) });
+
+/* ----- Saisies suspectes : signalées, jamais corrigées à la place de la personne ----- */
+function saisiesSuspectes(historique) {
+  const out = [];
+  Object.entries(historique || {}).forEach(([exId, l]) => {
+    if (!exById(exId)) return;
+    const v = (l || []).map((x, i) => ({ x, i })).filter(({ x }) => !x.deload && !x.ignore && x.charge > 0 && x.reps > 0);
+    v.forEach(({ x, i }, k) => {
+      const autour = [v[k - 2], v[k - 1], v[k + 1], v[k + 2]].filter(Boolean).map((q) => maxEstime(q.x)).sort((a, b) => a - b);
+      if (autour.length < 3) return;
+      const mediane = autour.length % 2 ? autour[(autour.length - 1) / 2] : (autour[autour.length / 2 - 1] + autour[autour.length / 2]) / 2, r = maxEstime(x) / mediane;
+      if (r > 1.35 || r < 0.6) out.push({ exId, i, d: x.d, charge: x.charge, reps: x.reps, nom: exById(exId).nom, sens: r > 1 ? "haut" : "bas" });
+    });
+  });
+  return out;
+}
+const ecarterSaisie = (ent, exId, i, ignore) => ({ ...ent, historiqueCharges: { ...ent.historiqueCharges,
+  [exId]: ent.historiqueCharges[exId].map((x, k) => { if (k !== i) return x; const { ignore: _, ...reste } = x; return ignore ? { ...reste, ignore: true } : reste; }) } });
+
+/* ----- Habitudes : décrire, pas récompenser ----- */
+const lundiDe = (cle) => cleMoins(cle, (new Date(cle + "T12:00").getDay() + 6) % 7);
+function habitudes(entrainement, fin, prevu) {
+  const { seances = [], programme: prog } = entrainement, passees = seances.filter((s) => s.date <= fin);
+  if (!passees.length) return null;
+  const lundi = lundiDe(fin), premiere = passees.map((s) => s.date).sort()[0];
+  const joursDe = (l) => new Set(passees.filter((s) => lundiDe(s.date) === l).map((s) => s.date + (s.jourKey || ""))).size;
+  const semaines = Array.from({ length: 12 }, (_, i) => cleMoins(lundi, 7 * (11 - i))).map((l) => ({ lundi: l, n: joursDe(l), courante: l === lundi, avant: cleMoins(l, -6) < premiere }));
+  const pleines = semaines.filter((s) => !s.courante && !s.avant && s.lundi >= lundiDe(premiere)).slice(-8);
+  const rythme = pleines.length ? moyenne(pleines.map((s) => s.n)) : null;
+  const debut8 = cleMoins(lundi, 56), recentes = passees.filter((s) => s.date >= debut8);
+  const jours = [1, 2, 3, 4, 5, 6, 0].map((j) => ({ j, n: recentes.filter((s) => new Date(s.date + "T12:00").getDay() === j).length }));
+  // L'heure vient de l'enregistrement de la séance, seulement s'il a eu lieu le jour même.
+  const heures = recentes.map((s) => (s.id > 1e12 ? new Date(s.id) : null)).filter((d, i) => d && todayKey(d) === recentes[i].date).map((d) => d.getHours() + d.getMinutes() / 60).sort((a, b) => a - b);
+  const heure = heures.length >= 4 ? heures[Math.floor(heures.length / 2)] : null;
+  const compte = {}; recentes.forEach((s) => Object.keys(s.logs || {}).forEach((id) => { compte[id] = (compte[id] || 0) + 1; }));
+  const favoris = Object.entries(compte).filter(([id, n]) => n >= 2 && exById(id)).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([id, n]) => ({ exId: id, nom: exById(id).nom, n }));
+  const manquees = [], sautes = [];
+  if (prog && pleines.length >= 3) {
+    const depuis = pleines.slice(-6), parSeance = prog.seances.map((sc) => {
+      const siennes = recentes.filter((s) => s.nom === sc.nom && s.date >= depuis[0].lundi && s.date < lundi);
+      return { sc, siennes, n: new Set(siennes.map((s) => lundiDe(s.date))).size };
+    });
+    // Un programme changé en cours de route rendrait la comparaison fausse.
+    if (parSeance.filter((x) => x.n >= 2).length >= Math.min(2, parSeance.length)) parSeance.forEach(({ sc, siennes, n }) => {
+      if (n <= depuis.length / 2 && Math.max(...parSeance.map((x) => x.n)) > n + 1) manquees.push({ nom: sc.nom, n, sur: depuis.length });
+      if (siennes.length >= 3) sc.exos.forEach((e) => { const faits = siennes.filter((s) => s.logs?.[e.exId]?.length).length; if (faits > 0 && faits <= siennes.length / 3) sautes.push({ exId: e.exId, nom: exById(e.exId)?.nom, faits, sur: siennes.length }); });
+    });
+  }
+  const observe = [];
+  if (rythme != null) observe.push(`${fr(rythme, 1)} séance${rythme >= 2 ? "s" : ""} par semaine en moyenne sur ${pleines.length} semaine${pleines.length > 1 ? "s" : ""}${prevu ? `, pour ${prevu} prévues` : ""}.`);
+  if (heure != null) observe.push(`Tu termines tes séances le plus souvent vers ${Math.floor(heure)} h.`);
+  if (favoris.length) observe.push(`Exercices les plus faits : ${favoris.map((f) => f.nom.toLowerCase()).join(", ")}.`);
+  manquees.forEach((m) => observe.push(`« ${m.nom} » : faite ${m.n} semaine${m.n > 1 ? "s" : ""} sur ${m.sur}.`));
+  sautes.slice(0, 2).forEach((m) => observe.push(`${m.nom} : fait ${m.faits} fois sur ${m.sur} séances où il était prévu.`));
+  let hypothese = null, texte = "Il faut quatre semaines complètes pour parler d'habitude.", type = null;
+  if (pleines.length >= 4) {
+    if (prevu && rythme <= prevu - 1) { type = "frequence"; const cible = Math.max(2, Math.round(rythme)); hypothese = "Ton programme prévoit peut-être plus de séances que tes semaines n'en permettent.";
+      texte = `Un programme en ${cible} séances suivi en entier répartit mieux tes muscles qu'un programme en ${prevu} à trous. Tu peux aussi le garder tel quel.`; }
+    else if (manquees.length) { hypothese = `« ${manquees[0].nom} » tombe peut-être un jour qui t'arrange moins.`; texte = "Déplace-la, ou fais-la plus tôt dans la semaine. L'ordre des séances n'est pas figé."; }
+    else { hypothese = "Ton rythme colle à ce qui est prévu."; texte = "Rien à changer."; }
+  }
+  const glissantes = pleines.length >= 6 ? pleines.slice(3).map((_, i) => pleines.slice(i, i + 4).reduce((a, s) => a + s.n, 0)) : null;
+  return { semaines, rythme, jours, heure, favoris, manquees, sautes, observe, hypothese, texte, type, suite: glissantes && [Math.min(...glissantes), Math.max(...glissantes)] };
+}
+
+/* ----- Mensurations -----
+   Seuils volontairement larges : un mètre ruban posé un peu plus haut suffit à
+   changer le chiffre, même pour quelqu'un d'entraîné à mesurer. */
+const MESURES = [
+  { id: "taille", nom: "Taille", champ: "tourTaille", seuil: 2, ou: "Au niveau du nombril, ventre relâché, en fin d'expiration." },
+  { id: "bras", nom: "Bras", champ: "tourBras", seuil: 1, ou: "Au plus large, bras contracté, toujours le même côté." },
+  { id: "cuisse", nom: "Cuisse", champ: "tourCuisse", seuil: 1.5, ou: "À mi-hauteur entre l'aine et le genou, jambe relâchée." },
+  { id: "poitrine", nom: "Poitrine", seuil: 2, ou: "Au niveau des mamelons, en fin d'expiration." },
+  { id: "epaules", nom: "Épaules", seuil: 2, ou: "Au plus large, bras le long du corps." },
+  { id: "hanches", nom: "Hanches", seuil: 2, ou: "Au plus large des fessiers, pieds joints." },
+  { id: "mollet", nom: "Mollet", seuil: 1, ou: "Au plus large, debout, poids réparti sur les deux jambes." },
+];
+function noterMesures(profil, le, valeurs) {
+  const propres = Object.fromEntries(MESURES.map((m) => [m.id, parseFloat(valeurs[m.id])]).filter(([, v]) => v >= 10 && v <= 250));
+  if (!Object.keys(propres).length) return profil;
+  const l = profil.mesures || [], jour = { ...(l.find((x) => x.d === le) || {}), d: le, ...propres };
+  const actuels = Object.fromEntries(MESURES.filter((m) => m.champ && propres[m.id]).map((m) => [m.champ, propres[m.id]]));
+  return { ...profil, ...actuels, mesures: [...l.filter((x) => x.d !== le), jour].sort((a, b) => a.d.localeCompare(b.d)) };
+}
+/* L'ancien tour de taille était recopié à chaque pesée : seuls ses changements
+   sont de vraies mesures. */
+function historiqueMesure(id, profil, poidsHist) {
+  const l = (profil.mesures || []).filter((x) => x[id] > 0).map((x) => ({ d: x.d, v: x[id] }));
+  if (id !== "taille") return l;
+  const anciennes = [];
+  (poidsHist || []).forEach((x) => { if (x.taille > 0 && x.taille !== anciennes.at(-1)?.v && (!l.length || x.d < l[0].d)) anciennes.push({ d: x.d, v: +x.taille }); });
+  return [...anciennes, ...l];
+}
+function evolutionMesures(profil, poidsHist) {
+  return MESURES.map((m) => {
+    const l = historiqueMesure(m.id, profil, poidsHist), a = l[0], b = l.at(-1), delta = l.length > 1 ? b.v - a.v : null;
+    return { ...m, l, delta, etat: delta == null ? "seule" : Math.abs(delta) < m.seuil ? "stable" : delta > 0 ? "monte" : "baisse" };
+  }).filter((m) => m.l.length);
+}
+function pointMesures(profil, poidsHist) {
+  const ev = evolutionMesures(profil, poidsHist), observe = [], t = ev.find((m) => m.id === "taille");
+  ev.filter((m) => m.delta != null).forEach((m) => observe.push(`${m.nom} : ${signe(m.delta, 1) || "0"} cm depuis le ${dateFr(m.l[0].d)}${m.etat === "stable" ? ", dans la marge du mètre ruban" : ""}.`));
+  if (!observe.length) return { ev, observe, hypothese: null, texte: ev.length ? "Reprends les mêmes mesures dans deux à quatre semaines pour comparer." : "Note une première mesure pour avoir un point de départ." };
+  if (!t || t.delta == null) return { ev, observe, hypothese: null, texte: "Ajoute le tour de taille : c'est lui qui aide le plus à lire une variation de poids." };
+  const pes = (poidsHist || []).filter((x) => x.d >= t.l[0].d && x.d <= t.l.at(-1).d && x.poids > 0), dp = pes.length >= 2 ? pes.at(-1).poids - pes[0].poids : null;
+  if (dp == null) return { ev, observe, hypothese: null, texte: "Pèse-toi aussi les jours où tu te mesures : les deux se lisent ensemble." };
+  observe.push(`Poids : ${signe(dp, 1) || "0"} kg sur la même période.`);
+  const p = Math.abs(dp) < 1 ? "stable" : dp > 0 ? "monte" : "baisse", membre = ev.some((m) => ["bras", "cuisse", "poitrine", "epaules", "mollet"].includes(m.id) && m.etat === "monte");
+  const H = {
+    "stable baisse": "Compatible avec une recomposition : moins de graisse, sans perte de poids.", "baisse baisse": "Compatible avec une perte de graisse. Tes charges diront si le muscle est préservé.",
+    "monte stable": "Compatible avec une prise de bonne qualité, sans que ce soit une preuve de muscle gagné.", "monte monte": "Une partie du poids pris est probablement de la graisse, ou de l'eau et de la digestion si c'est récent.",
+    "baisse stable": "Le poids baisse sans que la taille suive encore. L'eau, le muscle ou une mesure prise différemment peuvent l'expliquer.", "stable monte": "La taille monte à poids stable. Vérifie d'abord la position du mètre ruban et refais la mesure.",
+    "monte baisse": "Compatible avec du muscle gagné et de la graisse perdue, mais c'est rare aussi net. Vérifie la mesure avant de conclure.",
+    "baisse monte": "Ces deux mesures se contredisent. Refais-les un matin, à jeun.", "stable stable": membre ? "Un membre grossit à poids et taille stables : encourageant, à confirmer à la prochaine mesure." : "Rien n'a bougé au-delà de la marge de mesure." };
+  return { ev, observe, hypothese: H[`${p} ${t.etat}`], texte: "Reprends les mêmes mesures dans deux à quatre semaines, le matin, au même endroit." };
+}
+
+/* ----- Ce que l'application a pour travailler ----- */
+function qualiteDonnees({ profil, poidsHist, journalMois, entrainement }, fin) {
+  const js = (n, f) => Array.from({ length: n }, (_, i) => journalMois[cleMoins(fin, i)]).filter((j) => j && f(j)).length;
+  const lim = cleMoins(fin, 27), der = (profil.mesures || []).at(-1);
+  return [
+    { id: "seances", nom: "Séances", n: entrainement.seances.filter((s) => s.date >= lim && s.date <= fin).length, sur: 4, detail: "sur 28 jours", sert: "Progression, plateaux et volume" },
+    { id: "pesees", nom: "Pesées", n: (poidsHist || []).filter((x) => x.d >= lim && x.d <= fin).length, sur: 6, detail: "sur 28 jours", sert: "Tendance et projection du poids, dépense réelle" },
+    { id: "repas", nom: "Jours de repas", n: js(14, (j) => totauxJour(j).kcal > 200), sur: 7, detail: "sur 14 jours", sert: "Bilan nutrition et pistes en cas de plateau" },
+    { id: "nuits", nom: "Nuits", n: js(14, (j) => j.sommeilNuit != null), sur: 5, detail: "sur 14 jours", sert: "Récupération et pistes en cas de plateau" },
+    { id: "mesures", nom: "Mensurations", n: (profil.mesures || []).length, sur: 2, detail: der ? `la dernière le ${dateFr(der.d)}` : "aucune encore", sert: "Lire une variation de poids" },
+  ].map((x) => ({ ...x, assez: x.n >= x.sur }));
+}
+
+/* ----- Photos -----
+   Une clé par date et par angle. Elles sont redimensionnées sur l'appareil, ce
+   qui retire aussi la position GPS, et ne partent nulle part. */
+const ANGLES = [{ v: "face", l: "Face" }, { v: "profil", l: "Profil" }, { v: "dos", l: "Dos" }];
+const lireClePhoto = (c) => { const m = /^photo:(\d{4}-\d{2}-\d{2}):(face|profil|dos)$/.exec(c); return m ? { cle: c, d: m[1], angle: m[2] } : null; };
+const reduirePhoto = (fichier, cote = 1280) => new Promise((ok, ko) => {
+  const url = URL.createObjectURL(fichier), im = new Image();
+  im.onload = () => {
+    const k = Math.min(1, cote / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement("canvas");
+    c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+    c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+    const img = c.toDataURL("image/jpeg", 0.82); img.length > 1000 ? ok(img) : ko(new Error("Image illisible"));
+  };
+  im.onerror = () => { URL.revokeObjectURL(url); ko(new Error("Image illisible")); };
+  im.src = url;
+});
+
+/* --------------------------------------------------------------------------
    MOTEUR D'ACTIONS
    Le coach ne se contente plus d'expliquer ce que l'utilisateur pourrait
    faire : il lui permet de le faire. Chaque action déclare ce qu'elle change,
@@ -4068,8 +4428,10 @@ const CONFIANCE = { faible: "faible", moyen: "moyen", eleve: "élevé" };
 function exercicesStagnants(historique) {
   const out = [];
   Object.entries(historique || {}).forEach(([exId, series]) => {
-    const h = (series || []).filter((x) => !x.deload).slice(-4);
+    const h = (series || []).filter((x) => !x.deload && !x.ignore).slice(-4);
     if (h.length < 4) return;
+    // Quatre séances ternes ne suffisent pas à contredire trois mois de progrès.
+    if (progressionExercice(historique, exId, h[3].d).etat === "progresse") return;
     const e1 = epley(h[0].charge, h[0].reps), e4 = epley(h[3].charge, h[3].reps);
     if (e4 <= e1 * 1.005) out.push({ exId, nom: exById(exId)?.nom || exId, depart: Math.round(e1), arrivee: Math.round(e4), seances: h.length });
   });
@@ -5637,13 +5999,354 @@ function Progres({ app }) {
   const [vue, setVue] = useState(app.sousEcran.current || "force");
   return (
     <div className="pb-6">
-      <TeteEcran titre="Progrès" value={vue} onChange={setVue} options={[{ v: "force", l: "Performances" }, { v: "corps", l: "Corps" }, { v: "recup", l: "Récupération" }, { v: "plan", l: "Recomposition" }]} />
+      <TeteEcran titre="Progrès" value={vue} onChange={setVue} options={[{ v: "force", l: "Performances" }, { v: "analyse", l: "Analyse" }, { v: "corps", l: "Corps" }, { v: "recup", l: "Récupération" }, { v: "plan", l: "Recomposition" }]} />
       {vue === "force" && <Progression app={app} />}
+      {vue === "analyse" && <Analyse app={app} />}
       {vue === "corps" && <Corps app={app} />}
       {vue === "recup" && <Recuperation app={app} />}
       {vue === "plan" && <div className="px-5 pt-5"><PlanRecomposition app={app} /></div>}
     </div>
   );
+}
+
+/* --------------------------------------------------------------------------
+   ÉCRAN — ANALYSE : ce que les séances disent, et avec quelle marge
+   -------------------------------------------------------------------------- */
+const encreEtat = (e) => C({ blanc: "gris" }[ETATS_PROGRES[e].couleur] || ETATS_PROGRES[e].couleur);
+const traitEtat = (e) => (ETATS_PROGRES[e].couleur === "blanc" ? THEME.gris2 : DISQUE[ETATS_PROGRES[e].couleur].fond);
+
+/* Une ligne par exercice : le point est la tendance, la barre sa marge. Si la
+   barre touche le trait du zéro, rien n'est encore démontré. */
+function FriseMarges({ lignes, onChoisir }) {
+  const large = Math.min(15, Math.max(3, ...lignes.filter((l) => l.pct != null).map((l) => Math.abs(l.pct) + Math.min(l.marge, 6))));
+  const x = (v) => 50 + (Math.max(-large, Math.min(large, v)) / large) * 48;
+  return (
+    <div>
+      <div className="grid grid-cols-3 mb-1" style={{ fontSize: 13, color: THEME.gris }}><span>recul</span><span className="text-center">0</span><span className="text-right">progrès</span></div>
+      {lignes.map((l) => {
+        const dedans = (
+          <>
+            <span className="flex items-baseline justify-between gap-3">
+              <span style={{ fontSize: 15, lineHeight: 1.25, fontWeight: 600 }}>{l.nom}</span>
+              <span style={{ fontSize: 14, color: encreEtat(l.etat), whiteSpace: "nowrap", fontWeight: 600 }}>{ETATS_PROGRES[l.etat].nom}</span>
+            </span>
+            <span className="relative block mt-2" style={{ height: 14 }}>
+              <span className="absolute left-0 right-0" style={{ top: 6, height: 2, background: THEME.surface2 }} />
+              <span className="absolute" style={{ left: "calc(50% - 1px)", top: 0, width: 2, height: 14, background: THEME.craie, opacity: .55 }} />
+              {l.pct != null && <>
+                <span className="absolute" style={{ left: `${x(l.pct - l.marge)}%`, width: `${Math.max(1, x(l.pct + l.marge) - x(l.pct - l.marge))}%`, top: 4, height: 6, borderRadius: 3, background: traitEtat(l.etat), opacity: .38 }} />
+                <span className="absolute" style={{ left: `calc(${x(l.pct)}% - 7px)`, top: 0, width: 14, height: 14, borderRadius: 7, background: traitEtat(l.etat), boxShadow: `0 0 0 2px ${THEME.noir}` }} />
+              </>}
+            </span>
+          </>
+        );
+        const dit = `${l.nom} : ${ETATS_PROGRES[l.etat].nom}${l.pct != null ? `, ${signe(l.pct, 1)} % sur 4 semaines, à ${fr(l.marge, 1)} près` : ""}`;
+        return onChoisir
+          ? <button key={l.exId} onClick={() => { haptic(6); onChoisir(l.exId); }} className="block w-full text-left py-2.5" aria-label={dit}>{dedans}</button>
+          : <div key={l.exId} className="py-2.5" role="img" aria-label={dit}>{dedans}</div>;
+      })}
+    </div>
+  );
+}
+
+function CourbeExercice({ p, projection }) {
+  const [vu, setVu] = useState(null);
+  const L = 340, H = 196, g = 40, b = 24, dX = projection ? 28 : 0, x0 = p.pts[0].x, x1 = dX;
+  const ys = [...p.pts.map((q) => q.y), ...(projection ? [projection.bas, projection.haut] : [])], lo = Math.min(...ys), hi = Math.max(...ys), pas = Math.max(1, (hi - lo) * 0.12);
+  const X = (x) => g + ((x - x0) / Math.max(1, x1 - x0)) * (L - g - 12), Y = (y) => 10 + (1 - (y - lo + pas) / (hi - lo + 2 * pas)) * (H - b - 10);
+  const fin = p.pts.at(-1).x, q = vu != null ? p.pts[vu] : p.pts.at(-1);
+  const viser = (e) => { const r = e.currentTarget.getBoundingClientRect(), px = ((e.clientX - r.left) / r.width) * L; let k = 0; p.pts.forEach((o, i) => { if (Math.abs(X(o.x) - px) < Math.abs(X(p.pts[k].x) - px)) k = i; }); setVu(k); };
+  const D = p.droite && p.etat !== "attente" ? p.droite : null;
+  return (
+    <div>
+      <div aria-live="polite" style={{ fontSize: 15 }}><strong>{fr(q.y, p.unite === "kg" ? 1 : 0)} {p.unite}</strong>{p.unite === "kg" ? " de maximum estimé" : ""} <span style={{ color: THEME.gris }}>le {dateFr(q.d)}{p.unite === "kg" ? `, avec ${fr(q.s.charge, 1)} kg × ${q.s.reps}` : ""}</span></div>
+      <svg viewBox={`0 0 ${L} ${H}`} className="w-full mt-2" style={{ touchAction: "pan-y", display: "block" }} onPointerDown={viser} onPointerMove={viser} role="img" aria-label={`${p.nom} : ${p.pts.length} séances`}>
+        {[lo, (lo + hi) / 2, hi].map((v, i) => <g key={i}><line x1={g} x2={L} y1={Y(v)} y2={Y(v)} stroke={THEME.rule} strokeWidth="1" /><text x={g - 7} y={Y(v) + 4} textAnchor="end" fontSize="12" fill={THEME.gris}>{fr(v)}</text></g>)}
+        {projection && D && <>
+          <polygon points={`${X(fin)},${Y(D.valeur(fin))} ${X(28)},${Y(projection.haut)} ${X(28)},${Y(projection.bas)}`} fill={DISQUE.bleu.fond} opacity=".18" />
+          <line x1={X(fin)} y1={Y(D.valeur(fin))} x2={X(28)} y2={Y(projection.milieu)} stroke={DISQUE.bleu.fond} strokeWidth="2" strokeDasharray="4 4" />
+        </>}
+        {D && <line x1={X(x0)} y1={Y(D.valeur(x0))} x2={X(fin)} y2={Y(D.valeur(fin))} stroke={traitEtat(p.etat)} strokeWidth="2.5" strokeLinecap="round" />}
+        {p.pts.map((o, i) => <circle key={o.d} cx={X(o.x)} cy={Y(o.y)} r={q === o ? 6 : 4.2} fill={THEME.craie} stroke={THEME.fonte} strokeWidth="2" />)}
+        <text x={X(x0)} y={H - 5} fontSize="12" fill={THEME.gris}>{dateFr(p.pts[0].d)}</text>
+        <text x={L - 2} y={H - 5} fontSize="12" textAnchor="end" fill={THEME.gris}>{projection ? "dans 4 semaines" : "aujourd'hui"}</text>
+      </svg>
+      <p style={{ fontSize: 13.5, color: THEME.gris, marginTop: 6 }}>Points : tes séances.{D ? " Trait plein : la tendance." : ""}{projection ? " Zone bleue : la projection et sa marge." : ""}</p>
+    </div>
+  );
+}
+
+function FicheProgression({ p, app, onFermer }) {
+  const { entrainement, setEntrainement } = app;
+  const auj = todayKey();
+  const projection = useMemo(() => (p.etat === "attente" ? null : projeter(p.pts)), [p]);
+  const bloque = ETATS_BLOQUES.includes(p.etat);
+  const pistes = useMemo(() => (bloque ? hypothesesPlateau(p, app, auj) : []), [p, bloque, app, auj]);
+  const [tout, setTout] = useState(false);
+  const cours = testEnCours(entrainement), visibles = pistes.filter((h) => h.appui !== "contre"), ecartees = pistes.filter((h) => h.appui === "contre");
+  const lignes = (entrainement.historiqueCharges[p.exId] || []).map((x, i) => ({ x, i })).reverse();
+  return (
+    <div className="space-y-7">
+      {p.pts.length > 0 && <CourbeExercice p={p} projection={projection} />}
+      <div style={{ fontSize: 15, lineHeight: 1.5 }}>
+        <div style={{ color: encreEtat(p.etat), fontWeight: 640 }}>{ETATS_PROGRES[p.etat].nom}</div>
+        <p>{phraseProgression(p)}</p>
+        {p.reprise && <p style={{ color: THEME.gris, marginTop: 6 }}>Calculé depuis ta reprise du {dateFr(p.reprise)} : une remontée après un arrêt ne se compare pas à ce qui précède.</p>}
+        {p.repsHautes && <p style={{ color: THEME.gris, marginTop: 6 }}>Au-delà de 12 répétitions, le maximum estimé est moins fiable. Fie-toi plutôt aux répétitions à charge égale.</p>}
+      </div>
+      {projection && (
+        <div style={{ fontSize: 15, lineHeight: 1.5 }}>
+          <Eyebrow>Si la tendance continue</Eyebrow>
+          <p>Dans quatre semaines, entre <strong>{fr(projection.bas)} et {fr(projection.haut)} {p.unite}</strong>{p.unite === "kg" ? " de maximum estimé" : ""}. C'est le prolongement de tes séances passées, pas une promesse{p.pct > 0 ? " : les progrès ralentissent avec le temps" : ""}.</p>
+          {projection.controle && <p style={{ color: THEME.gris, marginTop: 6 }}>Vérification : il y a quatre semaines, le même calcul annonçait entre {fr(projection.controle.bas)} et {fr(projection.controle.haut)} {p.unite}. Tu es à {fr(projection.controle.reel)}, {projection.controle.juste ? "dans la fourchette" : "en dehors : prends cette projection avec prudence"}.</p>}
+        </div>
+      )}
+      {bloque && (
+        <div>
+          <Eyebrow>Pistes à tester</Eyebrow>
+          <p style={{ fontSize: 15, color: THEME.gris, lineHeight: 1.5, marginBottom: 12 }}>Ce sont des hypothèses. Essaie-en une seule à la fois, quatre semaines, puis compare.</p>
+          <div className="space-y-3">
+            {(tout ? visibles : visibles.slice(0, 3)).map((h) => (
+              <div key={h.id} className="p-4" style={{ borderRadius: 16, background: h.appui === "pour" ? teinte("jaune") : THEME.surface }}>
+                <div style={{ fontSize: 16, fontWeight: 640 }}>{h.nom}</div>
+                <p style={{ fontSize: 14.5, color: THEME.gris, lineHeight: 1.45, marginTop: 3 }}>{h.observe}</p>
+                <p style={{ fontSize: 15, lineHeight: 1.45, marginTop: 8 }}>{h.test}</p>
+                {!cours && <div className="mt-3"><Btn small onClick={() => { haptic(16); setEntrainement(lancerTest(entrainement, p, h.id, auj)); onFermer(); }}>Tester 4 semaines</Btn></div>}
+              </div>
+            ))}
+          </div>
+          {cours && <p style={{ fontSize: 14.5, color: THEME.gris, marginTop: 10, lineHeight: 1.5 }}>Un test est déjà en cours sur {exById(cours.exId)?.nom.toLowerCase()}. Termine-le d'abord : deux changements à la fois brouillent la réponse.</p>}
+          {!tout && visibles.length > 3 && <button onClick={() => setTout(true)} className="fit-tap" style={{ fontSize: 15, fontWeight: 640 }}>Voir {visibles.length - 3} autre{visibles.length > 4 ? "s" : ""} piste{visibles.length > 4 ? "s" : ""}</button>}
+          {ecartees.length > 0 && <Pourquoi titre="Pistes que tes données n'appuient pas">{ecartees.map((h) => <p key={h.id} className="mb-2"><strong>{h.nom}.</strong> {h.observe}</p>)}</Pourquoi>}
+        </div>
+      )}
+      <div>
+        <Eyebrow>Tes séances</Eyebrow>
+        {lignes.slice(0, 20).map(({ x, i }) => (
+          <div key={i} className="flex items-center justify-between gap-3" style={{ minHeight: 46, fontSize: 15, opacity: x.ignore ? .6 : 1 }}>
+            <span style={{ color: THEME.gris, width: 50 }}>{dateFr(x.d)}</span>
+            <span className="flex-1 fit-data" style={{ textDecoration: x.ignore ? "line-through" : "none" }}>{x.charge > 0 ? `${fr(x.charge, 1)} kg × ` : ""}{x.reps}{x.charge > 0 ? "" : ` ${p.unite === "kg" ? "rép." : p.unite}`}{x.rpe ? `, RPE ${fr(x.rpe, 1)}` : ""}{x.deload ? " (décharge)" : ""}</span>
+            <button className="fit-tap" style={{ fontSize: 14, color: THEME.gris, minHeight: 44 }} aria-label={`${x.ignore ? "Reprendre" : "Écarter"} la séance du ${dateFr(x.d)}`}
+              onClick={() => { haptic(6); setEntrainement(ecarterSaisie(entrainement, p.exId, i, !x.ignore)); }}>{x.ignore ? "Reprendre" : "Écarter"}</button>
+          </div>
+        ))}
+        <p style={{ fontSize: 13.5, color: THEME.gris, lineHeight: 1.5, marginTop: 4 }}>Une séance écartée reste dans ton historique, mais ne compte plus dans l'analyse ni dans les records.</p>
+      </div>
+      <Preuves ids={["bruit1rm", "ralentit"]} />
+    </div>
+  );
+}
+
+function CarteTest({ app }) {
+  const { entrainement, setEntrainement } = app;
+  const auj = todayKey(), test = testEnCours(entrainement), passes = (entrainement.tests || []).filter((t) => t.fin);
+  const bilan = useMemo(() => (test ? bilanTest(test, entrainement.historiqueCharges, auj) : null), [test, entrainement.historiqueCharges, auj]);
+  const clore = (garde) => { haptic(12); setEntrainement(finirTest(entrainement, test.id, garde, auj)); };
+  if (!test && !passes.length) return null;
+  return (
+    <div>
+      {test && (
+        <Card accent={bilan.etat === "mieux" ? "vert" : "jaune"} style={{ padding: 18 }}>
+          <h2 className="fit-display" style={{ fontSize: 22, lineHeight: 1.1 }}>{bilan.etat === "cours" ? "Test en cours" : "Test terminé"}</h2>
+          <p style={{ fontSize: 15, lineHeight: 1.5, margin: "6px 0 12px" }}>{exById(test.exId)?.nom} : {HYPOTHESES[test.hyp].test}</p>
+          <div role="img" aria-label={`Jour ${Math.min(DUREE_TEST, bilan.passes)} sur ${DUREE_TEST}`} className="mb-4" style={{ height: 8, borderRadius: 4, background: THEME.surface }}><div style={{ height: 8, borderRadius: 4, width: `${Math.min(100, (bilan.passes / DUREE_TEST) * 100)}%`, background: THEME.craie }} /></div>
+          <Etages point={bilan} onDecider={["cours", "vide"].includes(bilan.etat) ? undefined : clore} oui="Garder le changement" non="Abandonner" />
+          {["cours", "vide"].includes(bilan.etat) && <div className="mt-3"><Btn small variant="ghost" onClick={() => clore(false)}>Arrêter le test</Btn></div>}
+        </Card>
+      )}
+      {passes.length > 0 && <Pourquoi titre={`${passes.length} test${passes.length > 1 ? "s" : ""} terminé${passes.length > 1 ? "s" : ""}`}>{[...passes].reverse().map((t) => <p key={t.id} className="mb-2">{exById(t.exId)?.nom}, {HYPOTHESES[t.hyp].nom.toLowerCase()} : {t.fin.garde ? "changement gardé" : "abandonné"} le {dateFr(t.fin.date)}.</p>)}</Pourquoi>}
+    </div>
+  );
+}
+
+function BlocHabitudes({ app }) {
+  const { entrainement, profil, aller } = app;
+  const auj = todayKey(), prevu = entrainement.programme?.frequence || null;
+  const h = useMemo(() => habitudes(entrainement, auj, prevu), [entrainement, auj, prevu]);
+  if (!h) return null;
+  const max = Math.max(prevu || 0, ...h.semaines.map((s) => s.n), 1), mj = Math.max(1, ...h.jours.map((j) => j.n));
+  return (
+    <div>
+      <Eyebrow>Ton rythme sur 12 semaines</Eyebrow>
+      <div className="relative flex items-end gap-1.5" style={{ height: 104 }} role="img" aria-label={`Séances par semaine : ${h.semaines.map((s) => s.n).join(", ")}`}>
+        {prevu && <span className="absolute left-0 right-0" style={{ bottom: (prevu / max) * 84, height: 2, background: THEME.craie, opacity: .55, zIndex: 1 }} />}
+        {h.semaines.map((s) => <span key={s.lundi} className="flex-1 flex justify-center fit-data" style={{ height: s.n ? (s.n / max) * 84 : 5, borderRadius: 5, paddingTop: s.n ? 3 : 0, fontSize: 13, fontWeight: 640, lineHeight: 1, color: s.n ? DISQUE.bleu.encre : "transparent", background: s.n ? DISQUE.bleu.fond : THEME.surface2, opacity: s.courante ? .6 : 1 }}>{s.n || ""}</span>)}
+      </div>
+      <div className="flex justify-between mt-2 mb-5" style={{ fontSize: 13, color: THEME.gris }}><span>{dateFr(h.semaines[0].lundi)}</span>{prevu && <span>trait : prévu</span>}<span>cette semaine</span></div>
+      <div className="flex gap-1.5 mb-5" role="img" aria-label={`Jours d'entraînement : ${h.jours.filter((j) => j.n).map((j) => `${JOURS_FR[j.j]} ${j.n}`).join(", ")}`}>
+        {h.jours.map((j) => <div key={j.j} className="flex-1 text-center"><div className="fit-data flex items-center justify-center" style={{ height: 40, borderRadius: 10, fontSize: 14, fontWeight: 640, background: j.n ? melange(THEME.surface2, DISQUE.bleu.fond, 0.12 + 0.4 * (j.n / mj)) : THEME.surface2, color: j.n ? THEME.craie : THEME.gris }}>{j.n || ""}</div><div style={{ fontSize: 13, color: THEME.gris, marginTop: 4 }}>{JOURS_FR[j.j][0]}</div></div>)}
+      </div>
+      <Etages point={h} />
+      {h.suite && <p style={{ fontSize: 15, lineHeight: 1.5, marginTop: 12 }}>À ce rythme, tu feras probablement {h.suite[0] === h.suite[1] ? `environ ${h.suite[0]}` : `entre ${h.suite[0]} et ${h.suite[1]}`} séances sur les quatre prochaines semaines, si rien ne change dans ton emploi du temps.</p>}
+      {h.type === "frequence" && <div className="mt-3"><Btn small variant="ghost" onClick={() => aller("objectifs")}>Changer le nombre de séances</Btn></div>}
+      <p style={{ fontSize: 13.5, color: THEME.gris, lineHeight: 1.5, marginTop: 12 }}>L'application regarde tes séances, pas le temps que tu passes dessus. Elle ne suit pas les écrans que tu ouvres.</p>
+    </div>
+  );
+}
+
+function BlocDonnees({ app, onOuvrir }) {
+  const { entrainement, setEntrainement, aller } = app, auj = todayKey();
+  const q = qualiteDonnees(app, auj), s = useMemo(() => saisiesSuspectes(entrainement.historiqueCharges), [entrainement.historiqueCharges]);
+  return (
+    <div>
+      <Eyebrow>Ce que l'analyse a pour travailler</Eyebrow>
+      {s.slice(0, 3).map((x) => (
+        <Card key={x.exId + x.i} accent="jaune" style={{ padding: 16, marginBottom: 12 }}>
+          <div style={{ fontSize: 16, fontWeight: 640 }}>Une saisie à vérifier</div>
+          <p style={{ fontSize: 15, lineHeight: 1.5, margin: "4px 0 10px" }}>{x.nom}, le {dateFr(x.d)} : {fr(x.charge, 1)} kg × {x.reps}. C'est bien plus {x.sens} que les séances autour. Faute de frappe, ou vraie séance ?</p>
+          <div className="flex gap-2 flex-wrap"><Btn small onClick={() => { haptic(12); setEntrainement(ecarterSaisie(entrainement, x.exId, x.i, true)); }}>Écarter de l'analyse</Btn><Btn small variant="ghost" onClick={() => onOuvrir(x.exId)}>Voir la courbe</Btn></div>
+        </Card>
+      ))}
+      {q.map((x) => (
+        <div key={x.id} className="flex items-center gap-3 py-2.5">
+          <span className="fit-data flex items-center justify-center shrink-0" style={{ width: 44, height: 44, borderRadius: 22, fontSize: 16, fontWeight: 680, background: x.assez ? DISQUE.vert.fond : THEME.surface2, color: x.assez ? DISQUE.vert.encre : THEME.craie }}>{x.n}</span>
+          <span className="flex-1" style={{ fontSize: 15, lineHeight: 1.35 }}><strong style={{ fontWeight: 640 }}>{x.nom}</strong> <span style={{ color: THEME.gris }}>{x.detail}</span><br /><span style={{ color: THEME.gris, fontSize: 14 }}>{x.sert}{x.assez ? "" : `. Il en faut ${x.sur}.`}</span></span>
+        </div>
+      ))}
+      <p style={{ fontSize: 14, color: THEME.gris, lineHeight: 1.5, margin: "8px 0 10px" }}>Tout est gardé et calculé sur cet appareil. Rien n'est envoyé pour cette analyse.</p>
+      <Btn small variant="ghost" onClick={() => aller("donnees")}>Sauvegarder ou exporter</Btn>
+    </div>
+  );
+}
+
+function Analyse({ app }) {
+  const { entrainement } = app, auj = todayKey();
+  const [vue, setVue] = useState("exos"), [ouvert, setOuvert] = useState(null), [tout, setTout] = useState(false);
+  const liste = useMemo(() => progressions(entrainement.historiqueCharges, auj), [entrainement.historiqueCharges, auj]);
+  const groupes = useMemo(() => progressionGroupes(liste), [liste]);
+  const n = (...e) => liste.filter((p) => e.includes(p.etat)).length, up = n("progresse"), bl = n(...ETATS_BLOQUES), juges = liste.filter((p) => p.etat !== "attente");
+  const p = ouvert && (liste.find((x) => x.exId === ouvert) || progressionExercice(entrainement.historiqueCharges, ouvert, auj));
+  const fermer = useCallback(() => setOuvert(null), []);
+  const lignes = vue === "exos" ? liste : groupes;
+  return (
+    <div className="px-5 pt-5 space-y-9">
+      <CarteTest app={app} />
+      <div>
+        {juges.length > 0
+          ? <h2 className="fit-display" style={{ fontSize: 27, lineHeight: 1.12 }}>{up ? `${up} exercice${up > 1 ? "s" : ""} progresse${up > 1 ? "nt" : ""} vraiment` : "Aucun progrès net pour l'instant"}{bl ? `, ${bl} ${bl > 1 ? "stagnent ou reculent" : "stagne ou recule"}` : ""}</h2>
+          : <h2 className="fit-display" style={{ fontSize: 27, lineHeight: 1.12 }}>Encore trop peu de séances</h2>}
+        <p style={{ fontSize: 15, color: THEME.gris, lineHeight: 1.5, margin: "8px 0 16px" }}>{juges.length ? "Le point est ta tendance en % sur quatre semaines, la barre sa marge d'erreur. Si elle touche le trait du milieu, rien n'est encore démontré." : "Il faut quatre séances d'un même exercice, sur deux semaines au moins, pour séparer un progrès d'un bon jour."}</p>
+        {groupes.length > 0 && <div className="mb-4"><Segmented value={vue} onChange={setVue} options={[{ v: "exos", l: "Par exercice" }, { v: "groupes", l: "Par muscle" }]} /></div>}
+        {lignes.length > 0 && <FriseMarges lignes={tout || vue !== "exos" ? lignes : lignes.slice(0, 8)} onChoisir={vue === "exos" ? setOuvert : undefined} />}
+        {vue === "exos" && !tout && lignes.length > 8 && <button onClick={() => setTout(true)} className="fit-tap" style={{ fontSize: 15, fontWeight: 640 }}>Voir les {lignes.length - 8} autres</button>}
+        {vue === "groupes" && <p style={{ fontSize: 14, color: THEME.gris, lineHeight: 1.5, marginTop: 8 }}>Moyenne des exercices qui ciblent d'abord ce muscle. Elle parle de force, pas de taille du muscle.</p>}
+        <Preuves ids={["bruit1rm", "ralentit"]} />
+      </div>
+      <BlocHabitudes app={app} />
+      <BlocDonnees app={app} onOuvrir={setOuvert} />
+      <Sheet open={!!p} onClose={fermer} titre={p?.nom || ""} plein>{p && <FicheProgression p={p} app={app} onFermer={fermer} />}</Sheet>
+    </div>
+  );
+}
+
+/* ----- Corps : projection du poids, mensurations, photos ----- */
+function ProjectionPoids({ poidsHist, objectif }) {
+  const auj = todayKey();
+  const r = useMemo(() => projeter((poidsHist || []).filter((x) => x.poids > 0 && x.d <= auj && joursEntre(x.d, auj) <= 42).map((x) => ({ x: -joursEntre(x.d, auj), y: +x.poids })), { plancher: 0.004, duree: 14 }), [poidsHist, auj]);
+  if (!r) return null;
+  return (
+    <div style={{ fontSize: 15, lineHeight: 1.5 }}>
+      <Eyebrow>Si la tendance continue</Eyebrow>
+      <p>Dans quatre semaines, ton poids serait entre <strong>{fr(r.bas, 1)} et {fr(r.haut, 1)} kg</strong>. La fourchette tient compte des variations d'eau, pas d'un changement d'alimentation.</p>
+      {r.controle && <p style={{ color: THEME.gris, marginTop: 6 }}>Vérification : il y a quatre semaines, le même calcul annonçait entre {fr(r.controle.bas, 1)} et {fr(r.controle.haut, 1)} kg. Tu es à {fr(r.controle.reel, 1)} kg, {r.controle.juste ? "dans la fourchette" : "en dehors : prends cette projection avec prudence"}.</p>}
+    </div>
+  );
+}
+
+function Mensurations({ app }) {
+  const { profil, setProfil, poidsHist } = app, auj = todayKey();
+  const [ouvert, setOuvert] = useState(false), [v, setV] = useState({});
+  const pt = useMemo(() => pointMesures(profil, poidsHist), [profil, poidsHist]);
+  const fermer = useCallback(() => setOuvert(false), []);
+  const ouvrir = () => { setV((profil.mesures || []).find((x) => x.d === auj) || {}); setOuvert(true); };
+  const compte = MESURES.filter((m) => parseFloat(v[m.id]) >= 10).length;
+  return (
+    <div>
+      <Eyebrow>Mensurations</Eyebrow>
+      {pt.ev.length > 0 && <div className="grid grid-cols-2 gap-x-4 gap-y-3 mb-5">{pt.ev.map((m) => (
+        <div key={m.id}><div style={{ fontSize: 14, color: THEME.gris }}>{m.nom}</div><div className="fit-display" style={{ fontSize: 26, lineHeight: 1.1 }}>{fr(m.l.at(-1).v, 1)} <span style={{ fontSize: 15 }}>cm</span></div>
+          <div style={{ fontSize: 14, color: THEME.gris }}>{m.delta == null ? `le ${dateFr(m.l[0].d)}` : m.etat === "stable" ? "stable" : `${signe(m.delta, 1)} cm depuis le ${dateFr(m.l[0].d)}`}</div></div>))}</div>}
+      <Etages point={pt} />
+      <div className="mt-4"><Btn full onClick={ouvrir}>Noter mes mensurations</Btn></div>
+      <Preuves ids={["ruban"]} />
+      <Sheet open={ouvert} onClose={fermer} titre="Mensurations du jour" plein>
+        <div className="space-y-5">
+          <p style={{ fontSize: 15, color: THEME.gris, lineHeight: 1.5 }}>Mesure le matin, deux fois au même endroit, et note la moyenne. Remplis seulement ce qui t'intéresse.</p>
+          {MESURES.map((m) => { const d = historiqueMesure(m.id, profil, poidsHist).at(-1); return <div key={m.id}><NumField label={m.nom} value={v[m.id]} onChange={(x) => setV({ ...v, [m.id]: x })} suffix="cm" placeholder={d ? `Dernière : ${fr(d.v, 1)}` : ""} /><p style={{ fontSize: 13.5, color: THEME.gris, marginTop: 4 }}>{m.ou}</p></div>; })}
+          <Btn full disabled={!compte} onClick={() => { haptic(14); setProfil(noterMesures(profil, auj, v)); setOuvert(false); }}>Enregistrer {compte > 1 ? `${compte} mesures` : "la mesure"}</Btn>
+        </div>
+      </Sheet>
+    </div>
+  );
+}
+
+function PhotosProgression() {
+  const [cles, setCles] = useState([]), [angle, setAngle] = useState("face"), [images, setImages] = useState({});
+  const [ajout, setAjout] = useState(null), [paire, setPaire] = useState([null, null]), [mode, setMode] = useState("cote"), [part, setPart] = useState(50), [sur, setSur] = useState(null), [erreur, setErreur] = useState(null);
+  const champ = useRef(null), auj = todayKey();
+  const relire = useCallback(async () => setCles(((await store.liste("photo:")) || []).map(lireClePhoto).filter(Boolean).sort((a, b) => a.d.localeCompare(b.d))), []);
+  useEffect(() => { relire(); }, [relire]);
+  const l = useMemo(() => cles.filter((c) => c.angle === angle), [cles, angle]);
+  const a = l.find((c) => c.d === paire[0]) || l[0], b = l.find((c) => c.d === paire[1]) || l.at(-1);
+  useEffect(() => {
+    let vivant = true;
+    // Seules les deux photos affichées sont en mémoire.
+    Promise.all([a, b].filter(Boolean).map(async (c) => [c.cle, await store.get(c.cle)])).then((r) => vivant && setImages(Object.fromEntries(r)));
+    return () => { vivant = false; };
+  }, [a?.cle, b?.cle, cles]);
+  const choisir = async (f) => { setErreur(null); try { setAjout({ img: await reduirePhoto(f), d: auj, pareil: null }); } catch (e) { setErreur("Cette image n'a pas pu être lue. Essaie avec une photo de ta pellicule."); } };
+  const garder = async () => {
+    const ok = await store.set(`photo:${ajout.d}:${angle}`, { img: ajout.img, d: ajout.d, angle, pareil: ajout.pareil });
+    if (!ok) { setErreur("L'appareil n'a plus de place : la photo sera perdue à la fermeture."); }
+    haptic(14); setAjout(null); setPaire([null, null]); relire();
+  };
+  const fermer = useCallback(() => setAjout(null), []);
+  const vue = (c, alt) => (images[c?.cle]?.img ? <img src={images[c.cle].img} alt={alt} className="w-full h-full" style={{ objectFit: "cover", display: "block" }} /> : null);
+  const deux = a && b && a.cle !== b.cle, differe = deux && [images[a.cle], images[b.cle]].some((x) => x?.pareil === false);
+  const existe = ajout && cles.some((c) => c.d === ajout.d && c.angle === angle);
+  const date = (c, i) => <select className="fit-input" aria-label={i ? "Photo d'arrivée" : "Photo de départ"} value={c.d} onChange={(e) => setPaire(i ? [a.d, e.target.value] : [e.target.value, b.d])}>{l.map((x) => <option key={x.cle} value={x.d}>{x.d.split("-").reverse().join("/")}</option>)}</select>;
+  return (
+    <div>
+      <Eyebrow>Photos</Eyebrow>
+      <p style={{ fontSize: 15, color: THEME.gris, lineHeight: 1.5, marginBottom: 12 }}>Facultatif. Elles restent sur cet appareil. L'application les met côte à côte, elle n'en tire aucun chiffre : une photo ne mesure ni le muscle ni la graisse.</p>
+      <Segmented value={angle} onChange={(x) => { setAngle(x); setPaire([null, null]); setSur(null); }} options={ANGLES} />
+      {a && (
+        <div className="mt-4">
+          {!deux && <div style={{ borderRadius: 16, overflow: "hidden", aspectRatio: "3 / 4", maxHeight: 440, margin: "0 auto", background: THEME.surface2 }}>{vue(a, `Photo de ${angle} du ${dateFr(a.d)}`)}</div>}
+          {deux && <>
+            <div className="grid grid-cols-2 gap-2 mb-3">{date(a, 0)}{date(b, 1)}</div>
+            {mode === "cote"
+              ? <div className="grid grid-cols-2 gap-1" style={{ borderRadius: 16, overflow: "hidden" }}>{[a, b].map((c) => <div key={c.cle} style={{ aspectRatio: "3 / 4", background: THEME.surface2 }}>{vue(c, `Photo de ${angle} du ${dateFr(c.d)}`)}</div>)}</div>
+              : <><div className="relative" style={{ borderRadius: 16, overflow: "hidden", aspectRatio: "3 / 4", background: THEME.surface2 }}><div className="absolute inset-0">{vue(b, `Photo du ${dateFr(b.d)}`)}</div><div className="absolute inset-0" style={{ clipPath: `inset(0 ${100 - part}% 0 0)` }}>{vue(a, `Photo du ${dateFr(a.d)}`)}</div><span className="absolute top-0 bottom-0" style={{ left: `calc(${part}% - 1.5px)`, width: 3, background: "#fff" }} /></div>
+                <input type="range" min="0" max="100" value={part} onChange={(e) => setPart(+e.target.value)} aria-label="Faire glisser entre les deux photos" className="w-full" style={{ height: 44, accentColor: THEME.craie }} /></>}
+            <div className="mt-3"><Segmented value={mode} onChange={setMode} options={[{ v: "cote", l: "Côte à côte" }, { v: "dessus", l: "Superposées" }]} /></div>
+            {differe && <p style={{ fontSize: 14.5, color: THEME.jaune, lineHeight: 1.5, marginTop: 10 }}>L'une des deux a été prise dans d'autres conditions : une partie de la différence vient de la lumière ou de la pose.</p>}
+          </>}
+          <div className="flex gap-2 flex-wrap mt-3">{(deux ? [a, b] : [a]).map((c) => <Btn key={c.cle} small variant={sur === c.cle ? "danger" : "ghost"} icon={Trash2} onClick={async () => { if (sur !== c.cle) return setSur(c.cle); await store.del(c.cle); setSur(null); setPaire([null, null]); relire(); }}>{sur === c.cle ? "Confirmer la suppression" : `Supprimer ${dateFr(c.d)}`}</Btn>)}</div>
+        </div>
+      )}
+      {erreur && <p role="alert" style={{ fontSize: 14.5, color: THEME.rouge, marginTop: 10 }}>{erreur}</p>}
+      <div className="mt-4"><Btn full variant="ghost" icon={Plus} onClick={() => champ.current?.click()}>Ajouter une photo de {angle}</Btn></div>
+      <input ref={champ} type="file" accept="image/*" style={{ display: "none" }} aria-label="Choisir une photo" onChange={(e) => { const f = e.target.files?.[0]; if (f) choisir(f); e.target.value = ""; }} />
+      <Pourquoi titre="Réussir une photo comparable"><p>Même pièce et même lumière, le matin. Téléphone posé à hauteur du nombril, à deux mètres. Même tenue, pose relâchée. Une photo par mois suffit : à l'œil, rien ne se voit d'une semaine à l'autre.</p></Pourquoi>
+      <Sheet open={!!ajout} onClose={fermer} titre={`Photo de ${angle}`} plein>
+        {ajout && <div className="space-y-5">
+          <img src={ajout.img} alt="Aperçu de la photo choisie" style={{ maxHeight: 300, margin: "0 auto", borderRadius: 14, display: "block" }} />
+          <label className="block"><div className="fit-eyebrow mb-1.5">Prise le</div><input type="date" className="fit-input" max={auj} value={ajout.d} onChange={(e) => e.target.value && e.target.value <= auj && setAjout({ ...ajout, d: e.target.value })} /></label>
+          {l.length > 0 && <div><div className="fit-eyebrow mb-1.5">Mêmes lumière, distance et pose que les autres ?</div><Segmented value={ajout.pareil} onChange={(x) => setAjout({ ...ajout, pareil: x })} options={[{ v: true, l: "Oui" }, { v: false, l: "Non" }]} /></div>}
+          {existe && <p style={{ fontSize: 14.5, color: THEME.jaune }}>Tu as déjà une photo de {angle} à cette date. Elle sera remplacée.</p>}
+          <Btn full onClick={garder}>{existe ? "Remplacer la photo" : "Garder la photo"}</Btn>
+        </div>}
+      </Sheet>
+    </div>
+  );
+}
+
+/* Quand la personne a signalé un rapport difficile à l'alimentation, on ne lui
+   propose plus de se mesurer ni de se photographier. */
+function SuiviCorps({ app }) {
+  if ((app.profil.signal?.ids || []).includes("alimentation")) return <p style={{ fontSize: 15, color: THEME.gris, lineHeight: 1.5 }}>Mensurations, photos et projection du poids sont masquées, parce que tu as signalé un rapport difficile à l'alimentation ou au corps. Rien n'est effacé. Elles reviennent quand tu retires ce signe dans Récupération.</p>;
+  return <><ProjectionPoids poidsHist={app.poidsHist} /><Mensurations app={app} /><PhotosProgression /></>;
 }
 
 function usePesee({ profil, setProfil, poidsHist, setPoidsHist, dateKey }) {
@@ -5706,7 +6409,7 @@ function Corps({ app }) {
           <p style={{ fontSize: 14, color: THEME.gris, marginTop: 8, lineHeight: 1.5 }}>Regarde la moyenne plutôt qu'un jour isolé : le poids et les totaux varient avec l'eau, la digestion et le sel.</p>
         </div>
       )}
-      <Btn full variant="ghost" onClick={() => aller("profil")}>Mettre à jour mes mensurations</Btn>
+      <SuiviCorps app={app} />
     </div>
   );
 }
@@ -5879,17 +6582,18 @@ function BoucleAjustement({ poidsHist, obj, profil, reel, aller }) {
   const ajust = trop ? -200 : pas ? +200 : 0;
   // Indicateur de qualité : en sèche, environ un centimètre de tour de taille
   // pour trois cents grammes perdus signale que la perte vient bien du gras.
-  const tailles = poidsHist.filter((x) => x.taille);
+  // Seules de vraies mesures comptent, pas la valeur du profil recopiée à chaque pesée.
+  const tailles = historiqueMesure("taille", profil, poidsHist).filter((x) => x.d >= pts[0].d).map((x) => ({ d: x.d, taille: x.v }));
   let qualite = null;
   if (tailles.length >= 2 && Math.abs(delta) >= 0.5) {
     const dTaille = tailles[tailles.length - 1].taille - tailles[0].taille;
     const attendu = (delta / 0.3) * 1;
     if (delta < 0) qualite = dTaille <= attendu * 0.6
-      ? { ok: true, t: `Tour de taille en baisse de ${Math.abs(Math.round(dTaille * 10) / 10)} cm pour ${Math.abs(Math.round(delta * 10) / 10)} kg perdus : la perte vient bien du gras.` }
+      ? { ok: true, t: `Tour de taille en baisse de ${Math.abs(Math.round(dTaille * 10) / 10)} cm pour ${Math.abs(Math.round(delta * 10) / 10)} kg perdus : c'est compatible avec une perte de graisse.` }
       : { ok: false, t: `Le poids baisse de ${Math.abs(Math.round(delta * 10) / 10)} kg mais le tour de taille suit peu. Un repère utile : environ un centimètre pour trois cents grammes. Si l'écart persiste, monte les protéines et garde les charges lourdes — c'est la charge qui préserve le muscle, pas le cardio.` };
     else qualite = dTaille >= 2 && delta > 0
       ? { ok: false, t: `Le tour de taille monte de ${Math.round(dTaille * 10) / 10} cm en même temps que le poids : le surplus est trop élevé. Réduis-le de 150 à 200 kcal.` }
-      : { ok: true, t: "Le poids monte sans que le tour de taille suive : la prise est de bonne qualité." };
+      : { ok: true, t: "Le poids monte sans que le tour de taille suive : c'est compatible avec une prise de bonne qualité." };
   }
   return (
     <Card accent={dans ? "vert" : "jaune"} style={{ padding: 14, marginTop: 10 }}>
@@ -10198,6 +10902,8 @@ function Sauvegarde({ app }) {
   const derniere = reglages.derniereSauvegarde ? new Date(reglages.derniereSauvegarde) : null;
   const jours = derniere ? Math.floor((Date.now() - derniere.getTime()) / 86400000) : null;
   const vieille = jours == null || jours > 30;
+  const [avecPhotos, setAvecPhotos] = useState(false), [nbPhotos, setNbPhotos] = useState(0);
+  useEffect(() => { store.liste("photo:").then((l) => setNbPhotos((l || []).filter(lireClePhoto).length)); }, []);
   return (
     <Card accent={vieille ? "jaune" : "vert"} style={{ padding: 14 }}>
       <div className="fit-eyebrow mb-2">Sauvegarde</div>
@@ -10208,12 +10914,18 @@ function Sauvegarde({ app }) {
         {vieille && " Tes données vivent uniquement sur cet appareil : un téléphone perdu, un cache purgé par iOS, et tout disparaît. Le fichier se range où tu veux et se relit d'un tap."}
       </div>
       <div className="flex gap-2 mt-3">
-        <Btn small full onClick={sauvegarder} icon={Download}>Sauvegarder</Btn>
+        <Btn small full onClick={() => sauvegarder(avecPhotos)} icon={Download}>Sauvegarder</Btn>
         <Btn small full variant="ghost" onClick={() => fichierRef.current?.click()} icon={RotateCcw}>Restaurer</Btn>
       </div>
       <input ref={fichierRef} type="file" accept="application/json,.json" style={{ display: "none" }}
         aria-label="Choisir un fichier de sauvegarde"
         onChange={(e) => { const f = e.target.files?.[0]; if (f) restaurer(f); e.target.value = ""; }} />
+      {nbPhotos > 0 && (
+        <label className="flex items-center gap-3 mt-3" style={{ fontSize: 14.5, lineHeight: 1.4, minHeight: 44 }}>
+          <input type="checkbox" checked={avecPhotos} onChange={(e) => setAvecPhotos(e.target.checked)} style={{ width: 22, height: 22, accentColor: THEME.craie }} />
+          <span>Inclure {nbPhotos > 1 ? `mes ${nbPhotos} photos` : "ma photo"} de progression. {avecPhotos ? "Toute personne qui a le fichier pourra les voir." : "Sans cette case, les photos ne sont pas dans le fichier."}</span>
+        </label>
+      )}
       {restauration && (
         <div className="fit-data mt-3" style={{ fontSize: 13, color: restauration.ok ? THEME.vert : THEME.rouge, lineHeight: 1.5 }}>
           {restauration.ok
@@ -10222,7 +10934,7 @@ function Sauvegarde({ app }) {
         </div>
       )}
       <div style={{ fontSize: 13, color: THEME.gris2, marginTop: 10, lineHeight: 1.5 }}>
-        La sauvegarde contient tout : profil, journal, séances, programme, plan, réglages. Elle porte son numéro de schéma et sera migrée automatiquement si tu la rouvres après une mise à jour.
+        La sauvegarde contient profil, journal, séances, programme, plan, réglages. Elle porte son numéro de schéma et sera migrée automatiquement si tu la rouvres après une mise à jour.
       </div>
     </Card>
   );
@@ -10366,7 +11078,7 @@ const TABS = [
    raccourcis (« courses », par exemple) continuent de mener au bon endroit. */
 const ADRESSES = {
   courses: ["nutrition", "courses"], semainier: ["nutrition", "semaine"], muscles: ["entrainement", "muscles"],
-  exercices: ["entrainement", "exos"], corps: ["progres", "corps"], recuperation: ["progres", "recup"], bilan: ["nutrition", "bilan"], plan: ["progres", "plan"],
+  exercices: ["entrainement", "exos"], corps: ["progres", "corps"], recuperation: ["progres", "recup"], bilan: ["nutrition", "bilan"], analyse: ["progres", "analyse"], objectifs: ["profil", "objectifs"], plan: ["progres", "plan"],
   science: ["coach", "science"], glossaire: ["coach", "glossaire"], installation: ["profil", "appareil"], donnees: ["profil", "donnees"],
 };
 const adresseDe = (cible) => ADRESSES[cible] || [ECRANS[cible] ? cible : "dashboard", null];
@@ -10558,8 +11270,8 @@ function Application() {
   // leur partition trimestrielle, ce qui divise par cinquante le volume
   // sérialisé entre deux séries après plusieurs années d'usage.
   const entrainementLeger = useMemo(
-    () => ({ programme: entrainement.programme, historiqueCharges: entrainement.historiqueCharges, ...(entrainement.cycle ? { cycle: entrainement.cycle } : {}), partitionne: true }),
-    [entrainement.programme, entrainement.historiqueCharges, entrainement.cycle]);
+    () => ({ programme: entrainement.programme, historiqueCharges: entrainement.historiqueCharges, ...(entrainement.cycle ? { cycle: entrainement.cycle } : {}), ...(entrainement.tests ? { tests: entrainement.tests } : {}), partitionne: true }),
+    [entrainement.programme, entrainement.historiqueCharges, entrainement.cycle, entrainement.tests]);
   useSave("entrainement", entrainementLeger, [entrainementLeger, pret]);
 
   /* Chaque trimestre dont le contenu a changé est réécrit, quelle que soit la
@@ -10631,8 +11343,8 @@ function Application() {
   /* Sauvegarde intégrale : toutes les clés, y compris les partitions, avec le
      numéro de schéma. C'est le seul filet contre un téléphone perdu ou un cache
      purgé par iOS — l'export partiel ne suffisait pas. */
-  const sauvegarder = useCallback(async () => {
-    const cles = [...new Set(["profil", "entrainement", "cuisine", "chat", "reglages", ...(await store.liste(""))])];
+  const sauvegarder = useCallback(async (avecPhotos) => {
+    const cles = [...new Set(["profil", "entrainement", "cuisine", "chat", "reglages", ...(await store.liste(""))])].filter((c) => avecPhotos === true || !String(c).startsWith("photo:"));
     const data = {};
     for (const c of cles) { const v = await store.get(c); if (v != null) data[c] = v; }
     const paquet = { application: "wonna-grow-up", schema: SCHEMA, le: new Date().toISOString(), data };
@@ -10678,7 +11390,7 @@ function Application() {
     await Promise.all([store.del("profil"), store.del("entrainement"), store.del("cuisine"), store.del("chat"), store.del("reglages"), store.del(`journal:${mois}`)]);
     // Les autres mois, les séances archivées et le brouillon font partie de « tout ».
     const reste = (await store.liste("")) || [];
-    await Promise.all(reste.filter((c) => /^(journal:|seances:|seance-brouillon$)/.test(c)).map((c) => store.del(c)));
+    await Promise.all(reste.filter((c) => /^(journal:|seances:|photo:|seance-brouillon$)/.test(c)).map((c) => store.del(c)));
     brouillon.current = null; trimestresEcrits.current = new Map();
     setProfil(PROFIL_DEFAUT); setPoidsHist([]); setJournalMois({});
     setEntrainement({ programme: null, seances: [], historiqueCharges: {} });
