@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node tests/calculs.mjs && node tests/equipe.mjs && node tests/sauvegardes.mjs"
+    "test": "node tests/calculs.mjs && node tests/equipe.mjs && node tests/sauvegardes.mjs && node tests/schemas3d.mjs"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^6.0.1",
