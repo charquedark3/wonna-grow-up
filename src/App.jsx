@@ -1981,7 +1981,7 @@ const COMPLEMENTS = [
   { nom: "Créatine monohydrate", preuve: "solide", couleur: "vert", dose: "3 à 5 g par jour, à n'importe quel moment",
     quoi: "Le complément le mieux documenté de toute la nutrition sportive, et de loin. Il augmente les stocks de phosphocréatine, donc le nombre de répétitions disponibles sur les efforts courts et intenses.",
     verdict: "Utile. C'est celui à prendre si tu n'en prends qu'un.",
-    reserve: "Pas de phase de charge nécessaire. La prise de poids initiale d'un à deux kilos est de l'eau intramusculaire, pas du gras." },
+    reserve: "Pas de phase de charge nécessaire. La prise de poids initiale d'un à deux kilos est de l'eau intramusculaire, pas du gras.", inter: "Maladie rénale ou traitement qui touche les reins : avis médical d'abord." },
   { nom: "Protéine en poudre", preuve: "solide", couleur: "vert", dose: "Selon ce qui manque pour atteindre ta cible",
     quoi: "Un aliment pratique, pas un produit magique. Sa seule fonction est de t'aider à atteindre ton total protéique quotidien.",
     verdict: "Utile si tu n'atteins pas ta cible autrement. Inutile si tu y arrives avec des aliments solides.",
@@ -1989,15 +1989,31 @@ const COMPLEMENTS = [
   { nom: "Caféine", preuve: "solide", couleur: "vert", dose: "3 à 6 mg par kg, 45 à 60 minutes avant",
     quoi: "Améliore réellement la performance en force et en endurance, et réduit la perception de l'effort.",
     verdict: "Utile, avec des limites nettes.",
-    reserve: "Demi-vie d'environ cinq heures : une prise après 16 h dégrade la profondeur du sommeil, ce qui coûte plus que le gain de séance. La tolérance s'installe en quelques semaines." },
+    reserve: "Demi-vie d'environ cinq heures : une prise après 16 h dégrade la profondeur du sommeil, ce qui coûte plus que le gain de séance. La tolérance s'installe en quelques semaines.", inter: "Trouble du rythme cardiaque, anxiété, grossesse ou stimulants : évite ou demande un avis. Compte aussi le café et les boissons énergisantes." },
   { nom: "Oméga-3 EPA et DHA", preuve: "probable", couleur: "jaune", dose: "1 à 2 g d'EPA et DHA combinés",
     quoi: "Bénéfices établis sur l'inflammation et la santé cardiovasculaire, probables sur la récupération.",
     verdict: "Utile, surtout si tu manges peu de poisson gras.",
-    reserve: "Au-delà de 3 g par jour, l'intérêt supplémentaire n'est pas démontré et le risque de saignement augmente." },
+    reserve: "Au-delà de 3 g par jour, l'intérêt supplémentaire n'est pas démontré et le risque de saignement augmente.", inter: "Anticoagulants ou opération prévue : avis médical d'abord." },
   { nom: "Vitamine D", preuve: "probable", couleur: "jaune", dose: "Selon dosage sanguin, souvent 1000 à 2000 UI en hiver",
     quoi: "Le déficit est très fréquent en France d'octobre à avril. Corriger un déficit réel améliore la fonction musculaire et osseuse.",
     verdict: "Utile en cas de déficit avéré, inutile sinon.",
     reserve: "Liposoluble donc cumulative : un surdosage prolongé est toxique. Fais doser avant." },
+  { nom: "Bêta-alanine", preuve: "probable", couleur: "jaune", dose: "4 à 6 g par jour, en prises de 2 g ou moins",
+    quoi: "Augmente la carnosine du muscle, qui aide à tenir les efforts d'environ une à quatre minutes.",
+    verdict: "Facultative. Utile pour des séries longues ou des circuits, sans effet établi sur la force.",
+    reserve: "Provoque souvent des picotements, sans danger démontré. Il faut au moins deux à quatre semaines de prise quotidienne." },
+  { nom: "Citrulline malate", preuve: "debat", couleur: "jaune", dose: "6 à 8 g, 40 à 60 minutes avant la séance",
+    quoi: "Précurseur de l'arginine, vendue pour la congestion et l'endurance musculaire.",
+    verdict: "Facultative. Quelques répétitions de plus en moyenne, avec des résultats très variables.",
+    reserve: "Aucun gain de muscle démontré.", inter: "Traitement pour la tension ou les troubles de l'érection : demande d'abord à ton médecin ou à ton pharmacien." },
+  { nom: "Électrolytes", preuve: "probable", couleur: "jaune", dose: "Selon la durée et la chaleur",
+    quoi: "Sodium surtout, perdu dans la sueur.",
+    verdict: "Utiles sur les efforts longs ou par forte chaleur. Inutiles pour une séance de musculation ordinaire avec des repas normaux.",
+    reserve: "Boire de très grandes quantités d'eau pure pendant un effort long est dangereux.", inter: "Hypertension, maladie du cœur ou des reins : avis médical avant tout apport de sel ou de potassium." },
+  { nom: "Vitamines et minéraux", preuve: "debat", couleur: "rouge", dose: "—",
+    quoi: "Multivitamines, magnésium, zinc, fer pris sans bilan.",
+    verdict: "Une alimentation variée suffit le plus souvent. Utile seulement pour corriger un manque avéré, ou en régime végétalien pour la vitamine B12.",
+    reserve: "Le fer ne se prend jamais sans prise de sang : l'excès est toxique.", inter: "Fer, calcium, zinc et magnésium peuvent bloquer l'absorption de certains médicaments. Demande à ton pharmacien." },
   { nom: "BCAA", preuve: "debat", couleur: "rouge", dose: "—",
     quoi: "Trois acides aminés isolés sur les vingt nécessaires à la synthèse protéique.",
     verdict: "Inutile dès lors que l'apport protéique quotidien est atteint. Les travaux récents montrent que des acides aminés incomplets ne soutiennent pas la synthèse musculaire.",
@@ -2256,7 +2272,9 @@ function calculBesoins(p, ctx = {}) {
   const neatBase = b.valeur * 0.1; // thermogenèse alimentaire + activité résiduelle
   const kPas = kcalPas(pas, p.poids);
   const kSeance = ctx.seance !== undefined ? kcalSeance(p, ctx.seance) : Math.round((p.frequence * kcalSeance(p, "muscu")) / 7);
-  const maintenance = Math.round(b.valeur + neatBase + metier.kcal + kPas + kSeance);
+  // Correction tirée du journal et des pesées, seulement si elle a été acceptée.
+  const correction = p.calibrage?.kcal || 0;
+  const maintenance = Math.round(b.valeur + neatBase + metier.kcal + kPas + kSeance + correction);
 
   const obj = OBJECTIFS_NUTRI[p.objNutrition] || OBJECTIFS_NUTRI.maintien;
   const mult = VITESSES[p.vitesse] ?? 1;
@@ -2288,7 +2306,7 @@ function calculBesoins(p, ctx = {}) {
 
   return {
     bmr: Math.round(b.valeur), methodeBmr: b.methode, pourquoiBmr: b.pourquoi,
-    neat: Math.round(neatBase), metier: metier.kcal, kPas, kSeance, pas,
+    neat: Math.round(neatBase), metier: metier.kcal, kPas, kSeance, pas, correction,
     maintenance, cible, ecart: Math.round(ecartBrut), alerte,
     prot, lip, gluc, gProtKg: gProtKg.toFixed(1),
     obj,
@@ -2548,6 +2566,20 @@ const POLE_SCIENTIFIQUE = [
   { id: "09", nom: "Méthodologie", mission: "Vérifie la taille des échantillons, les biais et ce qu'une étude permet vraiment de conclure.", limite: "Bloque toute règle fondée sur une étude isolée présentée comme une vérité." },
   { id: "10", nom: "Substances ergogènes", mission: "Preuves, doses étudiées et risques des compléments.", limite: "Information et prévention seulement : aucun protocole de dopage." },
   { id: "11", nom: "Composition corporelle", mission: "Distingue une tendance réelle d'une fluctuation d'eau ou d'une erreur de mesure.", limite: "Une variation de poids n'est pas une variation de muscle." },
+  { id: "21", nom: "Direction nutrition", mission: "Fixe les méthodes de calcul et les planchers de sécurité des apports.", limite: "Ne descend jamais sous le plancher calorique, même sur demande." },
+  { id: "22", nom: "Métabolisme énergétique", mission: "Compare la dépense calculée à celle que ton poids et ton journal laissent deviner.", limite: "Une formule estime. Une correction garde toujours sa marge d'erreur." },
+  { id: "23", nom: "Macronutriments", mission: "Répartit protéines, glucides et lipides selon l'objectif et l'entraînement du jour.", limite: "Donne des repères, pas des quantités universelles." },
+  { id: "24", nom: "Micronutrition", mission: "Repère les vitamines et minéraux qui semblent bas dans le journal.", limite: "Seule une prise de sang permet de conclure à une carence." },
+  { id: "25", nom: "Phases de composition", mission: "Cadre la prise de masse, la perte de gras et la recomposition.", limite: "Écarte les vitesses trop agressives." },
+  { id: "26", nom: "Création de repas", mission: "Transforme ce qu'il reste à manger en repas réels, avec des quantités ajustées.", limite: "Un repas réaliste passe avant un compte parfait." },
+  { id: "27", nom: "Compléments", mission: "Preuves, limites, risques et interactions de chaque complément.", limite: "N'encourage jamais une prise systématique." },
+  { id: "28", nom: "Suivi nutritionnel", mission: "Cherche les écarts qui se répètent sur deux semaines.", limite: "Une journée isolée ne prouve rien et ne se rattrape pas." },
+  { id: "29", nom: "Direction récupération", mission: "Croise sommeil, stress, douleur et entraînement sur sept jours.", limite: "Un seul signal ne suffit pas à changer le programme." },
+  { id: "30", nom: "Sommeil et rythmes", mission: "Suit la durée et la régularité des nuits.", limite: "Le temps au lit n'est pas du sommeil mesuré, et une montre se trompe sur les phases." },
+  { id: "31", nom: "Prévention des blessures", mission: "Signale les hausses brutales et les gênes qui durent.", limite: "Aucun calcul ne prédit une blessure." },
+  { id: "32", nom: "Récupération musculaire", mission: "Donne un repère de temps avant de resolliciter un muscle.", limite: "Ne mesure pas l'état réel du muscle." },
+  { id: "33", nom: "Santé et orientation", mission: "Reconnaît les signes qui demandent un avis médical et suspend la séance.", limite: "Ne pose aucun diagnostic et ne remplace aucun professionnel." },
+  { id: "34", nom: "Stress et charge de vie", mission: "Tient compte des semaines chargées en dehors de la salle.", limite: "Une seule journée stressante ne change rien." },
 ];
 
 const PUBLICATIONS = {
@@ -2580,6 +2612,15 @@ const PUBLICATIONS = {
   attarieh: { ref: "Attarieh et al., 2025, Eur J Sport Sci", type: "Essai intra-individuel, 15 jeunes hommes, 10 semaines", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11906226/" },
   haugen: { ref: "Haugen et al., 2023, BMC Sports Sci Med Rehabil", type: "Méta-analyse, 13 études, 1 016 participants", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC10426227/" },
   oliver: { ref: "Oliver et al., 2026, J Funct Morphol Kinesiol", type: "Revue systématique, 12 études", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC12922097/" },
+  sanghvi: { ref: "Sanghvi et al., 2015, Am J Clin Nutr", type: "Validation sur 140 adultes suivis 2 ans", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC4515869" },
+  burrows: { ref: "Burrows et al., 2019, Front Endocrinol", type: "Revue systématique, 59 études, 6 298 adultes", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC6928130" },
+  craven: { ref: "Craven et al., 2022, Sports Medicine", type: "Méta-analyse, 69 publications", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC9584849/" },
+  windred: { ref: "Windred et al., 2024, Sleep", type: "Cohorte, environ 61 000 adultes, UK Biobank", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC10782501" },
+  moran: { ref: "Morán-Navarro et al., 2017, Eur J Appl Physiol", type: "Essai croisé, 10 hommes entraînés (résumé lu)", url: "https://pubmed.ncbi.nlm.nih.gov/28965198/" },
+  impellizzeri: { ref: "Impellizzeri et al., 2020, J Athl Train", type: "Analyse critique", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC7534945" },
+  stults: { ref: "Stults-Kolehmainen et al., 2014, J Strength Cond Res", type: "Suivi de 31 étudiants entraînés, 96 heures (résumé lu)", url: "https://pubmed.ncbi.nlm.nih.gov/24343323/" },
+  trexler: { ref: "Trexler et al., 2015, J Int Soc Sports Nutr", type: "Prise de position de l'ISSN", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC4501114/" },
+  varvik: { ref: "Vårvik et al., 2021, Int J Sport Nutr Exerc Metab", type: "Méta-analyse, 8 études, 137 participants (résumé lu)", url: "https://pubmed.ncbi.nlm.nih.gov/34010809/" },
   helms: { ref: "Helms et al., 2023, Sports Med Open", type: "Essai, 17 pratiquants entraînés, 8 semaines", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC10620361/" },
 };
 
@@ -2731,6 +2772,51 @@ const FAITS = [
     fait: "Chez des pratiquants entraînés, une prise de poids plus rapide a surtout prédit une hausse des plis cutanés, avec peu de lien avec le muscle.",
     limites: "Dix-sept participants, et les surplus prévus n'ont pas été bien respectés.",
     regle: { statut: "appliquee", texte: "La vitesse de prise par défaut est modérée." }, src: ["helms"] },
+  { id: "depense", agent: "22", preuve: "probable", mots: "maintenance depense calorie formule besoin metabolisme ajuster",
+    t: "Ton poids et ton journal en disent plus long qu'une formule",
+    fait: "Suivre le poids dans la durée permet d'estimer un changement d'apport à environ 40 kcal près en moyenne de groupe. Pour une personne seule, l'erreur habituelle dépasse 130 kcal et peut être bien plus grande.",
+    limites: "Méthode validée surtout en restriction calorique, avec des pesées régulières sur des mois.",
+    regle: { statut: "appliquee", texte: "La correction attend 10 journées complètes et 5 pesées, affiche une marge d'au moins 200 kcal et ne corrige que la moitié de l'écart, avec ton accord. Ces seuils sont un choix de l'application." }, src: ["sanghvi"] },
+  { id: "sousdeclaration", agent: "28", preuve: "solide", mots: "journal noter oublier sous declaration calories compter",
+    t: "Presque tout le monde note moins qu'il ne mange",
+    fait: "Comparés à une mesure de référence de la dépense, les apports déclarés sont significativement trop bas dans la majorité des études.",
+    limites: "L'ampleur varie beaucoup selon la méthode et la personne.",
+    regle: { statut: "prudence", texte: "Quand ton journal et ton poids se contredisent, l'application soupçonne d'abord un oubli et ne baisse pas tes calories." }, src: ["burrows"] },
+  { id: "sommeilforce", agent: "30", preuve: "solide", mots: "sommeil court nuit force performance seance six heures",
+    t: "Une nuit de 6 heures ou moins coûte un peu de force",
+    fait: "La performance physique baisse en moyenne de 7,6 % après une nuit courte ou blanche. La force baisse moins, d'environ 2,9 %.",
+    limites: "Effet d'une nuit isolée, chez des hommes à 89 %. Les réponses varient beaucoup.",
+    regle: { statut: "appliquee", texte: "Une seule mauvaise nuit ne change pas ton programme. Il faut plusieurs signaux sur la semaine." }, src: ["craven"] },
+  { id: "regularite", agent: "30", preuve: "debat", mots: "regularite horaires coucher lever rythme circadien",
+    t: "Se coucher à heures régulières est associé à une meilleure santé",
+    fait: "Les personnes aux horaires les plus réguliers ont une mortalité plus basse de 20 à 48 % que les plus irrégulières, et la régularité la prédit mieux que la durée.",
+    limites: "Étude d'observation sur des adultes plutôt âgés : elle montre un lien, pas une cause. Rien ici sur la prise de muscle.",
+    regle: { statut: "prudence", texte: "L'écart de tes horaires est affiché à titre d'information et n'entre pas dans le score de forme." }, src: ["windred"] },
+  { id: "recuperation48", agent: "32", preuve: "probable", mots: "recuperation courbature 48 heures entre seances",
+    t: "Aller à l'échec rallonge la récupération de 24 à 48 heures",
+    fait: "Après la même séance de développé couché et de squat, les séries arrêtées avant l'échec laissent récupérer nettement plus vite entre 24 et 48 heures.",
+    limites: "Dix hommes entraînés et deux exercices. Les courbatures ne disent pas à elles seules si la force est revenue.",
+    regle: { statut: "appliquee", texte: "Le repère par muscle part de 48 h, et passe à 72 h après une séance longue ou très proche de l'échec. C'est un repère de temps, pas une mesure de ton muscle." }, src: ["moran"] },
+  { id: "chargeblessure", agent: "31", preuve: "debat", mots: "blessure charge progression trop vite ratio prevention",
+    t: "Aucun chiffre de charge ne prédit une blessure",
+    fait: "Les indicateurs calculés à partir de la charge d'entraînement n'ont pas démontré qu'ils permettent de prévenir les blessures en ajustant un programme.",
+    limites: "Analyse critique d'experts, pas un essai.",
+    regle: { statut: "prudence", texte: "Une hausse brutale du nombre de séries est signalée comme un changement, jamais comme un risque chiffré." }, src: ["impellizzeri"] },
+  { id: "stress", agent: "34", preuve: "probable", mots: "stress travail examen vie charge mentale recuperation",
+    t: "Une période stressante ralentit la récupération",
+    fait: "Dans les quatre jours suivant une séance de jambes très dure, les personnes les plus stressées ont retrouvé leur force plus lentement.",
+    limites: "Trente et un étudiants, un seul exercice, un lien et non une preuve de cause.",
+    regle: { statut: "appliquee", texte: "Le stress compte dans le point de récupération, à côté du sommeil et de l'entraînement." }, src: ["stults"] },
+  { id: "betaalanine", agent: "27", preuve: "probable", mots: "beta alanine complement picotement supplement",
+    t: "La bêta-alanine aide surtout les efforts d'une à quatre minutes",
+    fait: "À 4 à 6 g par jour pendant au moins 2 à 4 semaines, elle améliore les efforts d'environ 1 à 4 minutes. L'effet sur la force n'est pas établi.",
+    limites: "Picotements fréquents, réduits en fractionnant les doses.",
+    regle: { statut: "prudence", texte: "Présentée comme facultative : une série de musculation dure souvent moins d'une minute." }, src: ["trexler"] },
+  { id: "citrulline", agent: "27", preuve: "debat", mots: "citrulline malate pump congestion preworkout complement",
+    t: "La citrulline ajoute peut-être quelques répétitions",
+    fait: "Une prise de 6 à 8 g avant la séance a donné environ 6 % de répétitions en plus.",
+    limites: "Effet petit et très variable, 137 participants au total. Aucun gain de muscle démontré par cette analyse.",
+    regle: { statut: "prudence", texte: "Présentée comme facultative dans la fiche Compléments." }, src: ["varvik"] },
 ];
 
 /* Corrections faites par le rôle de contrôle quand un texte de l'application
@@ -3492,10 +3578,10 @@ function scoreSommeil(h) {
     }
   }
   const etat = score >= 75 ? "bon" : score >= 45 ? "moyen" : "faible";
-  const detail = h < 5 ? `${h} h dormies : très en dessous du seuil de récupération.`
-    : h < 6.5 ? `${h} h dormies : nettement insuffisant pour une séance normale.`
-    : score >= 75 ? `${h} h dormies : dans la fourchette utile.`
-    : `${h} h dormies : correct sans être optimal.`;
+  const detail = h < 5 ? `${fr(h, 1)} h dormies : très en dessous du seuil de récupération.`
+    : h < 6.5 ? `${fr(h, 1)} h dormies : nettement insuffisant pour une séance normale.`
+    : score >= 75 ? `${fr(h, 1)} h dormies : dans la fourchette utile.`
+    : `${fr(h, 1)} h dormies : correct sans être optimal.`;
   return { score, etat, detail };
 }
 
@@ -3512,7 +3598,7 @@ function scoreCharge(seances, dateKey) {
   score = Math.max(0, Math.min(100, Math.round(score)));
   const morceaux = [];
   if (consecutifs >= 3) morceaux.push(`${consecutifs} jours d'affilée sans repos`);
-  if (rpe != null && rpe >= 8) morceaux.push(`RPE moyen ${rpe.toFixed(1)} sur 7 jours`);
+  if (rpe != null && rpe >= 8) morceaux.push(`RPE moyen ${fr(rpe, 1)} sur 7 jours`);
   return { score, etat: score >= 70 ? "bonne" : score >= 40 ? "moyenne" : "élevée", detail: morceaux.join(" · ") || "Charge récente maîtrisée." };
 }
 
@@ -3542,6 +3628,9 @@ function scoreRegularite(seances, prog, dateKey) {
 function evaluerReadiness(profil, jour, entrainement, dateKey) {
   const s = scoreSommeil(jour.sommeilNuit ?? profil.sommeil);
   const st = scoreStress(jour.stressJour ?? profil.stress);
+  // Une habitude du profil n'est pas une mesure du jour : on le dit.
+  if (jour.sommeilNuit == null && profil.sommeil != null) s.detail = `Nuit non notée. Calcul avec ton habitude, ${String(profil.sommeil).replace(".", ",")} h.`;
+  if (jour.stressJour == null && profil.stress != null) st.detail = `Non noté aujourd'hui. Calcul avec ton habitude, ${profil.stress}/5.`;
   const c = scoreCharge(entrainement.seances, dateKey);
   const d = scoreDouleur(jour.douleur);
   const r = scoreRegularite(entrainement.seances, entrainement.programme, dateKey);
@@ -3570,6 +3659,254 @@ function evaluerReadiness(profil, jour, entrainement, dateKey) {
   }
   return { score, decision, facteurs, adaptation };
 }
+
+/* ==========================================================================
+   NUTRITION ET RÉCUPÉRATION — ce que les données de la personne disent
+   Chaque fonction rend séparément ce qui est mesuré, ce qu'on en suppose et ce
+   qui est proposé. Aucune ne modifie quoi que ce soit : seul un appui le fait.
+   ========================================================================== */
+const joursEntre = (a, b) => Math.round((new Date(b) - new Date(a)) / 864e5);
+const cleMoins = (cle, n) => { const d = new Date(cle + "T12:00"); d.setDate(d.getDate() - n); return todayKey(d); };
+const moyenne = (l) => (l.length ? l.reduce((a, b) => a + b, 0) / l.length : null);
+const ecartType = (l) => { if (l.length < 2) return 0; const m = moyenne(l); return Math.sqrt(l.reduce((a, v) => a + (v - m) ** 2, 0) / (l.length - 1)); };
+const fr = (v, d = 0) => Number(v).toLocaleString("fr-FR", { maximumFractionDigits: d });
+const signe = (v, d = 0) => (Number(v.toFixed(d)) > 0 ? "+" : Number(v.toFixed(d)) < 0 ? "−" : "") + fr(Math.abs(v), d);
+
+/* Droite ajustée sur toutes les pesées : une rétention d'eau le dernier jour
+   pèse beaucoup moins que si l'on comparait la première à la dernière mesure. */
+function tendancePoids(poidsHist, fin, jours = 28) {
+  const pts = (poidsHist || []).filter((x) => x.poids > 0 && x.d <= fin && joursEntre(x.d, fin) <= jours)
+    .map((x) => ({ x: joursEntre(x.d, fin) * -1, y: +x.poids }));
+  if (pts.length < 2) return null;
+  const mx = moyenne(pts.map((p) => p.x)), my = moyenne(pts.map((p) => p.y));
+  const sxx = pts.reduce((a, p) => a + (p.x - mx) ** 2, 0);
+  if (!sxx) return null;
+  const pente = pts.reduce((a, p) => a + (p.x - mx) * (p.y - my), 0) / sxx;
+  const residus = pts.reduce((a, p) => a + (p.y - (my + pente * (p.x - mx))) ** 2, 0);
+  return { n: pts.length, duree: Math.max(...pts.map((p) => p.x)) - Math.min(...pts.map((p) => p.x)), parJour: pente,
+    erreur: pts.length > 2 ? Math.sqrt(residus / (pts.length - 2) / sxx) : null, poids: my };
+}
+
+/* Énergie contenue dans un kilo de variation de poids, valeur moyenne utilisée
+   par la méthode validée de Sanghvi et al. (8 840 kcal, à 450 près). */
+const KCAL_PAR_KG = 8840;
+const JOURS_MIN_JOURNAL = 10, PESEES_MIN = 5, DUREE_MIN = 14;
+
+function depenseReelle(journalMois, poidsHist, profil, aujourdhui) {
+  const metabolisme = bmr(profil).valeur;
+  const jours = [];
+  let partiels = 0;
+  for (let i = 1; i <= 28; i++) {
+    const j = journalMois[cleMoins(aujourdhui, i)];
+    const t = totauxJour(j);
+    if (t.kcal <= 0) continue;
+    // Une journée à moitié notée ferait croire à une dépense plus basse.
+    if (t.kcal < metabolisme * 0.6) { partiels++; continue; }
+    jours.push({ kcal: t.kcal, calcul: objectifsDuJour(profil, j).maintenance });
+  }
+  const tp = tendancePoids(poidsHist, aujourdhui);
+  const base = { jours: jours.length, partiels, pesees: tp?.n || 0, duree: tp?.duree || 0 };
+  if (jours.length < JOURS_MIN_JOURNAL || !tp || tp.n < PESEES_MIN || tp.duree < DUREE_MIN) return { ...base, etat: "attente" };
+  const mange = moyenne(jours.map((x) => x.kcal)), calcul = moyenne(jours.map((x) => x.calcul));
+  const mesure = mange - tp.parJour * KCAL_PAR_KG;
+  const marge = Math.max(200, Math.sqrt((2 * tp.erreur * KCAL_PAR_KG) ** 2 + (2 * ecartType(jours.map((x) => x.kcal)) / Math.sqrt(jours.length)) ** 2));
+  const ecart = mesure - calcul;
+  const r = { ...base, mange, calcul, mesure, marge, ecart, parSemaine: tp.parJour * 7 };
+  if (mesure < metabolisme * 1.1) return { ...r, etat: "incoherent" };
+  if (Math.abs(ecart) <= marge) return { ...r, etat: "conforme" };
+  // La moitié de l'écart seulement, plafonnée : on se rapproche par étapes.
+  const deja = profil.calibrage?.kcal || 0;
+  const pas = Math.sign(ecart) * Math.min(300, Math.round(Math.abs(ecart) / 2 / 25) * 25);
+  const total = Math.max(-600, Math.min(600, deja + pas));
+  if (total === deja) return { ...r, etat: "conforme" };
+  return { ...r, etat: "ecart", propose: total - deja, total };
+}
+
+const REPOS_CALIBRAGE = 14;
+function pointDepense(journalMois, poidsHist, profil, aujourdhui) {
+  const d = depenseReelle(journalMois, poidsHist, profil, aujourdhui);
+  const derniere = profil.calibrage?.journal?.at(-1);
+  const recente = derniere && joursEntre(derniere.date, aujourdhui) < REPOS_CALIBRAGE ? derniere : null;
+  if (d.etat === "attente") {
+    const manque = [];
+    if (d.jours < JOURS_MIN_JOURNAL) manque.push(`${JOURS_MIN_JOURNAL - d.jours} journée${JOURS_MIN_JOURNAL - d.jours > 1 ? "s" : ""} de repas bien remplie${JOURS_MIN_JOURNAL - d.jours > 1 ? "s" : ""}`);
+    if (d.pesees < PESEES_MIN) manque.push(`${PESEES_MIN - d.pesees} pesée${PESEES_MIN - d.pesees > 1 ? "s" : ""}`);
+    if (!manque.length) manque.push(`des pesées étalées sur ${DUREE_MIN} jours`);
+    return { ...d, recente, observe: [`${d.jours} journée${d.jours > 1 ? "s" : ""} complète${d.jours > 1 ? "s" : ""} et ${d.pesees} pesée${d.pesees > 1 ? "s" : ""} sur les 28 derniers jours.`], hypothese: null, texte: `Il manque encore ${manque.join(" et ")} pour comparer la formule à ta réalité.` };
+  }
+  const observe = [
+    `${fr(d.mange)} kcal mangées par jour en moyenne, sur ${d.jours} journées complètes.`,
+    `Poids : ${signe(d.parSemaine, 2)} kg par semaine, sur ${d.pesees} pesées.`,
+    ...(d.partiels ? [`${d.partiels} journée${d.partiels > 1 ? "s" : ""} trop peu remplie${d.partiels > 1 ? "s" : ""}, laissée${d.partiels > 1 ? "s" : ""} de côté.`] : []),
+  ];
+  if (d.etat === "incoherent") return { ...d, recente, observe, hypothese: "Avec ces chiffres, ton corps dépenserait à peine plus qu'au repos complet. L'explication la plus fréquente est un journal incomplet : huile, sauces, boissons, grignotage. C'est courant, même chez les gens soigneux.", texte: "Aucun changement de calories. Note tout pendant une semaine, puis on refait le calcul." };
+  const plage = `Ta dépense réelle serait autour de ${fr(Math.round(d.mesure / 10) * 10)} kcal, à ${fr(Math.round(d.marge / 10) * 10)} près. La formule donne ${fr(Math.round(d.calcul / 10) * 10)}.`;
+  if (d.etat === "conforme") return { ...d, recente, observe, hypothese: plage, texte: "L'écart tient dans la marge d'erreur : garde tes calories actuelles." };
+  return { ...d, recente, observe, hypothese: plage, texte: `${d.propose > 0 ? "Ajouter" : "Retirer"} ${fr(Math.abs(d.propose))} kcal par jour à ta dépense calculée, soit la moitié de l'écart. Tes cibles suivront.` };
+}
+
+function deciderDepense(profil, point, accepte, date) {
+  const c = profil.calibrage || {};
+  return { ...profil, calibrage: { kcal: accepte ? point.total : c.kcal || 0,
+    journal: [...(c.journal || []), { date, accepte, avant: c.kcal || 0, apres: accepte ? point.total : c.kcal || 0, observe: point.observe, hypothese: point.hypothese, texte: point.texte }] } };
+}
+
+/* Bilan des 14 derniers jours terminés. Une journée isolée n'y conclut rien. */
+function pointNutrition(journalMois, profil, aujourdhui) {
+  const jours = [];
+  for (let i = 1; i <= 14; i++) {
+    const cle = cleMoins(aujourdhui, i), j = journalMois[cle], t = totauxJour(j);
+    if (t.kcal > 200) jours.push({ cle, t, o: objectifsDuJour(profil, j), repas: j.repas });
+  }
+  const n = jours.length;
+  const observe = [`${n} jour${n > 1 ? "s" : ""} noté${n > 1 ? "s" : ""} sur 14.`];
+  if (n < 5) return { n, jours, observe, hypothese: null, texte: "Il faut au moins cinq jours notés pour parler d'habitude. Commence par les repas principaux, c'est déjà l'essentiel." };
+  const m = (f) => moyenne(jours.map(f));
+  const kcal = m((x) => x.t.kcal), cible = m((x) => x.o.kcal), prot = m((x) => x.t.prot), cProt = m((x) => x.o.prot);
+  const proches = jours.filter((x) => Math.abs(x.t.kcal - x.o.kcal) <= x.o.kcal * 0.1).length;
+  observe.push(`${fr(kcal)} kcal par jour en moyenne pour ${fr(cible)} visées.`, `${fr(prot)} g de protéines par jour pour ${fr(cProt)} visés.`, `${proches} jour${proches > 1 ? "s" : ""} à moins de 10 % de ta cible.`);
+  const we = jours.filter((x) => [0, 6].includes(new Date(x.cle + "T12:00").getDay())), sem = jours.filter((x) => !we.includes(x));
+  const ecartWe = we.length >= 2 && sem.length >= 3 ? moyenne(we.map((x) => x.t.kcal)) - moyenne(sem.map((x) => x.t.kcal)) : null;
+  if (ecartWe != null) observe.push(`Week-end : ${signe(ecartWe)} kcal par jour par rapport à la semaine.`);
+  const r = { n, jours, observe, kcal, cible, prot, cProt, proches, ecartWe };
+  if (prot < cProt * 0.85) {
+    const parRepas = ["petitdej", "dej", "diner"].map((k) => ({ k, p: moyenne(jours.map((x) => totauxJour({ repas: { [k]: x.repas?.[k] || [] } }).prot)) })).sort((a, b) => a.p - b.p)[0];
+    return { ...r, hypothese: `Le repas le moins riche en protéines est le ${REPAS_LABELS[parRepas.k].toLowerCase()}, avec ${fr(parRepas.p)} g en moyenne. C'est là qu'il y a le plus à gagner.`,
+      texte: `Ajoute environ ${fr(Math.min(40, Math.max(10, Math.round((cProt - prot) / 5) * 5)))} g de protéines à ce repas, sans toucher aux autres.` };
+  }
+  if (kcal < cible * 0.85) return { ...r, hypothese: "Tu manges nettement moins que ta cible, ou une partie n'est pas notée. Le journal ne permet pas de trancher.", texte: "Ajoute une collation simple les jours d'entraînement et note aussi l'huile et les boissons. Si tu perds du poids sans le vouloir ou que manger devient une lutte, parles-en à un professionnel de santé." };
+  if (ecartWe != null && Math.abs(ecartWe) > Math.max(300, cible * 0.12)) return { ...r, hypothese: `Tes week-ends ${ecartWe > 0 ? "montent" : "descendent"} nettement par rapport à la semaine. Ce n'est un problème que si la moyenne s'éloigne de ta cible.`,
+    texte: Math.abs(kcal - cible) <= cible * 0.08 ? "La moyenne tombe juste : rien à corriger." : `${ecartWe > 0 ? "Garde le repas qui te fait plaisir et allège simplement les à-côtés du week-end" : "Prévois un repas de plus le week-end"}, sans compenser les jours suivants.` };
+  if (kcal > cible * 1.12) return { ...r, hypothese: "Tu es régulièrement au-dessus de ta cible. Elle est peut-être trop basse pour être tenue.", texte: "Compare avec ta courbe de poids : si elle suit ton objectif, la cible est à revoir, pas ton assiette." };
+  return { ...r, hypothese: "Tes apports suivent ta cible sur la durée.", texte: "Continue comme ça, sans chercher le gramme près." };
+}
+
+/* Repas pour finir la journée : on part des vraies recettes compatibles avec le
+   profil et on ajuste chaque quantité, dans des bornes qui restent cuisinables. */
+const arrondiPortion = (nom, g) => (/^oeuf entier/i.test(nom) ? Math.max(55, Math.round(g / 55) * 55) : g < 50 ? Math.max(5, Math.round(g / 5) * 5) : Math.round(g / 10) * 10);
+function finirJournee(obj, tot, foods, profil, repasRestants = 1) {
+  const reste = { kcal: obj.kcal - tot.kcal, prot: Math.max(0, obj.prot - tot.prot), gluc: Math.max(0, obj.gluc - tot.gluc), lip: Math.max(0, obj.lip - tot.lip) };
+  if (reste.kcal < 150) return { reste, idees: [] };
+  const but = Object.fromEntries(Object.entries(reste).map(([k, v]) => [k, v / repasRestants]));
+  const somme = (ing) => ing.reduce((a, { f, g }) => ({ kcal: a.kcal + f.kcal * g / 100, prot: a.prot + f.prot * g / 100, gluc: a.gluc + f.gluc * g / 100, lip: a.lip + f.lip * g / 100 }), { kcal: 0, prot: 0, gluc: 0, lip: 0 });
+  const cout = (t) => 2 * Math.abs(t.kcal - but.kcal) / but.kcal + 1.2 * Math.abs(t.prot - but.prot) / Math.max(but.prot, 15)
+    + 0.4 * Math.abs(t.gluc - but.gluc) / Math.max(but.gluc, 30) + 0.4 * Math.abs(t.lip - but.lip) / Math.max(but.lip, 10);
+  const idees = recettesCompatibles(profil).map((r) => {
+    const ing = r.ing.map(([nom, g]) => ({ base: g, f: resoudreIngredient(nom, foods) }));
+    if (ing.some((x) => !x.f)) return null;
+    let choix = ing.map((x) => ({ f: x.f, g: arrondiPortion(x.f.nom, x.base) }));
+    for (let tour = 0; tour < 3; tour++) ing.forEach((x, i) => {
+      choix = [0.5, 0.65, 0.8, 1, 1.2, 1.4, 1.6].map((k) => choix.map((c, n) => (n === i ? { ...c, g: arrondiPortion(x.f.nom, x.base * k) } : c)))
+        .reduce((a, b) => (cout(somme(b)) < cout(somme(a)) - 1e-9 ? b : a), choix);
+    });
+    const t = somme(choix);
+    return { id: r.id, nom: r.nom, temps: r.temps, etapes: r.etapes, ing: choix, t, cout: cout(t) };
+  }).filter(Boolean).sort((a, b) => a.cout - b.cout).slice(0, 3);
+  return { reste, but, idees };
+}
+const itemDe = (f, g) => ({ nom: f.nom, g, cat: f.cat, kcal100: f.kcal, prot100: f.prot, gluc100: f.gluc, lip100: f.lip, sat100: f.sat, sucres100: f.sucres, fibres100: f.fibres, micros: f.micros });
+
+/* ----- Sommeil ----- */
+const minutesDe = (h) => { const m = /^(\d{1,2}):(\d{2})$/.exec(h || ""); return m ? +m[1] * 60 + +m[2] : null; };
+function dureeNuit(coucher, lever) {
+  const a = minutesDe(coucher), b = minutesDe(lever);
+  if (a == null || b == null) return null;
+  const d = (b - a + 1440) % 1440;
+  return d >= 60 && d <= 960 ? Math.round(d / 6) / 10 : null;
+}
+function bilanSommeil(journalMois, dateKey) {
+  const nuits = [];
+  for (let i = 0; i < 14; i++) { const cle = cleMoins(dateKey, i), j = journalMois[cle]; if (+j?.sommeilNuit > 0) nuits.push({ cle, i, h: +j.sommeilNuit, c: minutesDe(j.coucher), l: minutesDe(j.lever) }); }
+  const sem = nuits.filter((x) => x.i < 7);
+  // Minuit est ramené au milieu de l'échelle : 23 h 50 et 0 h 10 sont proches.
+  const c = nuits.filter((x) => x.c != null).map((x) => (x.c + 720) % 1440), l = nuits.filter((x) => x.l != null).map((x) => x.l);
+  const horaires = Math.min(c.length, l.length);
+  return { n: nuits.length, nSem: sem.length, nuits, moyenne: moyenne(sem.map((x) => x.h)), courtes: sem.filter((x) => x.h < REPERE_SOMMEIL).length,
+    manque: Math.round(sem.reduce((a, x) => a + Math.max(0, REPERE_SOMMEIL - x.h), 0) * 10) / 10,
+    variation: horaires >= 5 ? Math.round(Math.max(ecartType(c), ecartType(l))) : null };
+}
+
+/* ----- Récupération par groupe musculaire -----
+   Repère de temps, pas mesure : il part de 48 h et s'allonge quand la séance
+   était longue ou proche de l'échec. Les séances ne sont datées qu'au jour. */
+function recuperationMuscles(seances, courbatures, dateKey) {
+  const g = {};
+  seances.forEach((sc) => {
+    const j = joursEntre(sc.date, dateKey);
+    if (j < 0 || j > 10) return;
+    Object.entries(sc.logs || {}).forEach(([id, series]) => {
+      const ex = exById(id); if (!ex || !series.length) return;
+      const directs = new Set(ex.chefs.map((c) => MUSCLES[c]?.groupe).filter(Boolean));
+      const indirects = new Set(ex.secondaires.map((c) => MUSCLES[c]?.groupe).filter((x) => x && !directs.has(x)));
+      const noter = (k, part) => {
+        const x = ((g[k] ??= {})[j] ??= { series: 0, dures: 0 });
+        x.series += series.length * part; x.dures += series.filter((y) => (y.rpe ?? 8) >= 9).length * part;
+      };
+      directs.forEach((k) => noter(k, 1)); indirects.forEach((k) => noter(k, 0.5));
+    });
+  });
+  return Object.entries(GROUPES_MUSCULAIRES).filter(([k]) => k !== "cardio" && k !== "mobilite" && (g[k] || courbatures?.[k])).map(([k, nom]) => {
+    // Un ou deux passages légers ne remettent pas le compteur à zéro.
+    const jours = Object.entries(g[k] || {}).map(([j, x]) => ({ j: +j, ...x, repere: x.series < 2 ? 0 : x.series <= 3 && !x.dures ? 24 : x.series >= 10 || x.dures / x.series > 0.5 ? 72 : 48 }));
+    const reste = Math.max(0, ...jours.map((x) => x.repere - x.j * 24));
+    const dernier = jours.sort((a, b) => a.j - b.j).find((x) => x.repere) || jours[0] || null;
+    const mal = courbatures?.[k] || 0;
+    return { id: k, nom: nom.nom, dernier, reste, courbature: mal, etat: mal >= 2 ? "sensible" : reste > 0 ? "recent" : "pret" };
+  }).sort((a, b) => ({ sensible: 0, recent: 1, pret: 2 })[a.etat] - ({ sensible: 0, recent: 1, pret: 2 })[b.etat] || b.reste - a.reste);
+}
+
+/* ----- Point de récupération sur 7 jours ----- */
+const seriesSur = (seances, dateKey, de, a) => seances.filter((s) => { const j = joursEntre(s.date, dateKey); return j >= de && j < a; })
+  .reduce((n, s) => n + Object.values(s.logs || {}).reduce((m, l) => m + l.length, 0), 0);
+function pointRecuperation(journalMois, entrainement, dateKey) {
+  const js = Array.from({ length: 7 }, (_, i) => journalMois[cleMoins(dateKey, i)]).filter(Boolean);
+  const som = bilanSommeil(journalMois, dateKey);
+  const stress = js.map((j) => j.stressJour).filter((x) => x != null), rpe = rpeMoyen7j(entrainement.seances, dateKey);
+  const douleur = js.filter((j) => +j.douleur >= 4).length;
+  const series = seriesSur(entrainement.seances, dateKey, 0, 7), avant = [1, 2, 3].map((k) => seriesSur(entrainement.seances, dateKey, 7 * k, 7 * k + 7)).filter((x) => x > 0);
+  const habitude = avant.length >= 2 ? moyenne(avant) : null;
+  const observe = [], signaux = [];
+  if (som.nSem >= 4) { observe.push(`${fr(som.moyenne, 1)} h de sommeil en moyenne sur ${som.nSem} nuits notées.`); if (som.moyenne < 6.5) signaux.push("des nuits courtes"); }
+  if (stress.length >= 4) { const m = moyenne(stress); observe.push(`Stress à ${fr(m, 1)} sur 5 en moyenne, sur ${stress.length} jours notés.`); if (m >= 4) signaux.push("un stress élevé"); }
+  if (rpe != null) { observe.push(`Effort moyen des séries : ${fr(rpe, 1)} sur 10.`); if (rpe >= 9) signaux.push("des séries presque toutes proches de l'échec"); }
+  if (series) { observe.push(`${series} séries en 7 jours${habitude ? `, contre ${fr(habitude)} par semaine d'habitude` : ""}.`); if (habitude >= 15 && series > habitude * 1.5) signaux.push("beaucoup plus de séries que d'habitude"); }
+  if (douleur) { observe.push(`Gêne notée à 4 sur 10 ou plus pendant ${douleur} jour${douleur > 1 ? "s" : ""}.`); if (douleur >= 3) signaux.push("une gêne qui dure"); }
+  const prog = entrainement.programme;
+  const decision = [0, 1, 2, 3, 4, 5, 6].map((i) => journalMois[cleMoins(dateKey, i)]?.decisionRecup).find(Boolean) || null;
+  const base = { observe, signaux, decision, som };
+  if (observe.length < 2) return { ...base, type: null, hypothese: null, texte: "Pas assez de jours notés pour conclure. Note ta nuit et ton stress quelques jours de suite." };
+  if (signaux.length < 2) return { ...base, type: null, hypothese: signaux.length ? `Un seul signal ressort : ${signaux[0]}. C'est trop peu pour changer ton programme.` : "Rien n'indique une fatigue qui s'accumule.",
+    texte: douleur >= 3 ? "Remplace les exercices qui réveillent la gêne. Si elle persiste, fais-la examiner." : "Garde ton programme." };
+  const hypothese = `Plusieurs signaux vont dans le même sens : ${signaux.join(", ")}. Ta charge actuelle dépasse peut-être ce que ta semaine te permet d'encaisser.`;
+  if (!prog) return { ...base, type: null, hypothese, texte: "Garde de la marge sur tes prochaines séances." };
+  if (prog.deload || prog.adapte) return { ...base, type: null, hypothese, texte: "Ta semaine est déjà allégée : suis-la telle quelle et protège tes nuits." };
+  return { ...base, type: "alleger", hypothese, texte: "Alléger la semaine en cours : environ 20 % de séries en moins et un cran d'effort sous la prescription. Les exercices ne changent pas." };
+}
+
+/* ----- Signaux qui dépassent le cadre d'un conseil sportif -----
+   Aucune interprétation : on arrête, on oriente. */
+const SIGNAUX = [
+  { id: "thorax", niveau: "urgence", t: "Douleur ou serrement dans la poitrine" },
+  { id: "malaise", niveau: "urgence", t: "Malaise ou perte de connaissance, pendant ou après l'effort" },
+  { id: "souffle", niveau: "urgence", t: "Essoufflement anormal, qui ne passe pas au repos" },
+  { id: "neuro", niveau: "urgence", t: "Faiblesse soudaine d'un côté, trouble de la parole ou de la vue" },
+  { id: "urines", niveau: "urgence", t: "Urines très foncées avec des douleurs musculaires intenses" },
+  { id: "palpitations", niveau: "avis", t: "Palpitations pendant ou juste après l'effort" },
+  { id: "articulation", niveau: "avis", t: "Articulation gonflée, bloquée, ou douleur vive apparue d'un coup" },
+  { id: "nerf", niveau: "avis", t: "Fourmillements ou perte de force dans un bras ou une jambe" },
+  { id: "persiste", niveau: "avis", t: "Douleur qui réveille la nuit ou dure plus de deux semaines" },
+  { id: "fievre", niveau: "pause", t: "Fièvre ou syndrome grippal" },
+  { id: "alimentation", niveau: "ecoute", t: "La nourriture ou le poids occupent toutes mes pensées, je perds le contrôle ou je compense" },
+];
+const CONSIGNES = {
+  urgence: { titre: "Arrête l'effort et appelle le 15 ou le 112", texte: "Fais-le maintenant si le signe est présent ou vient de se produire. S'il est passé, vois un médecin avant de reprendre le sport.", tel: "15", action: "Appeler le 15" },
+  avis: { titre: "Pas de séance avant un avis médical", texte: "Montre-le à un médecin ou à un kinésithérapeute. L'application ne peut pas dire d'où cela vient." },
+  pause: { titre: "Pas d'effort intense pour l'instant", texte: "Évite le sport intense pendant la fièvre et dans les 8 jours qui suivent un épisode grippal. Ton programme t'attend." },
+  ecoute: { titre: "Tu peux en parler, sans attendre", texte: "Ton médecin peut t'aider. La ligne Anorexie Boulimie Info Écoute répond au 09 69 325 900 les lundis, mardis, jeudis et vendredis de 16 h à 18 h. Tu peux arrêter de compter tes calories quand tu veux.", tel: "0969325900", action: "Appeler la ligne d'écoute" },
+};
+const ORDRE_SIGNAUX = ["urgence", "avis", "pause", "ecoute"];
+const niveauxSignales = (signal) => ORDRE_SIGNAUX.filter((n) => SIGNAUX.some((x) => x.niveau === n && signal?.ids?.includes(x.id)));
+const seanceSuspendue = (signal) => niveauxSignales(signal).some((n) => n !== "ecoute");
 
 /* --------------------------------------------------------------------------
    MOTEUR D'ACTIONS
@@ -4210,7 +4547,7 @@ function Sheet({ open, onClose, titre, children, plein }) {
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex flex-col justify-end" style={{ background: "rgba(0,0,0,.72)" }} onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex flex-col justify-end" style={{ background: "rgba(0,0,0,.72)", margin: 0 }} onClick={onClose}>
       <div ref={panneau} role="dialog" aria-modal="true" aria-label={titre}
         className="fit-sheet flex flex-col" onClick={(e) => e.stopPropagation()}
         style={{ background: THEME.fonte, borderRadius: "26px 26px 0 0", maxHeight: plein ? "94dvh" : "86dvh" }}>
@@ -4960,7 +5297,7 @@ function Dashboard({ app }) {
         <div className="mt-4"><BarreDuJour app={app} obj={obj} tot={tot} lancer={() => blocSeance.current?.scrollIntoView({ behavior: "smooth", block: "center" })} /></div>
       </div>
 
-      <div ref={blocSeance}><BlocSeance app={app} /></div>
+      <div ref={blocSeance}>{niveauxSignales(profil.signal).length > 0 && <div className="px-5 mb-4"><CarteSignal app={app} /></div>}{!seanceSuspendue(profil.signal) && <BlocSeance app={app} />}</div>
 
       <div className="px-5"><CarteReadiness app={app} /></div>
 
@@ -5006,7 +5343,7 @@ function Dashboard({ app }) {
       <div className="px-5">
         <Eyebrow>Aller à</Eyebrow>
         <div>
-          {[["Semainier et budget", "semainier", Calendar], ["Liste de courses", "courses", ShoppingCart], ["Muscles en 3D", "muscles", Dumbbell],
+          {[["Semainier et budget", "semainier", Calendar], ["Liste de courses", "courses", ShoppingCart], ["Bilan nutrition", "bilan", Star], ["Muscles en 3D", "muscles", Dumbbell],
             ["Plan de recomposition", "plan", TrendingUp], ["Pôle scientifique", "science", Search], ["Glossaire", "glossaire", Info]].map(([l, t, I]) => (
             <button key={l} onClick={() => { haptic(); aller(t); }} className="fit-tap w-full text-left flex items-center gap-3"
               style={{ borderBottom: `1px solid ${THEME.rule}`, minHeight: 54 }}>
@@ -5022,15 +5359,288 @@ function Dashboard({ app }) {
 }
 
 /* --------------------------------------------------------------------------
+   Trois étages toujours dans le même ordre : mesuré, supposé, proposé.
+   -------------------------------------------------------------------------- */
+function Etages({ point, decision, oui = "Appliquer", non = "Ne rien changer", onDecider }) {
+  const propose = !!onDecider && !decision;
+  return (
+    <div className="space-y-3" style={{ fontSize: 15, lineHeight: 1.5 }}>
+      {point.observe.length > 0 && <div><div style={{ color: THEME.gris, fontSize: 14 }}>Observé</div>{point.observe.map((o) => <p key={o}>{o}</p>)}</div>}
+      {point.hypothese && <div><div style={{ color: THEME.jaune, fontSize: 14 }}>Hypothèse</div><p>{point.hypothese}</p></div>}
+      {decision
+        ? <div><div style={{ color: THEME.vert, fontSize: 14 }}>Ta décision du {dateFr(decision.date)}</div><p>{decision.accepte ? decision.texte : "Tu n'as rien changé."}</p></div>
+        : <div><div style={{ color: propose ? THEME.craie : THEME.gris, fontSize: 14, fontWeight: propose ? 640 : 400 }}>{propose ? "Proposition" : "Suite"}</div><p>{point.texte}</p></div>}
+      {propose && <div className="flex gap-2 flex-wrap"><Btn small icon={Check} onClick={() => { haptic(16); onDecider(true); }}>{oui}</Btn><Btn small variant="ghost" onClick={() => onDecider(false)}>{non}</Btn></div>}
+    </div>
+  );
+}
+
+/* Chaque jour en face de sa cible : la hauteur dit l'écart, pas la vertu. */
+function FriseApports({ jours, dateKey }) {
+  const cases = Array.from({ length: 14 }, (_, i) => cleMoins(dateKey, 14 - i)).map((cle) => ({ cle, x: jours.find((j) => j.cle === cle) }));
+  const max = Math.max(1.3, ...cases.map(({ x }) => (x ? Math.min(1.8, x.t.kcal / x.o.kcal) : 0)));
+  return (
+    <div role="img" aria-label={`Calories des 14 derniers jours : ${jours.length} jours notés`}>
+      <div className="relative flex items-end gap-1" style={{ height: 118 }}>
+        <span className="absolute left-0 right-0" style={{ bottom: `${100 / max}%`, height: 2, background: THEME.craie, opacity: .55, zIndex: 1 }} />
+        {cases.map(({ cle, x }) => {
+          const r = x ? x.t.kcal / x.o.kcal : 0;
+          return <span key={cle} className="flex-1" style={{ height: x ? `${Math.max(4, (Math.min(r, max) / max) * 100)}%` : 6, borderRadius: 4, background: x ? DISQUE[Math.abs(r - 1) <= 0.1 ? "vert" : "jaune"].fond : THEME.surface2 }} />;
+        })}
+      </div>
+      <div className="flex justify-between mt-2" style={{ fontSize: 13, color: THEME.gris }}><span>{dateFr(cases[0].cle)}</span><span>trait : ta cible</span><span>hier</span></div>
+    </div>
+  );
+}
+
+function BilanNutritionnel({ app }) {
+  const { profil, setProfil, poidsHist, journalMois, aller } = app;
+  const auj = todayKey();
+  const point = useMemo(() => pointNutrition(journalMois, profil, auj), [journalMois, profil, auj]);
+  const depense = useMemo(() => pointDepense(journalMois, poidsHist, profil, auj), [journalMois, poidsHist, profil, auj]);
+  const c = profil.calibrage;
+  return (
+    <div className="px-5 pt-5 space-y-8">
+      <div>
+        <Eyebrow>Tes 14 derniers jours</Eyebrow>
+        {point.n > 0 && <div className="mb-5"><FriseApports jours={point.jours} dateKey={auj} /></div>}
+        <Etages point={point} />
+        <Preuves ids={["sousdeclaration", "proteines"]} />
+      </div>
+      <Card accent={depense.etat === "ecart" ? "jaune" : undefined} style={{ padding: 18 }}>
+        <h2 className="fit-display" style={{ fontSize: 22, lineHeight: 1.1 }}>Ta dépense réelle</h2>
+        <p style={{ fontSize: 14.5, color: THEME.gris, margin: "6px 0 14px", lineHeight: 1.5 }}>Ce que tu manges et l'évolution de ton poids, comparés à la formule.</p>
+        <Etages point={depense} decision={depense.recente} non="Garder mes calories"
+          onDecider={depense.propose ? (ok) => setProfil(deciderDepense(profil, depense, ok, auj)) : null} />
+        {depense.propose && profil.overrides?.kcal ? <p style={{ fontSize: 14, color: THEME.jaune, marginTop: 10, lineHeight: 1.5 }}>Tes calories sont réglées à la main dans Profil : elles ne bougeront pas tant que ce réglage reste.</p> : null}
+        {depense.recente && <p style={{ fontSize: 14, color: THEME.gris, marginTop: 10 }}>Prochain calcul possible deux semaines après cette décision.</p>}
+        {depense.etat === "attente" && <div className="flex gap-2 mt-4 flex-wrap"><Btn small variant="ghost" onClick={() => aller("corps")}>Noter mon poids</Btn></div>}
+        {c?.kcal ? <div className="flex items-center justify-between gap-3 mt-4"><span style={{ fontSize: 14.5, lineHeight: 1.4 }}>Correction en place : {signe(c.kcal)} kcal par jour</span>
+          <Btn small variant="ghost" onClick={() => setProfil({ ...profil, calibrage: { kcal: 0, journal: [...c.journal, { date: auj, accepte: true, avant: c.kcal, apres: 0, observe: [], hypothese: null, texte: "Correction retirée, retour à la formule." }] } })}>Retirer</Btn></div> : null}
+        {c?.journal?.length > 0 && <Pourquoi titre={`Décisions prises (${c.journal.length})`}>{c.journal.map((x, i) => <p key={i} className="py-1"><span style={{ color: THEME.gris }}>{dateFr(x.date)} : </span>{x.texte} {x.accepte ? "Appliqué." : "Refusé."}</p>)}</Pourquoi>}
+        <Pourquoi titre="Ce que ce calcul ne voit pas">
+          <p>Un kilo de variation représente environ 8 840 kcal en moyenne, mais une grande partie des écarts à court terme est de l'eau : sel, glucides, créatine, cycle menstruel. Un oubli dans le journal fausse aussi le résultat. C'est pour cela que la marge est affichée et que seule la moitié de l'écart est corrigée.</p>
+        </Pourquoi>
+        <Preuves ids={["depense"]} />
+      </Card>
+    </div>
+  );
+}
+
+function SheetFinirJournee({ open, onClose, obj, tot, foods, profil, onAjout }) {
+  const [nb_, setNb] = useState(1);
+  const [ouvert, setOuvert] = useState(null);
+  const [repas, setRepas] = useState(() => (new Date().getHours() < 10 ? "petitdej" : new Date().getHours() < 15 ? "dej" : new Date().getHours() < 18 ? "collation" : "diner"));
+  const r = useMemo(() => (open ? finirJournee(obj, tot, foods, profil, nb_) : { idees: [], reste: {} }), [open, obj, tot, foods, profil, nb_]);
+  return (
+    <Sheet open={open} onClose={onClose} titre="Finir la journée">
+      {r.reste.kcal < 150 ? <p style={{ fontSize: 15.5, lineHeight: 1.5 }}>Ta cible du jour est atteinte ou presque. Mange à ta faim : un écart d'un jour ne se rattrape pas.</p> : (
+        <div className="space-y-5">
+          <p style={{ fontSize: 15.5, lineHeight: 1.5 }}>Il reste {nb(r.reste.kcal)} kcal, dont {nb(r.reste.prot)} g de protéines.</p>
+          <div><div className="fit-eyebrow mb-1.5">Repas qu'il te reste à prendre</div>
+            <Segmented cols={3} value={nb_} onChange={setNb} options={[1, 2, 3].map((v) => ({ v, l: String(v) }))} /></div>
+          <div><div className="fit-eyebrow mb-1.5">Enregistrer dans</div>
+            <Segmented cols={2} value={repas} onChange={setRepas} options={Object.entries(REPAS_LABELS).map(([v, l]) => ({ v, l }))} /></div>
+          <div className="space-y-2.5">
+            {r.idees.map((x) => (
+              <Card key={x.id} style={{ padding: 16 }}>
+                <h3 className="fit-display" style={{ fontSize: 18, lineHeight: 1.15 }}>{x.nom}</h3>
+                <p className="fit-data" style={{ fontSize: 14, color: THEME.gris, marginTop: 4 }}>{nb(x.t.kcal)} kcal, {nb(x.t.prot)} g de protéines, {x.temps} min</p>
+                <div className="mt-2">{x.ing.map((i, k) => <Ligne key={k} g={i.f.nom} d={`${nb(i.g)} g`} />)}</div>
+                {ouvert === x.id && <ol className="mt-3 space-y-1.5 fit-fade">{x.etapes.map((e, k) => <li key={k} style={{ fontSize: 14.5, lineHeight: 1.5 }}>{k + 1}. {e}</li>)}</ol>}
+                <div className="flex gap-2 mt-3 flex-wrap">
+                  <Btn small icon={Plus} onClick={() => { haptic(16); onAjout(x.ing.map((i) => itemDe(i.f, i.g)), repas); }}>Ajouter ce repas</Btn>
+                  <Btn small variant="ghost" onClick={() => setOuvert(ouvert === x.id ? null : x.id)}>{ouvert === x.id ? "Masquer" : "Préparation"}</Btn>
+                </div>
+              </Card>
+            ))}
+            {!r.idees.length && <p style={{ fontSize: 15, color: THEME.gris, lineHeight: 1.5 }}>Aucune recette ne correspond à ton régime et à ton temps de cuisine. Tu peux élargir ces réglages dans Profil.</p>}
+          </div>
+          <p style={{ fontSize: 14, color: THEME.gris, lineHeight: 1.5 }}>Quantités ajustées à ce qu'il te reste, poids des aliments tel qu'indiqué dans la base. Vérifie toi-même les ingrédients en cas d'allergie.</p>
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+/* --------------------------------------------------------------------------
+   RÉCUPÉRATION
+   -------------------------------------------------------------------------- */
+function SaisieNuit({ jour, setJour, habitude }) {
+  const maj = (k, v) => {
+    const j = { ...jour, [k]: v || null };
+    const h = dureeNuit(j.coucher, j.lever);
+    setJour(h ? { ...j, sommeilNuit: h } : j);
+  };
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-3">
+        {[["coucher", "Couché à"], ["lever", "Levé à"]].map(([k, l]) => (
+          <label key={k} className="block" style={{ minWidth: 0 }}><div className="fit-eyebrow mb-1.5">{l}</div>
+            <input type="time" className="fit-input" style={{ width: "100%", minWidth: 0, WebkitAppearance: "none", appearance: "none" }} value={jour[k] || ""} onChange={(e) => maj(k, e.target.value)} /></label>
+        ))}
+      </div>
+      <NumField label="Heures dormies cette nuit" value={jour.sommeilNuit} onChange={(v) => setJour({ ...jour, sommeilNuit: v })} suffix="h" placeholder={String(habitude)} />
+      <p style={{ fontSize: 13.5, color: THEME.gris, lineHeight: 1.45 }}>Calculées depuis tes horaires. Corrige si tu as mis longtemps à t'endormir ou si ta montre donne une autre durée.</p>
+    </div>
+  );
+}
+
+function FriseSommeil({ bilan, dateKey }) {
+  const js = Array.from({ length: 7 }, (_, i) => cleMoins(dateKey, 6 - i));
+  return (
+    <div className="relative flex items-end gap-2" style={{ height: 132 }} role="img" aria-label={`Sommeil des 7 dernières nuits : ${bilan.nSem} notées`}>
+      <span className="absolute left-0 right-0" style={{ bottom: 22 + (REPERE_SOMMEIL / 10) * 90, height: 2, background: THEME.craie, opacity: .55, zIndex: 1 }} />
+      {js.map((cle) => {
+        const x = bilan.nuits.find((n) => n.cle === cle);
+        return (
+          <div key={cle} className="flex-1 flex flex-col items-center justify-end">
+            <span className="w-full flex items-end justify-center fit-data" style={{ height: x ? Math.max(6, (Math.min(10, x.h) / 10) * 90) : 6, borderRadius: 5, paddingBottom: x && x.h >= 2 ? 5 : 0, fontSize: 14, fontWeight: 640, background: x ? DISQUE[x.h >= REPERE_SOMMEIL ? "vert" : "jaune"].fond : THEME.surface2, color: x ? DISQUE[x.h >= REPERE_SOMMEIL ? "vert" : "jaune"].encre : THEME.craie }}>{x && x.h >= 2 ? nb(x.h, 1) : ""}</span>
+            <span style={{ fontSize: 13, color: THEME.gris, height: 18, marginTop: 4 }}>{"DLMMJVS"[new Date(cle + "T12:00").getDay()]}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function CarteSignal({ app }) {
+  const { profil, setProfil } = app;
+  const [sur, setSur] = useState(false);
+  const niveaux = niveauxSignales(profil.signal);
+  if (!niveaux.length) return null;
+  const grave = niveaux[0] === "urgence";
+  return (
+    <div role="alert" className="p-5 space-y-4" style={{ borderRadius: 24, background: grave ? DISQUE.rouge.fond : fondAccent("jaune"), color: grave ? DISQUE.rouge.encre : THEME.craie }}>
+      {niveaux.map((n) => {
+        const c = CONSIGNES[n];
+        return (
+          <div key={n}>
+            <h2 className="fit-display" style={{ fontSize: 23, lineHeight: 1.1 }}>{c.titre}</h2>
+            <p style={{ fontSize: 15, lineHeight: 1.5, marginTop: 6 }}>{c.texte}</p>
+            {c.tel && <a href={`tel:${c.tel}`} className="fit-tap flex items-center justify-center mt-3" style={{ minHeight: 52, borderRadius: 14, fontSize: 17, fontWeight: 720, textDecoration: "none", background: grave && n === "urgence" ? "#FFFFFF" : THEME.craie, color: grave && n === "urgence" ? "#101314" : THEME.noir }}>{c.action}</a>}
+          </div>
+        );
+      })}
+      <div style={{ fontSize: 14.5, lineHeight: 1.5 }}>
+        <p>Signalé le {dateFr(profil.signal.le)} : {SIGNAUX.filter((x) => profil.signal.ids.includes(x.id)).map((x) => x.t.toLowerCase()).join(", ")}.</p>
+        {sur ? <div className="mt-2"><p>Retirer ce signal ? Ta séance redevient disponible.</p>
+          <div className="flex gap-4"><button className="fit-tap" style={{ fontWeight: 700, textDecoration: "underline" }} onClick={() => { haptic(14); setProfil({ ...profil, signal: null }); setSur(false); }}>Oui, retirer</button><button className="fit-tap" onClick={() => setSur(false)}>Garder</button></div></div>
+          : <button className="fit-tap" style={{ fontWeight: 640, textDecoration: "underline", textUnderlineOffset: 3 }} onClick={() => setSur(true)}>C'est réglé</button>}
+      </div>
+    </div>
+  );
+}
+
+function SheetSignaux({ open, onClose, app }) {
+  const { profil, setProfil } = app;
+  const [ids, setIds] = useState([]);
+  useEffect(() => { if (open) setIds(profil.signal?.ids || []); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <Sheet open={open} onClose={onClose} titre="Quelque chose d'inhabituel ?">
+      <p style={{ fontSize: 15, lineHeight: 1.5, marginBottom: 14 }}>Coche ce que tu ressens. L'application ne pose aucun diagnostic : elle te dit seulement vers qui te tourner.</p>
+      <div className="space-y-2">
+        {SIGNAUX.map((x) => {
+          const on = ids.includes(x.id);
+          return <button key={x.id} role="checkbox" aria-checked={on} onClick={() => { haptic(); setIds(on ? ids.filter((i) => i !== x.id) : [...ids, x.id]); }} className="fit-tap w-full text-left flex items-center gap-3 px-4 py-3"
+            style={{ borderRadius: 14, minHeight: 56, fontSize: 15.5, lineHeight: 1.35, background: on ? THEME.craie : THEME.surface2, color: on ? THEME.noir : THEME.craie }}>
+            <span className="flex items-center justify-center" style={{ width: 24, height: 24, flexShrink: 0, borderRadius: 7, boxShadow: `inset 0 0 0 2px ${on ? THEME.noir : THEME.gris}` }}>{on && <Check size={16} strokeWidth={3} />}</span>{x.t}</button>;
+        })}
+      </div>
+      <div className="mt-4"><Btn full disabled={!ids.length && !profil.signal} onClick={() => { setProfil({ ...profil, signal: ids.length ? { ids, le: todayKey() } : null }); onClose(); window.scrollTo({ top: 0, behavior: "smooth" }); }}>{ids.length ? "Voir quoi faire" : "Rien de tout cela"}</Btn></div>
+    </Sheet>
+  );
+}
+
+function Recuperation({ app }) {
+  const { profil, journalMois, jour, setJour, entrainement, setEntrainement, dateKey } = app;
+  const [signaux, setSignaux] = useState(false);
+  const [groupe, setGroupe] = useState(null);
+  const [avant, setAvant] = useState(null);
+  const som = useMemo(() => bilanSommeil(journalMois, dateKey), [journalMois, dateKey]);
+  const point = useMemo(() => pointRecuperation(journalMois, entrainement, dateKey), [journalMois, entrainement, dateKey]);
+  const muscles = useMemo(() => recuperationMuscles(entrainement.seances, jour.courbatures, dateKey), [entrainement.seances, jour.courbatures, dateKey]);
+  const decider = (ok) => {
+    if (ok) { setAvant(entrainement.programme); setEntrainement({ ...entrainement, programme: adapterProgramme(entrainement.programme, { volumeMult: 0.8, rpeDelta: -1, motif: "recuperation" }) }); }
+    setJour({ ...jour, decisionRecup: { date: dateKey, accepte: ok, observe: point.observe, hypothese: point.hypothese, texte: "Semaine allégée : environ 20 % de séries en moins, un cran d'effort sous la prescription." } });
+  };
+  const ETATS = { sensible: ["Encore sensible", "rouge"], recent: ["Travaillé récemment", "jaune"], pret: ["Repos suffisant a priori", "vert"] };
+  const autres = Object.entries(GROUPES_MUSCULAIRES).filter(([k]) => k !== "cardio" && k !== "mobilite" && !muscles.some((m) => m.id === k));
+  const noter = (k, v) => setJour({ ...jour, courbatures: { ...(jour.courbatures || {}), [k]: v } });
+  return (
+    <div className="px-5 pt-5 space-y-9">
+      <CarteSignal app={app} />
+      <div>
+        <div className="flex items-end gap-3 mb-5">
+          <span className="fit-nombre" style={{ fontSize: 76 }}>{som.moyenne ? nb(som.moyenne, 1) : "?"}</span>
+          <span style={{ fontSize: 15, lineHeight: 1.3, paddingBottom: 5 }}>heures par nuit<br /><span style={{ color: THEME.gris }}>{som.nSem ? `${som.nSem} nuit${som.nSem > 1 ? "s" : ""} notée${som.nSem > 1 ? "s" : ""} sur 7` : "Note ta première nuit"}</span></span>
+        </div>
+        <FriseSommeil bilan={som} dateKey={dateKey} />
+        <p style={{ fontSize: 14.5, lineHeight: 1.5, marginTop: 10 }}>
+          {som.nSem >= 3 ? (som.manque > 0 ? `${nb(som.manque, 1)} h sous le repère de 7 h, additionnées sur les nuits notées. ` : "Toutes tes nuits notées atteignent le repère de 7 h. ") : "Le trait marque le repère de 7 h chez l'adulte. "}
+          {som.variation != null && (som.variation > 60 ? `Tes horaires varient d'environ ${som.variation} min d'une nuit à l'autre.` : `Tes horaires sont réguliers, à ${som.variation} min près.`)}
+        </p>
+        <div className="mt-5"><SaisieNuit jour={jour} setJour={setJour} habitude={profil.sommeil} /></div>
+        <Preuves ids={["sommeilforce", "regularite"]} />
+      </div>
+
+      <Card accent={point.type && !point.decision ? "jaune" : undefined} style={{ padding: 18 }}>
+        <h2 className="fit-display" style={{ fontSize: 22, lineHeight: 1.1, marginBottom: 12 }}>Ta semaine</h2>
+        <Etages point={point} decision={point.decision} oui="Alléger la semaine" non="Garder mon programme" onDecider={point.type ? decider : null} />
+        {avant && point.decision?.accepte && <div className="mt-3"><Btn small variant="ghost" onClick={() => { setEntrainement({ ...entrainement, programme: avant }); setJour({ ...jour, decisionRecup: null }); setAvant(null); }}>Annuler l'allègement</Btn></div>}
+        <div className="mt-5"><div className="fit-eyebrow mb-1.5">Stress aujourd'hui, de 1 calme à 5 très élevé</div>
+          <Segmented cols={5} value={jour.stressJour} onChange={(v) => setJour({ ...jour, stressJour: v })} options={[1, 2, 3, 4, 5].map((n) => ({ v: n, l: String(n) }))} /></div>
+        <Preuves ids={["stress", "chargeblessure"]} />
+      </Card>
+
+      <div>
+        <Eyebrow>Muscle par muscle</Eyebrow>
+        {!muscles.length && <p style={{ fontSize: 15, color: THEME.gris, lineHeight: 1.5 }}>Tes muscles apparaissent ici après ta première séance enregistrée.</p>}
+        <div>{muscles.map((m) => {
+          const [l, c] = ETATS[m.etat], on = groupe === m.id;
+          return (
+            <div key={m.id} style={{ borderBottom: `1px solid ${THEME.rule}` }}>
+              <button className="fit-tap w-full text-left flex items-center gap-3 py-3" aria-expanded={on} onClick={() => { haptic(6); setGroupe(on ? null : m.id); }}>
+                <span style={{ width: 9, height: 34, borderRadius: 3, flexShrink: 0, background: DISQUE[c].fond }} />
+                <span className="flex-1" style={{ minWidth: 0 }}><span className="block" style={{ fontSize: 16.5, fontWeight: 640 }}>{m.nom}</span>
+                  <span className="block" style={{ fontSize: 14, color: THEME.gris, lineHeight: 1.4 }}>{l}{m.dernier ? `, ${m.dernier.j === 0 ? "séance aujourd'hui" : m.dernier.j === 1 ? "séance hier" : `séance il y a ${m.dernier.j} jours`}` : ""}</span></span>
+                <ChevronDown size={16} style={{ color: THEME.gris, transform: on ? "rotate(180deg)" : "none", transition: "transform .2s" }} />
+              </button>
+              {on && <div className="fit-fade pb-4">
+                {m.dernier && <p style={{ fontSize: 14.5, lineHeight: 1.5 }}>{nb(m.dernier.series, 1)} série{m.dernier.series > 1 ? "s" : ""}{m.dernier.dures ? `, dont ${nb(m.dernier.dures, 1)} proche${m.dernier.dures > 1 ? "s" : ""} de l'échec` : ""}. {m.dernier.repere ? `Repère de repos : ${m.dernier.repere} h.` : "Trop léger pour demander un repos particulier."}</p>}
+                <div className="fit-eyebrow mt-3 mb-1.5">Courbatures aujourd'hui</div>
+                <Segmented cols={4} value={m.courbature} onChange={(v) => noter(m.id, v)} options={["Aucune", "Un peu", "Nettes", "Fortes"].map((x, v) => ({ v, l: x }))} />
+              </div>}
+            </div>
+          );
+        })}</div>
+        {autres.length > 0 && <details className="mt-3"><summary style={{ fontSize: 15, fontWeight: 600, cursor: "pointer", padding: "10px 0" }}>Noter une courbature ailleurs</summary>
+          <div className="flex flex-wrap gap-2 pt-1">{autres.map(([k, g]) => <Chip key={k} onClick={() => { noter(k, 1); setGroupe(k); }}>{g.nom}</Chip>)}</div></details>}
+        <p style={{ fontSize: 14, color: THEME.gris, lineHeight: 1.5, marginTop: 12 }}>C'est un repère de temps tiré de tes séances et de ton ressenti. L'état réel du muscle ne se mesure pas ici : si ta première série est normale, continue.</p>
+        <Preuves ids={["recuperation48"]} />
+      </div>
+
+      <div>
+        <Eyebrow>Un signe inhabituel</Eyebrow>
+        <p style={{ fontSize: 15, lineHeight: 1.5, marginBottom: 12 }}>Douleur dans la poitrine, malaise, articulation gonflée, rapport difficile à la nourriture : certaines choses passent avant l'entraînement.</p>
+        <Btn full variant="ghost" icon={AlertTriangle} onClick={() => setSignaux(true)}>Vérifier un signe</Btn>
+      </div>
+      <SheetSignaux open={signaux} onClose={() => setSignaux(false)} app={app} />
+    </div>
+  );
+}
+
+/* --------------------------------------------------------------------------
    ÉCRAN — PROGRÈS : ce que les mesures disent, au même endroit
    -------------------------------------------------------------------------- */
 function Progres({ app }) {
   const [vue, setVue] = useState(app.sousEcran.current || "force");
   return (
     <div className="pb-6">
-      <TeteEcran titre="Progrès" value={vue} onChange={setVue} options={[{ v: "force", l: "Performances" }, { v: "corps", l: "Corps" }, { v: "plan", l: "Recomposition" }]} />
+      <TeteEcran titre="Progrès" value={vue} onChange={setVue} options={[{ v: "force", l: "Performances" }, { v: "corps", l: "Corps" }, { v: "recup", l: "Récupération" }, { v: "plan", l: "Recomposition" }]} />
       {vue === "force" && <Progression app={app} />}
       {vue === "corps" && <Corps app={app} />}
+      {vue === "recup" && <Recuperation app={app} />}
       {vue === "plan" && <div className="px-5 pt-5"><PlanRecomposition app={app} /></div>}
     </div>
   );
@@ -5078,7 +5688,7 @@ function Corps({ app }) {
               <R.Line type="monotone" dataKey="p" stroke={THEME.craie} strokeWidth={3} dot={{ r: 3.5, fill: THEME.craie }} />
             </R.LineChart>
           )} />
-          <BoucleAjustement poidsHist={poidsHist} obj={obj} profil={profil} />
+          <BoucleAjustement poidsHist={poidsHist} obj={obj} profil={profil} aller={aller} reel={depenseReelle(journalMois, poidsHist, profil, todayKey()).etat !== "attente"} />
         </div>
       ) : <p style={{ fontSize: 14.5, color: THEME.gris, lineHeight: 1.5 }}>La courbe apparaît à partir de deux pesées.</p>}
       {tendance.length >= 2 && (
@@ -5217,12 +5827,14 @@ function CarteReadiness({ app }) {
           )}
           <div className="mt-3 pt-3 space-y-3" style={{ borderTop: `1px solid ${THEME.rule}` }}>
             <div className="fit-eyebrow">Ajuster pour aujourd'hui</div>
-            <NumField label="Sommeil cette nuit" value={jour.sommeilNuit} onChange={(v) => setJour({ ...jour, sommeilNuit: v })} suffix="h" placeholder={String(profil.sommeil)} />
+            <SaisieNuit jour={jour} setJour={setJour} habitude={profil.sommeil} />
             <div>
               <div className="fit-eyebrow mb-1.5">Stress aujourd'hui</div>
               <Segmented cols={5} value={jour.stressJour ?? profil.stress} onChange={(v) => setJour({ ...jour, stressJour: v })} options={[1, 2, 3, 4, 5].map((n) => ({ v: n, l: String(n) }))} />
             </div>
             <NumField label="Douleur ou gêne" value={jour.douleur} onChange={(v) => setJour({ ...jour, douleur: v })} suffix="/10" placeholder="0" />
+            {+jour.douleur >= 6 && <p style={{ fontSize: 14.5, lineHeight: 1.5 }}>À ce niveau, ne force pas dessus. Si la douleur est vive, nouvelle ou dans la poitrine, vérifie-la dans Récupération.</p>}
+            <Btn full small variant="ghost" onClick={() => app.aller("recuperation")}>Voir ma récupération</Btn>
           </div>
         </div>
       )}
@@ -5251,13 +5863,14 @@ function AlerteCarence({ a }) {
   );
 }
 
-function BoucleAjustement({ poidsHist, obj, profil }) {
+function BoucleAjustement({ poidsHist, obj, profil, reel, aller }) {
   const pts = poidsHist.slice(-21);
   if (pts.length < 4) return null;
-  const j0 = new Date(pts[0].d), j1 = new Date(pts[pts.length - 1].d);
-  const sem = Math.max((j1 - j0) / 6048e5, 0.5);
-  const delta = pts[pts.length - 1].poids - pts[0].poids;
-  const parSem = delta / sem;
+  const tp = tendancePoids(pts, pts[pts.length - 1].d, 1e4);
+  if (!tp || tp.duree < 7) return null;
+  const sem = tp.duree / 7;
+  const parSem = tp.parJour * 7;
+  const delta = parSem * sem;
   const pctSem = (parSem / profil.poids) * 100;
   const o = obj.obj;
   const attendu = o.ecart[1] > 0 ? [0.15, 0.6] : o.ecart[1] < 0 ? [-1.1, -0.35] : [-0.15, 0.15];
@@ -5288,6 +5901,8 @@ function BoucleAjustement({ poidsHist, obj, profil }) {
       <Pourquoi couleur={dans ? "vert" : "jaune"} titre={dans ? "Tendance conforme" : "Ajustement proposé"}>
         {dans
           ? <p>La tendance correspond à l'objectif ({o.vitesse}). Rien à changer : laisse tourner et continue de mesurer.</p>
+          : reel ? <><p>La tendance observée ne correspond pas à l'objectif ({o.vitesse}). Ton journal est assez rempli pour comparer ce que tu manges à ton poids : c'est lui qui décide d'un changement, pas la balance seule.</p>
+            <div className="mt-2"><Btn small variant="ghost" onClick={() => aller("bilan")}>Ouvrir le bilan nutrition</Btn></div></>
           : <p>La tendance observée ne correspond pas à l'objectif ({o.vitesse}). Proposition : {ajust > 0 ? "+" : ""}{ajust} kcal/j sur les glucides, puis réévaluation dans deux semaines. C'est la réalité observée qui prime toujours sur la formule théorique — une équation estime, la balance mesure.</p>}
       </Pourquoi>
     </Card>
@@ -5302,15 +5917,19 @@ function Nutrition({ app }) {
   const { profil, jour, setJour, dateKey, setDateKey, cuisine, setCuisine, journalMois } = app;
   const [onglet, setOnglet] = useState(app.sousEcran.current || "journal");
   const [ajout, setAjout] = useState(null); // repas ciblé
+  const [finir, setFinir] = useState(false);
   const foods = useMemo(() => [...cuisine.customFoods, ...BASE_FOODS], [cuisine.customFoods]);
   const obj = useMemo(() => objectifsDuJour(profil, jour), [profil, jour]);
   const tot = useMemo(() => totauxJour(jour), [jour]);
 
-  const ajouterItem = (item, repas) => {
-    const j = { ...jour, repas: { ...jour.repas, [repas]: [...jour.repas[repas], item] } };
-    setJour(j);
-    setCuisine({ ...cuisine, recents: [item.nom, ...(cuisine.recents || []).filter((n) => n !== item.nom)].slice(0, 25) });
+  // Un repas entier s'ajoute en une fois : aliment par aliment, chaque écriture
+  // effaçait la précédente et seul le dernier ingrédient d'une recette restait.
+  const ajouterItems = (items, repas) => {
+    const noms = items.map((x) => x.nom);
+    setJour({ ...jour, repas: { ...jour.repas, [repas]: [...jour.repas[repas], ...items] } });
+    setCuisine({ ...cuisine, recents: [...new Set([...noms, ...(cuisine.recents || [])])].slice(0, 25) });
   };
+  const ajouterItem = (item, repas) => ajouterItems([item], repas);
   const supprimerItem = (repas, i) => {
     const arr = [...jour.repas[repas]]; arr.splice(i, 1);
     setJour({ ...jour, repas: { ...jour.repas, [repas]: arr } });
@@ -5326,7 +5945,7 @@ function Nutrition({ app }) {
   return (
     <div className="pb-6">
       <TeteEcran titre="Nutrition" value={onglet} onChange={setOnglet} options={[
-        { v: "journal", l: "Journal" }, { v: "recettes", l: "Recettes" }, { v: "courses", l: "Courses" }, { v: "semaine", l: "Semaine" }, { v: "base", l: "Aliments" }, { v: "avance", l: "Détails" }]} />
+        { v: "journal", l: "Journal" }, { v: "bilan", l: "Bilan" }, { v: "recettes", l: "Recettes" }, { v: "courses", l: "Courses" }, { v: "semaine", l: "Semaine" }, { v: "base", l: "Aliments" }, { v: "avance", l: "Détails" }]} />
 
       {onglet === "journal" && (
         <div className="px-5 pt-3 space-y-6">
@@ -5337,6 +5956,7 @@ function Nutrition({ app }) {
               style={{ opacity: dateKey >= todayKey() ? .25 : 1 }}><ChevronRight size={22} /></button>
           </div>
           <BilanNutrition obj={obj} tot={tot} />
+          <Btn full variant="ghost" onClick={() => setFinir(true)}>Trouver un repas pour finir la journée</Btn>
 
           <div className="space-y-2.5">
             {Object.entries(REPAS_LABELS).map(([k, label]) => {
@@ -5367,12 +5987,14 @@ function Nutrition({ app }) {
         </div>
       )}
 
+      {onglet === "bilan" && <BilanNutritionnel app={app} />}
       {onglet === "courses" && <div className="pt-3"><Courses app={app} /></div>}
       {onglet === "base" && <BaseAliments foods={foods} cuisine={cuisine} setCuisine={setCuisine} onAjout={(item) => ajouterItem(item, "collation")} jour={jour} />}
-      {onglet === "recettes" && <Recettes app={app} foods={foods} obj={obj} tot={tot} ajouterItem={ajouterItem} />}
+      {onglet === "recettes" && <Recettes app={app} foods={foods} obj={obj} tot={tot} ajouterItems={ajouterItems} />}
       {onglet === "semaine" && <Semainier app={app} obj={obj} foods={foods} />}
       {onglet === "avance" && <NutritionAvancee app={app} tot={tot} obj={obj} />}
 
+      <SheetFinirJournee open={finir} onClose={() => setFinir(false)} obj={obj} tot={tot} foods={foods} profil={profil} onAjout={(items, repas) => { ajouterItems(items, repas); setFinir(false); }} />
       <SheetAjout open={!!ajout} onClose={() => setAjout(null)} repas={ajout} foods={foods} cuisine={cuisine} setCuisine={setCuisine}
         onAjout={(item) => { ajouterItem(item, ajout); setAjout(null); }} jour={jour} />
     </div>
@@ -5820,6 +6442,7 @@ function FicheComplement({ c }) {
             <p className="mt-1">{c.verdict}</p>
           </div>
           <p style={{ color: THEME.gris }}>{c.reserve}</p>
+          {c.inter && <p><strong style={{ fontWeight: 640 }}>Interactions.</strong> {c.inter}</p>}
         </div>
       )}
     </div>
@@ -6090,7 +6713,7 @@ function NutritionAvancee({ app, tot, obj }) {
    Recettes à partir du frigo — A.5
    -------------------------------------------------------------------------- */
 
-function Recettes({ app, foods, obj, tot, ajouterItem }) {
+function Recettes({ app, foods, obj, tot, ajouterItems }) {
   const { cuisine, setCuisine, profil, appelClaude, apiEtat } = app;
   const [vue, setVue] = useState("suggestions");
   const [q, setQ] = useState("");
@@ -6200,7 +6823,7 @@ Propose 2 recettes utilisant en priorité ce qui est disponible. Réponds UNIQUE
             ))} />
           <div className="space-y-2.5">
             <Eyebrow>Toutes les recettes</Eyebrow>
-            {classees.slice(0, 12).map((r) => <CarteRecette key={r.id} r={r} foods={foods} ajouterItem={ajouterItem} cuisine={cuisine} setCuisine={setCuisine} />)}
+            {classees.slice(0, 12).map((r) => <CarteRecette key={r.id} r={r} foods={foods} ajouterItems={ajouterItems} cuisine={cuisine} setCuisine={setCuisine} />)}
           </div>
         </>
       )}
@@ -6208,14 +6831,11 @@ Propose 2 recettes utilisant en priorité ce qui est disponible. Réponds UNIQUE
   );
 }
 
-function CarteRecette({ r, foods, ajouterItem, cuisine, setCuisine }) {
+function CarteRecette({ r, foods, ajouterItems, cuisine, setCuisine }) {
   const [open, setOpen] = useState(false);
   const fav = (cuisine.favoris || []).includes(r.id);
   const logger = () => {
-    r.ing.forEach(([nom, g]) => {
-      const f = resoudreIngredient(nom, foods); if (!f) return;
-      ajouterItem({ nom: f.nom, g, cat: f.cat, kcal100: f.kcal, prot100: f.prot, gluc100: f.gluc, lip100: f.lip, sat100: f.sat, sucres100: f.sucres, fibres100: f.fibres, micros: f.micros }, "dej");
-    });
+    ajouterItems(r.ing.map(([nom, g]) => { const f = resoudreIngredient(nom, foods); return f && itemDe(f, g); }).filter(Boolean), "dej");
     haptic(16); setOpen(false);
   };
   return (
@@ -6290,6 +6910,7 @@ function Entrainement({ app }) {
     <div className="pb-6">
       <TeteEcran titre="Séances" value={onglet} onChange={setOnglet} options={[
         { v: "programme", l: "Ma semaine" }, { v: "exos", l: "Exercices" }, { v: "muscles", l: "Muscles" }]} />
+      {seanceSuspendue(app.profil.signal) && <div className="px-5 pt-4"><CarteSignal app={app} /></div>}
 
       {onglet === "programme" && (
         <div className="px-5 pt-4 space-y-8">
@@ -9403,6 +10024,7 @@ function Profil({ app }) {
             <Ligne g={`Travail — ${METIERS[p.metier].nom}`} d={`+${obj.metier} kcal`} />
             <Ligne g={`Pas (${obj.pas})`} d={`+${obj.kPas} kcal`} />
             <Ligne g="Entraînement" d={`+${obj.kSeance} kcal`} />
+            {obj.correction ? <Ligne g="Correction tirée de ton suivi" d={`${signe(obj.correction)} kcal`} /> : null}
             <Ligne g="Maintenance estimée" d={`${obj.maintenance} kcal`} couleur="craie" />
             <Ligne g={`Objectif — ${obj.obj.court} (${obj.ecart > 0 ? "+" : ""}${obj.ecart} %)`} d={`${obj.cible} kcal`} couleur={obj.obj.couleur} />
             <Pourquoi couleur="bleu" titre="Pourquoi cette formule">{obj.pourquoiBmr}</Pourquoi>
@@ -9744,7 +10366,7 @@ const TABS = [
    raccourcis (« courses », par exemple) continuent de mener au bon endroit. */
 const ADRESSES = {
   courses: ["nutrition", "courses"], semainier: ["nutrition", "semaine"], muscles: ["entrainement", "muscles"],
-  exercices: ["entrainement", "exos"], corps: ["progres", "corps"], plan: ["progres", "plan"],
+  exercices: ["entrainement", "exos"], corps: ["progres", "corps"], recuperation: ["progres", "recup"], bilan: ["nutrition", "bilan"], plan: ["progres", "plan"],
   science: ["coach", "science"], glossaire: ["coach", "glossaire"], installation: ["profil", "appareil"], donnees: ["profil", "donnees"],
 };
 const adresseDe = (cible) => ADRESSES[cible] || [ECRANS[cible] ? cible : "dashboard", null];
@@ -10124,7 +10746,7 @@ function Application() {
         </header>
       )}
 
-      <main key={`${tab}-${lieu.n}`} className="fit-scroll relative z-10"
+      <main key={`${tab}-${lieu.n}`} className="fit-scroll relative"
         style={{ paddingTop: pleinEcran ? "env(safe-area-inset-top)" : 0, paddingBottom: pleinEcran ? 0 : "calc(86px + env(safe-area-inset-bottom))" }}>
         {/* Une erreur dans un écran ne fait plus tomber la navigation : les
             autres onglets et la sauvegarde restent accessibles. */}
