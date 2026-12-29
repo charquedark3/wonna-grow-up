@@ -61,11 +61,11 @@ const AMBIANCES = {
     rouge: "#C4231B", bleu: "#1D58BD", jaune: "#805900", vert: "#1C6E43", blanc: "#4F585C",
   },
 };
-const THEME = { ...AMBIANCES.sombre };
-let ambianceActive = "sombre";
+const THEME = { ...AMBIANCES.clair };
+let ambianceActive = "clair";
 function poserAmbiance(choix) {
   const auto = typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: light)").matches ? "clair" : "sombre";
-  ambianceActive = AMBIANCES[choix] ? choix : auto;
+  ambianceActive = AMBIANCES[choix] ? choix : choix === "auto" ? auto : "clair";
   Object.assign(THEME, AMBIANCES[ambianceActive]);
   return ambianceActive;
 }
@@ -4011,6 +4011,7 @@ function Eyebrow({ children, right }) {
 /* L'accent teinte tout le fond de la carte : il se voit d'un coup d'œil et ne
    dépend pas d'un filet de trois pixels. */
 const fondAccent = (c) => melange(THEME.surface, (DISQUE[c] || DISQUE.blanc).fond, c === "blanc" || c === "craie" ? 0 : ambianceActive === "clair" ? 0.13 : 0.2);
+const teinte = (c) => (DISQUE[c] && c !== "blanc" ? fondAccent(c) : THEME.surface2);
 function Card({ children, style, onClick, accent, className = "" }) {
   const interactif = !!onClick;
   return (
@@ -4028,7 +4029,7 @@ function Btn({ children, onClick, variant = "primary", full, small, disabled, ic
   const v = {
     primary: { background: THEME.craie, color: THEME.noir, border: "none" },
     ghost: { background: THEME.surface2, color: THEME.craie, border: "none" },
-    danger: { background: "transparent", color: THEME.rouge, border: `1px solid ${THEME.rouge}` },
+    danger: { background: fondAccent("rouge"), color: THEME.rouge, border: "none" },
     solidAccent: { background: DISQUE.rouge.fond, color: "#fff", border: "none" },
   }[variant];
   return (
@@ -4383,7 +4384,7 @@ function Onboarding({ profil, setProfil, terminer, app }) {
 
   const etapes = [
     {
-      cle: "accueil", titre: "Wonna Grow Up", sous: "Un coach qui explique le pourquoi de chaque série et de chaque gramme. Dix questions, puis ton programme et tes besoins sont calculés.",
+      cle: "accueil", titre: "Wonna Grow Up", sous: "Un coach qui explique le pourquoi de chaque série et de chaque gramme. Quelques questions, puis ton programme et tes besoins sont calculés.",
       contenu: (
         <div className="space-y-3">
           {[
@@ -4406,7 +4407,7 @@ function Onboarding({ profil, setProfil, terminer, app }) {
       cle: "base", titre: "L'essentiel", sous: "Le minimum pour calculer ta dépense. Tout s'affine ensuite.",
       contenu: (
         <div className="space-y-3">
-          <TextField label="Prénom" value={p.prenom} onChange={(v) => set("prenom", v)} placeholder="Nathan" />
+          <TextField label="Prénom" value={p.prenom} onChange={(v) => set("prenom", v)} placeholder="Ton prénom" />
           <Segmented options={[{ v: "H", l: "Homme" }, { v: "F", l: "Femme" }]} value={p.sexe} onChange={(v) => set("sexe", v)} />
           <div className="grid grid-cols-3 gap-2">
             <NumField label="Âge" value={p.age} onChange={(v) => set("age", v)} suffix="ans" />
@@ -4436,7 +4437,7 @@ function Onboarding({ profil, setProfil, terminer, app }) {
         <div className="space-y-3">
           {Object.entries(NIVEAUX).map(([k, n]) => (
             <Card key={k} accent={p.niveau === k ? n.couleur : undefined} onClick={() => { haptic(); set("niveau", k); }}
-              style={{ padding: 14, cursor: "pointer", opacity: p.niveau === k ? 1 : 0.55 }}>
+              style={{ padding: 14, cursor: "pointer", boxShadow: p.niveau === k ? `inset 0 0 0 3px ${THEME.craie}` : "none" }}>
               <div className="flex items-center justify-between">
                 <span className="fit-display" style={{ fontSize: 15 }}>{n.nom}</span>
                 {p.niveau === k && <Check size={16} style={{ color: C(n.couleur) }} />}
@@ -4466,7 +4467,7 @@ function Onboarding({ profil, setProfil, terminer, app }) {
         <div className="space-y-3">
           {Object.entries(OBJECTIFS_ENTRAINEMENT).map(([k, o]) => (
             <Card key={k} accent={p.objectif === k ? o.couleur : undefined} onClick={() => { haptic(); set("objectif", k); }}
-              style={{ padding: 14, cursor: "pointer", opacity: p.objectif === k ? 1 : 0.55 }}>
+              style={{ padding: 14, cursor: "pointer", boxShadow: p.objectif === k ? `inset 0 0 0 3px ${THEME.craie}` : "none" }}>
               <div className="flex items-center justify-between">
                 <span className="fit-display" style={{ fontSize: 14 }}>{o.nom}</span>
                 {p.objectif === k && <Check size={16} style={{ color: C(o.couleur) }} />}
@@ -4478,12 +4479,12 @@ function Onboarding({ profil, setProfil, terminer, app }) {
       ), valide: () => true,
     },
     {
-      cle: "nutri", titre: "Objectif nutritionnel", sous: "Chaque option a ses compromis — ils sont écrits, pas cachés.",
+      cle: "nutri", titre: "Objectif nutritionnel", sous: "Chaque option a ses compromis, écrits noir sur blanc.",
       contenu: (
         <div className="space-y-3">
           {Object.entries(OBJECTIFS_NUTRI).map(([k, o]) => (
             <Card key={k} accent={p.objNutrition === k ? o.couleur : undefined} onClick={() => { haptic(); set("objNutrition", k); }}
-              style={{ padding: 14, cursor: "pointer", opacity: p.objNutrition === k ? 1 : 0.55 }}>
+              style={{ padding: 14, cursor: "pointer", boxShadow: p.objNutrition === k ? `inset 0 0 0 3px ${THEME.craie}` : "none" }}>
               <div className="flex items-center justify-between">
                 <span className="fit-display" style={{ fontSize: 14 }}>{o.nom}</span>
                 {p.objNutrition === k && <Check size={16} style={{ color: C(o.couleur) }} />}
@@ -4540,9 +4541,8 @@ function Onboarding({ profil, setProfil, terminer, app }) {
               const on = p.materiel.includes(k);
               return (
                 <button key={k} onClick={() => { haptic(); set("materiel", on ? p.materiel.filter((x) => x !== k) : [...p.materiel, k]); }}
-                  className="fit-tap rounded-lg px-3 text-left" style={{ background: on ? THEME.surface2 : "transparent",
-                    border: `1px solid ${on ? THEME.craie : THEME.rule}`, color: on ? THEME.craie : THEME.gris, fontSize: 14 }}>
-                  {on && <Check size={13} className="inline mr-1.5" />}{l}
+                  className="fit-tap px-4 text-left" style={{ borderRadius: 14, minHeight: 52, fontWeight: 600, background: on ? THEME.craie : THEME.surface, color: on ? THEME.noir : THEME.craie, fontSize: 15 }}>
+                  {on && <Check size={15} strokeWidth={3} className="inline mr-1.5" />}{l}
                 </button>
               );
             })}
@@ -4562,9 +4562,8 @@ function Onboarding({ profil, setProfil, terminer, app }) {
               const on = (p.zonesSensibles || []).includes(k);
               return (
                 <button key={k} onClick={() => { haptic(); const l = p.zonesSensibles || []; set("zonesSensibles", on ? l.filter((x) => x !== k) : [...l, k]); }}
-                  className="fit-tap rounded-lg px-3 text-left" style={{ background: on ? THEME.surface2 : "transparent",
-                    border: `1px solid ${on ? THEME.rouge : THEME.rule}`, color: on ? THEME.craie : THEME.gris, fontSize: 14 }}>
-                  {on && <Check size={13} className="inline mr-1.5" style={{ color: THEME.rouge }} />}{z.nom}
+                  className="fit-tap px-4 text-left" style={{ borderRadius: 14, minHeight: 52, fontWeight: 600, background: on ? THEME.craie : THEME.surface, color: on ? THEME.noir : THEME.craie, fontSize: 15 }}>
+                  {on && <Check size={15} strokeWidth={3} className="inline mr-1.5" />}{z.nom}
                 </button>
               );
             })}
@@ -4622,23 +4621,39 @@ function Onboarding({ profil, setProfil, terminer, app }) {
 
   const e = etapes[etape];
   const dernier = etape === etapes.length - 1;
+  useLayoutEffect(() => { window.scrollTo(0, 0); }, [etape]);
   return (
-    <div className="min-h-dvh flex flex-col" style={{ paddingTop: "env(safe-area-inset-top)" }}>
-      <div className="px-5 pt-5 pb-3">
-        <div className="flex gap-1 mb-5">
-          {etapes.map((_, i) => <div key={i} className="flex-1 rounded-full" style={{ height: 3, background: i <= etape ? THEME.craie : THEME.rule, transition: "background .3s" }} />)}
+    <div className="flex flex-col" style={{ minHeight: "100dvh", paddingTop: "env(safe-area-inset-top)" }}>
+      <div aria-hidden="true" className="fixed top-0 left-0 right-0 z-50" style={{ height: "env(safe-area-inset-top)", background: "#101314" }} />
+      {etape === 0 ? (
+        <div className="pt-6 pb-5">
+          <div className="relative overflow-hidden" aria-hidden="true" style={{ height: 212 }}>
+            <span className="absolute" style={{ left: 0, right: 20, top: 98, height: 16, background: THEME.gris2, borderRadius: "0 5px 5px 0" }} />
+            <span className="absolute" style={{ left: 22, width: 12, top: 82, height: 48, background: THEME.gris2, borderRadius: 4 }} />
+            <div className="relative flex items-center" style={{ height: 212, paddingLeft: 38, paddingRight: 44, gap: 6 }}>
+              {[["rouge", 208, 62], ["bleu", 194, 58], ["jaune", 172, 52], ["vert", 146, 46], ["blanc", 112, 40]].map(([c, h, l], n) => (
+                <span key={c} className="fit-disque" style={{ flex: `${l} 1 0`, height: h, borderRadius: 11, background: DISQUE[c].fond, animationDelay: `${n * 0.07}s` }} />
+              ))}
+            </div>
+          </div>
+          <h1 className="fit-display px-5" style={{ fontSize: 40, lineHeight: 1, marginTop: 26 }}>{e.titre}</h1>
+          <p className="px-5" style={{ fontSize: 16.5, color: THEME.gris, marginTop: 10, lineHeight: 1.5 }}>{e.sous}</p>
         </div>
-        {etape === 0
-          ? <Wordmark taille={30} />
-          : <>
-              <div className="fit-eyebrow mb-2">Étape {etape} sur {etapes.length - 1}{e.option ? " · facultatif" : ""}</div>
-              <h1 className="fit-display" style={{ fontSize: 27, lineHeight: 1.08 }}>{e.titre}</h1>
-            </>}
-        <p style={{ fontSize: 14.5, color: THEME.gris, marginTop: 9, lineHeight: 1.5 }}>{e.sous}</p>
-      </div>
-      <div className="fit-scroll flex-1 overflow-y-auto px-5 pb-4">{e.contenu}</div>
-      <div className="px-5 pt-3 flex gap-2" style={{ paddingBottom: "calc(16px + env(safe-area-inset-bottom))", borderTop: `1px solid ${THEME.rule}` }}>
-        {etape > 0 && <Btn variant="ghost" onClick={() => setEtape(etape - 1)} icon={ChevronLeft}>{""}</Btn>}
+      ) : (
+        <div className="px-5 pt-4 pb-5">
+          <div className="flex items-center gap-3" style={{ minHeight: 32 }}>
+            <div className="flex-1 overflow-hidden" role="progressbar" aria-label="Avancement" aria-valuemin={0} aria-valuemax={etapes.length - 1} aria-valuenow={etape} style={{ height: 10, borderRadius: 3, background: THEME.surface2 }}>
+              <div style={{ height: "100%", borderRadius: 3, width: `${(etape / (etapes.length - 1)) * 100}%`, background: DISQUE.rouge.fond, transition: "width .3s" }} />
+            </div>
+            <span className="fit-data" style={{ fontSize: 14, color: THEME.gris }}>{etape} sur {etapes.length - 1}</span>
+          </div>
+          <h1 className="fit-display" style={{ fontSize: 34, lineHeight: 1.05, marginTop: 14 }}>{e.titre}</h1>
+          <p style={{ fontSize: 15.5, color: THEME.gris, marginTop: 8, lineHeight: 1.5 }}>{e.sous}</p>
+        </div>
+      )}
+      <div className="flex-1 px-5 pb-6">{e.contenu}</div>
+      <div className="sticky bottom-0 z-20 px-5 pt-3 flex gap-2" style={{ background: THEME.fonte, paddingBottom: "calc(12px + env(safe-area-inset-bottom))" }}>
+        {etape > 0 && <Btn variant="ghost" onClick={() => setEtape(etape - 1)} icon={ChevronLeft} ariaLabel="Étape précédente">{""}</Btn>}
         {e.option && !dernier && <Btn variant="ghost" onClick={() => setEtape(etape + 1)}>Passer</Btn>}
         <Btn full disabled={!e.valide()} onClick={() => { if (!dernier) setEtape(etape + 1); else terminer(); }}>
           {etape === 0 ? "Commencer" : dernier ? "C'est parti" : "Continuer"}
@@ -5396,7 +5411,7 @@ function AvisBloc({ avis }) {
   return (
     <div className="space-y-2.5">
       {blocs.map(([t, lignes, c]) => (
-        <div key={t} className="pl-2.5" style={{ borderLeft: `2px solid ${C(c)}` }}>
+        <div key={t} className="p-3.5" style={{ borderRadius: 14, background: teinte(c) }}>
           <div className="fit-eyebrow" style={{ color: C(c) }}>{t}</div>
           {lignes.map((l, i) => <div key={i} style={{ fontSize: 14, lineHeight: 1.5, marginTop: 3, opacity: .9 }}>{l}</div>)}
         </div>
@@ -5715,8 +5730,8 @@ function BaseAliments({ foods, cuisine, setCuisine, jour }) {
 function CarteAliment({ f, jour }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="rounded-lg" style={{ background: THEME.surface }}>
-      <button onClick={() => { haptic(6); setOpen(!open); }} className="w-full text-left px-3 py-2.5">
+    <div className="overflow-hidden" style={{ borderRadius: 16, background: THEME.surface }}>
+      <button onClick={() => { haptic(6); setOpen(!open); }} className="w-full text-left px-4 py-3.5">
         <div className="flex items-center justify-between">
           <span style={{ fontSize: 14.5 }}>{f.nom}</span>
           <span className="fit-data" style={{ fontSize: 12.5, color: THEME.gris }}>{f.kcal} kcal</span>
@@ -5729,7 +5744,7 @@ function CarteAliment({ f, jour }) {
         </div>}
       </button>
       {open && (
-        <div className="px-3 pb-3 fit-fade space-y-2.5">
+        <div className="px-4 pb-4 fit-fade space-y-2.5">
           <AvisBloc avis={avisAliment(f, f.pg || 100, { seance: jour?.entrainementPrevu })} />
           {Object.keys(f.micros).length > 0 && (
             <div>
@@ -5789,8 +5804,8 @@ function FicheComplement({ c }) {
   const [open, setOpen] = useState(false);
   const pr = PREUVE[c.preuve];
   return (
-    <div className="rounded-lg" style={{ background: THEME.surface, borderLeft: `3px solid ${C(c.couleur)}` }}>
-      <button onClick={() => { haptic(6); setOpen(!open); }} className="w-full text-left px-3 py-2.5">
+    <div className="overflow-hidden" style={{ borderRadius: 16, background: THEME.surface }}>
+      <button onClick={() => { haptic(6); setOpen(!open); }} className="w-full text-left px-4 py-3.5">
         <div className="flex items-center justify-between gap-2">
           <span style={{ fontSize: 14.5, fontWeight: 600 }}>{c.nom}</span>
           <span className="fit-eyebrow" style={{ color: C(pr.c) }}>{pr.l}</span>
@@ -5798,9 +5813,9 @@ function FicheComplement({ c }) {
         {c.dose !== "—" && <div className="fit-data" style={{ fontSize: 12.5, color: THEME.gris, marginTop: 3 }}>{c.dose}</div>}
       </button>
       {open && (
-        <div className="px-3 pb-3 fit-fade space-y-2" style={{ fontSize: 14, lineHeight: 1.55 }}>
+        <div className="px-4 pb-4 fit-fade space-y-2" style={{ fontSize: 14, lineHeight: 1.55 }}>
           <p>{c.quoi}</p>
-          <div className="pl-2.5" style={{ borderLeft: `2px solid ${C(c.couleur)}` }}>
+          <div className="p-3.5" style={{ borderRadius: 14, background: teinte(c.couleur) }}>
             <div className="fit-eyebrow" style={{ color: C(c.couleur) }}>Verdict</div>
             <p className="mt-1">{c.verdict}</p>
           </div>
@@ -5897,16 +5912,16 @@ function NutritionAvancee({ app, tot, obj }) {
                   </div>
                   {ouvert === c.id && (
                     <div className="fit-fade mt-3 space-y-2.5" style={{ fontSize: 14, lineHeight: 1.55 }}>
-                      <div className="pl-2.5" style={{ borderLeft: `2px solid ${C(c.couleur)}` }}>
+                      <div className="p-3.5" style={{ borderRadius: 14, background: teinte(c.couleur) }}>
                         <div className="fit-eyebrow" style={{ color: C(c.couleur) }}>Pour l'entraînement</div>
                         <p className="mt-1">{c.entrainement}</p>
                       </div>
-                      <div className="pl-2.5" style={{ borderLeft: `2px solid ${THEME.rule}` }}>
+                      <div className="p-3.5" style={{ borderRadius: 14, background: teinte("rule") }}>
                         <div className="fit-eyebrow">Au quotidien</div>
                         <p className="mt-1">{c.quotidien}</p>
                       </div>
-                      <p><span style={{ color: THEME.gris }}>Par l'alimentation — </span>{c.alimentaire}</p>
-                      <div className="pl-2.5" style={{ borderLeft: `2px solid ${THEME.rouge}` }}>
+                      <p><span style={{ color: THEME.gris }}>Par l'alimentation. </span>{c.alimentaire}</p>
+                      <div className="p-3.5" style={{ borderRadius: 14, background: teinte("rouge") }}>
                         <div className="fit-eyebrow" style={{ color: THEME.rouge }}>Prudence</div>
                         <p className="mt-1">{c.prudence}</p>
                       </div>
@@ -5965,14 +5980,14 @@ function NutritionAvancee({ app, tot, obj }) {
                   {sec.points.map((pt) => {
                     const pr = PREUVE[pt.preuve];
                     return (
-                      <div key={pt.t} className="pl-3" style={{ borderLeft: `2px solid ${C(pr.c)}` }}>
+                      <div key={pt.t} className="p-3.5" style={{ borderRadius: 14, background: teinte(pr.c) }}>
                         <div className="flex items-baseline justify-between gap-2 flex-wrap">
                           <span style={{ fontSize: 14.5, fontWeight: 600 }}>{pt.t}</span>
                           <span className="fit-eyebrow" style={{ color: C(pr.c) }}>{pr.l}</span>
                         </div>
                         <p style={{ fontSize: 14, lineHeight: 1.55, marginTop: 5 }}>{pt.texte}</p>
                         <p style={{ fontSize: 14, lineHeight: 1.55, marginTop: 6, color: THEME.craie, opacity: .75 }}>
-                          <span style={{ color: THEME.gris }}>En pratique — </span>{pt.pratique}
+                          <span style={{ color: THEME.gris }}>En pratique. </span>{pt.pratique}
                         </p>
                       </div>
                     );
@@ -6127,7 +6142,7 @@ Propose 2 recettes utilisant en priorité ce qui est disponible. Réponds UNIQUE
           <div className="flex flex-wrap gap-1.5">
             {frigo.map((x, i) => (
               <button key={i} onClick={() => { haptic(); setCuisine({ ...cuisine, frigo: frigo.filter((_, j) => j !== i) }); }}
-                className="rounded-full px-3 py-2 flex items-center gap-1.5" style={{ background: THEME.surface2, border: `1px solid ${THEME.rule}`, fontSize: 14 }}>
+                className="px-3.5 flex items-center gap-1.5" style={{ background: THEME.surface2, borderRadius: 11, minHeight: 38, fontSize: 14 }}>
                 {x}<X size={12} style={{ color: THEME.gris2 }} />
               </button>
             ))}
@@ -6391,7 +6406,7 @@ function Entrainement({ app }) {
                 <Eyebrow>Changer de structure</Eyebrow>
                 <div className="space-y-2">
                   {splitsDispo.map((s) => (
-                    <Card key={s.id} accent={prog.splitId === s.id ? obj.couleur : undefined} onClick={() => generer(s.id)} style={{ padding: 12, cursor: "pointer", opacity: prog.splitId === s.id ? 1 : .65 }}>
+                    <Card key={s.id} accent={prog.splitId === s.id ? obj.couleur : undefined} onClick={() => generer(s.id)} style={{ padding: 12, cursor: "pointer", boxShadow: prog.splitId === s.id ? `inset 0 0 0 3px ${THEME.craie}` : "none" }}>
                       <div className="flex items-center justify-between">
                         <span style={{ fontSize: 13.5, fontWeight: 600 }}>{s.nom}</span>
                         <span className="fit-eyebrow" style={{ color: s.objectifs.includes(profil.objectif) ? THEME.gris : THEME.jaune }}>
@@ -6778,8 +6793,8 @@ function SeanceEnCours({ depart, app, fermer }) {
         <div className="mt-5">
         <Pourquoi couleur={obj.couleur} titre="Exécution et erreurs fréquentes">
           <p>{exo.interet}</p>
-          <p className="mt-2"><span style={{ color: THEME.gris }}>Consignes — </span>{exo.consignes}</p>
-          <p className="mt-2"><span style={{ color: THEME.gris }}>Erreurs — </span>{exo.erreurs}</p>
+          <p className="mt-2"><span style={{ color: THEME.gris }}>Consignes. </span>{exo.consignes}</p>
+          <p className="mt-2"><span style={{ color: THEME.gris }}>Erreurs. </span>{exo.erreurs}</p>
           {exo.contre && <p className="mt-2" style={{ color: THEME.rouge }}>Prudence — {exo.contre}</p>}
         </Pourquoi>
 
@@ -6855,8 +6870,8 @@ function FicheTechnique({ id, ouvert }) {
   const pr = PREUVE[t.preuve];
   if (!t) return null;
   return (
-    <div className="rounded-lg" style={{ background: THEME.surface, borderLeft: `3px solid ${C(t.couleur)}` }}>
-      <button onClick={() => { haptic(6); setOpen(!open); }} className="w-full text-left px-3 py-2.5">
+    <div className="overflow-hidden" style={{ borderRadius: 16, background: THEME.surface }}>
+      <button onClick={() => { haptic(6); setOpen(!open); }} className="w-full text-left px-4 py-3.5">
         <div className="flex items-center justify-between gap-2">
           <span style={{ fontSize: 14.5, fontWeight: 600 }}>{t.nom}</span>
           <ChevronDown size={14} style={{ color: THEME.gris2, transform: open ? "rotate(180deg)" : "none", transition: "transform .2s", flexShrink: 0 }} />
@@ -6864,14 +6879,14 @@ function FicheTechnique({ id, ouvert }) {
         <div className="fit-data" style={{ fontSize: 12.5, color: C(t.couleur), marginTop: 3 }}>{t.notation}</div>
       </button>
       {open && (
-        <div className="px-3 pb-3 fit-fade space-y-2" style={{ fontSize: 14, lineHeight: 1.55 }}>
+        <div className="px-4 pb-4 fit-fade space-y-2" style={{ fontSize: 14, lineHeight: 1.55 }}>
           <p>{t.quoi}</p>
-          <div className="pl-2.5" style={{ borderLeft: `2px solid ${THEME.bleu}` }}>
+          <div className="p-3.5" style={{ borderRadius: 14, background: teinte("bleu") }}>
             <div className="fit-eyebrow" style={{ color: THEME.bleu }}>Pourquoi ça marche</div>
             <p className="mt-1">{t.pourquoi}</p>
           </div>
-          <p><span style={{ color: THEME.gris }}>Quand l'utiliser — </span>{t.quand}</p>
-          <div className="pl-2.5" style={{ borderLeft: `2px solid ${THEME.rouge}` }}>
+          <p><span style={{ color: THEME.gris }}>Quand l'utiliser. </span>{t.quand}</p>
+          <div className="p-3.5" style={{ borderRadius: 14, background: teinte("rouge") }}>
             <div className="fit-eyebrow" style={{ color: THEME.rouge }}>Coût en récupération</div>
             <p className="mt-1">{t.cout}</p>
           </div>
@@ -7159,23 +7174,23 @@ function FicheExercice({ e, dispo, compact, deconseille, ouvertId, setOuvertId }
   const open = controle ? ouvertId === e.id : localOpen;
   const setOpen = (v) => (controle ? setOuvertId(v ? e.id : null) : setLocalOpen(v));
   return (
-    <div className="rounded-lg" style={{ background: THEME.surface, opacity: dispo === false ? .55 : 1 }}>
-      <button onClick={() => { haptic(6); setOpen(!open); }} className="w-full text-left px-3 py-2.5">
+    <div className="overflow-hidden" style={{ borderRadius: 16, background: THEME.surface, opacity: dispo === false ? .55 : 1 }}>
+      <button onClick={() => { haptic(6); setOpen(!open); }} className="w-full text-left px-4 py-3.5">
         <div className="flex items-center justify-between gap-2">
-          <span style={{ fontSize: 14.5 }}>{e.nom}</span>
+          <span className="fit-display" style={{ fontSize: 16.5, lineHeight: 1.2 }}>{e.nom}</span>
           <span className="fit-eyebrow whitespace-nowrap">{e.type === "poly" ? "Polyarticulaire" : e.type === "cardio" ? "Cardio" : "Isolation"}</span>
         </div>
         <div className="fit-data" style={{ fontSize: 12.5, color: THEME.gris, marginTop: 2 }}>
-          {e.chefs.map(nomMuscle).join(" · ")}{compact ? "" : ` — ${e.materiel}`}
+          {e.chefs.map(nomMuscle).join(", ")}{compact ? "" : `, ${NOM_MATERIEL[e.materiel] || e.materiel}`}
         </div>
-        {deconseille && <div className="fit-eyebrow mt-1" style={{ color: THEME.rouge }}>Déconseillé — {deconseille}</div>}
+        {deconseille && <div className="fit-eyebrow mt-1" style={{ color: THEME.rouge }}>Déconseillé pour ta zone sensible : {deconseille}</div>}
       </button>
       {open && (
-        <div className="px-3 pb-3 fit-fade space-y-2.5" style={{ fontSize: 14, lineHeight: 1.55 }}>
+        <div className="px-4 pb-4 fit-fade space-y-2.5" style={{ fontSize: 14, lineHeight: 1.55 }}>
           <Execution exercice={e} hauteur={252} nom={e.nom} />
           {BIOMECA[e.nom] && BIOMECA[e.nom].en !== e.nom && <p style={{ color: THEME.gris }}>En anglais : {BIOMECA[e.nom].en}</p>}
           <p>{e.interet}</p>
-          <div className="pl-2.5" style={{ borderLeft: `2px solid ${THEME.bleu}` }}>
+          <div className="p-3.5" style={{ borderRadius: 14, background: teinte("bleu") }}>
             <div className="fit-eyebrow" style={{ color: THEME.bleu }}>Comment le muscle travaille</div>
             <p className="mt-1">{e.mecanique}</p>
           </div>
@@ -7189,19 +7204,19 @@ function FicheExercice({ e, dispo, compact, deconseille, ouvertId, setOuvertId }
               </div>
             ))}
             {e.secondaires.length > 0 && <div style={{ fontSize: 13, color: THEME.gris, marginTop: 6 }}>
-              En soutien — {e.secondaires.map(nomMuscleLong).join(", ")}.
+              En soutien : {e.secondaires.map(nomMuscleLong).join(", ")}.
             </div>}
           </div>
-          <p><span style={{ color: THEME.gris }}>Exécution — </span>{e.consignes}</p>
-          <p><span style={{ color: THEME.gris }}>Erreurs fréquentes — </span>{e.erreurs}</p>
+          <p><span style={{ color: THEME.gris }}>Exécution. </span>{e.consignes}</p>
+          <p><span style={{ color: THEME.gris }}>Erreurs fréquentes. </span>{e.erreurs}</p>
           {e.risques && (
-            <div className="pl-2.5" style={{ borderLeft: `2px solid ${THEME.rouge}` }}>
+            <div className="p-3.5" style={{ borderRadius: 14, background: teinte("rouge") }}>
               <div className="fit-eyebrow" style={{ color: THEME.rouge }}>Risque de blessure</div>
               <p className="mt-1">{e.risques}</p>
             </div>
           )}
-          <p><span style={{ color: THEME.gris }}>Variantes — </span>{e.variantes}</p>
-          {e.contre && <p style={{ color: THEME.rouge }}>Contre-indications — {e.contre}. En cas de doute, l'avis d'un kinésithérapeute prime sur cette fiche.</p>}
+          <p><span style={{ color: THEME.gris }}>Variantes. </span>{e.variantes}</p>
+          {e.contre && <p style={{ color: THEME.rouge }}>Contre-indications : {e.contre}. En cas de doute, l'avis d'un kinésithérapeute prime sur cette fiche.</p>}
           {dispo === false && <p style={{ color: THEME.jaune }}>Matériel absent de ton profil : une substitution automatique sera proposée dans le programme.</p>}
         </div>
       )}
@@ -8229,7 +8244,7 @@ function Anatomie({ app }) {
         <div className="grid grid-cols-2 gap-2">
           {Object.entries(GROUPES_MUSCULAIRES).filter(([, g]) => g.vue === "aucune").map(([k, g]) => (
             <button key={k} onClick={() => { haptic(); setGroupe(k); }} className="fit-tap rounded-lg px-3 py-2.5 text-left"
-              style={{ background: THEME.surface, borderLeft: `3px solid ${C(g.couleur)}` }}>
+              style={{ background: THEME.surface }}>
               <div style={{ fontSize: 14 }}>{g.nom}</div>
               <div className="fit-data" style={{ fontSize: 12.5, color: THEME.gris, marginTop: 2 }}>{exercicesPourGroupe(k).primaires.length} exercices</div>
             </button>
@@ -8303,7 +8318,7 @@ function CarteAction({ proposition, app }) {
       </div>
       <div style={{ fontSize: 14, lineHeight: 1.5, marginTop: 5 }}>{proposition.resume}</div>
       {proposition.pourquoi && (
-        <div className="pl-2.5 mt-2.5" style={{ borderLeft: `2px solid ${THEME.bleu}` }}>
+        <div className="p-3.5 mt-2.5" style={{ borderRadius: 14, background: teinte("bleu") }}>
           <div className="fit-eyebrow" style={{ color: THEME.bleu }}>Pourquoi</div>
           <div style={{ fontSize: 14, lineHeight: 1.5, marginTop: 3 }}>{proposition.pourquoi}</div>
         </div>
@@ -8373,7 +8388,7 @@ function BlocStagnation({ app }) {
                   </div>
                 )}
                 {d.causes.map((c, i) => (
-                  <div key={i} className="pl-3" style={{ borderLeft: `2px solid ${C(couleurConf[c.confiance] || "gris")}` }}>
+                  <div key={i} className="p-3.5" style={{ borderRadius: 14, background: teinte(couleurConf[c.confiance] || "gris") }}>
                     <div className="flex items-baseline justify-between gap-2 flex-wrap">
                       <span style={{ fontSize: 14, fontWeight: 600 }}>{i + 1}. {c.titre}</span>
                       <span className="fit-eyebrow" style={{ color: C(couleurConf[c.confiance] || "gris") }}>confiance {c.confiance}</span>
@@ -8697,8 +8712,8 @@ function PlanRecomposition({ app }) {
         <Eyebrow>Les paliers, sans détour</Eyebrow>
         <div className="space-y-2">
           {(PALIERS_MG[profil.sexe] || PALIERS_MG.H).map((pa) => (
-            <div key={pa.id} className="rounded-lg" style={{ background: THEME.surface, borderLeft: `3px solid ${C(pa.couleur)}` }}>
-              <button onClick={() => { haptic(6); setOuvert(ouvert === pa.id ? null : pa.id); }} className="w-full text-left px-3 py-2.5">
+            <div key={pa.id} className="overflow-hidden" style={{ borderRadius: 16, background: THEME.surface }}>
+              <button onClick={() => { haptic(6); setOuvert(ouvert === pa.id ? null : pa.id); }} className="w-full text-left px-4 py-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <span style={{ fontSize: 14.5, fontWeight: 600 }}>{pa.nom}</span>
                   {pa.danger && <span className="fit-eyebrow" style={{ color: THEME.rouge }}>Zone à risque</span>}
@@ -8706,12 +8721,12 @@ function PlanRecomposition({ app }) {
                 <div style={{ fontSize: 13.5, color: THEME.gris, marginTop: 3, lineHeight: 1.45 }}>{pa.apparence}</div>
               </button>
               {ouvert === pa.id && (
-                <div className="px-3 pb-3 fit-fade space-y-2" style={{ fontSize: 14, lineHeight: 1.55 }}>
-                  <div className="pl-2.5" style={{ borderLeft: `2px solid ${C(pa.couleur)}` }}>
+                <div className="px-4 pb-4 fit-fade space-y-2" style={{ fontSize: 14, lineHeight: 1.55 }}>
+                  <div className="p-3.5" style={{ borderRadius: 14, background: teinte(pa.couleur) }}>
                     <div className="fit-eyebrow" style={{ color: C(pa.couleur) }}>Ce que ça coûte</div>
                     <p className="mt-1">{pa.cout}</p>
                   </div>
-                  <p><span style={{ color: THEME.gris }}>Durée tenable — </span>{pa.duree}</p>
+                  <p><span style={{ color: THEME.gris }}>Durée tenable. </span>{pa.duree}</p>
                 </div>
               )}
             </div>
@@ -8836,18 +8851,18 @@ function Glossaire() {
       </div>
       <div className="space-y-2">
         {liste.map((g) => (
-          <div key={g.t} className="rounded-lg" style={{ background: THEME.surface }}>
-            <button onClick={() => { haptic(6); setOuvert(ouvert === g.t ? null : g.t); }} className="w-full text-left px-3 py-2.5">
+          <div key={g.t} className="overflow-hidden" style={{ borderRadius: 16, background: THEME.surface }}>
+            <button onClick={() => { haptic(6); setOuvert(ouvert === g.t ? null : g.t); }} className="w-full text-left px-4 py-3.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="fit-display" style={{ fontSize: 14 }}>{g.t}</span>
+                <span className="fit-display" style={{ fontSize: 16.5 }}>{g.t}</span>
                 <span className="fit-eyebrow">{g.cat}</span>
               </div>
               {g.dev && <div className="fit-data" style={{ fontSize: 12.5, color: THEME.gris, marginTop: 3 }}>{g.dev}</div>}
             </button>
             {ouvert === g.t && (
-              <div className="px-3 pb-3 fit-fade space-y-2" style={{ fontSize: 14, lineHeight: 1.55 }}>
+              <div className="px-4 pb-4 fit-fade space-y-2" style={{ fontSize: 14, lineHeight: 1.55 }}>
                 <p>{g.d}</p>
-                <div className="pl-2.5" style={{ borderLeft: `2px solid ${THEME.jaune}` }}>
+                <div className="p-3.5" style={{ borderRadius: 14, background: teinte("jaune") }}>
                   <div className="fit-eyebrow" style={{ color: THEME.jaune }}>Exemple</div>
                   <p className="mt-1">{g.ex}</p>
                 </div>
@@ -8876,16 +8891,16 @@ function CarteFait({ f, ouvertParDefaut }) {
   const [ouvert, setOuvert] = useState(!!ouvertParDefaut);
   const p = PREUVE[f.preuve], st = STATUT_REGLE[f.regle.statut];
   return (
-    <div className="rounded-lg" style={{ background: THEME.surface, borderLeft: `3px solid ${C(p.c)}` }}>
-      <button onClick={() => { haptic(6); setOuvert(!ouvert); }} aria-expanded={ouvert} className="w-full text-left px-3 py-3">
+    <div className="overflow-hidden" style={{ borderRadius: 16, background: THEME.surface }}>
+      <button onClick={() => { haptic(6); setOuvert(!ouvert); }} aria-expanded={ouvert} className="w-full text-left px-4 py-3.5">
         <div className="fit-eyebrow" style={{ color: C(p.c) }}>{p.l}</div>
-        <div style={{ fontSize: 14.5, fontWeight: 600, lineHeight: 1.4, marginTop: 4 }}>{f.t}</div>
+        <div className="fit-display" style={{ fontSize: 16.5, lineHeight: 1.25, marginTop: 5 }}>{f.t}</div>
       </button>
       {ouvert && (
-        <div className="px-3 pb-3 fit-fade space-y-3" style={{ fontSize: 14, lineHeight: 1.55 }}>
+        <div className="px-4 pb-4 fit-fade space-y-3" style={{ fontSize: 14, lineHeight: 1.55 }}>
           <p>{f.fait}</p>
           <p style={{ color: THEME.gris }}><span style={{ color: THEME.craie }}>Limites. </span>{f.limites}</p>
-          <div className="pl-2.5" style={{ borderLeft: `2px solid ${C(st.c)}` }}>
+          <div className="p-3.5" style={{ borderRadius: 14, background: teinte(st.c) }}>
             <div className="fit-eyebrow" style={{ color: C(st.c) }}>{st.l}</div>
             <p className="mt-1">{f.regle.texte}</p>
           </div>
@@ -9046,7 +9061,7 @@ function FicheBiomecanique({ e }) {
   const proches = exercicesProches(e), alternatives = alternativesMateriel(e);
   const ecarts = autre ? comparerExercices(e, autre) : [];
   return (
-    <div className="rounded-lg p-3" style={{ border: `1px solid ${THEME.rule}` }}>
+    <div className="p-4" style={{ borderRadius: 14, background: ambianceActive === "clair" ? THEME.noir : THEME.fonte }}>
       <div className="fit-eyebrow mb-1">Biomécanique</div>
       {autre && (
         <div className="grid gap-2 pb-2" style={{ gridTemplateColumns: "1fr 1fr", fontSize: 14, fontWeight: 600, lineHeight: 1.35 }}>
@@ -9068,7 +9083,7 @@ function FicheBiomecanique({ e }) {
         </div>
       ))}
       {autre && (
-        <div className="mt-2 pl-2.5 space-y-1" style={{ borderLeft: `2px solid ${THEME.jaune}` }}>
+        <div className="mt-2 p-3.5 space-y-1" style={{ borderRadius: 14, background: teinte("jaune") }}>
           {ecarts.length ? ecarts.map((t) => <p key={t}>{t}</p>) : <p>Sur ces critères, les deux se valent : prends celui que tu peux charger et répéter le plus régulièrement.</p>}
         </div>
       )}
@@ -9178,7 +9193,7 @@ function Courses({ app }) {
           <div className="grid grid-cols-2 gap-2 mt-3">
             {["Supermarché", "Primeur", "Boucherie", "Magasin bio", "Marché", "Poissonnerie"].map((t) => (
               <a key={t} href={lien(t)} target="_blank" rel="noreferrer" className="fit-tap rounded-lg flex items-center justify-center gap-1.5"
-                style={{ border: `1px solid ${THEME.rule}`, color: THEME.craie, fontSize: 14 }}>
+                style={{ background: THEME.surface2, borderRadius: 12, color: THEME.craie, fontSize: 14, fontWeight: 600 }}>
                 <MapPin size={13} />{t}
               </a>
             ))}
@@ -9293,7 +9308,7 @@ function Profil({ app }) {
             <Eyebrow>Objectif nutritionnel</Eyebrow>
             <div className="space-y-2">
               {Object.entries(OBJECTIFS_NUTRI).map(([k, o]) => (
-                <Card key={k} accent={p.objNutrition === k ? o.couleur : undefined} onClick={() => { haptic(); set("objNutrition", k); }} style={{ padding: 12, cursor: "pointer", opacity: p.objNutrition === k ? 1 : .6 }}>
+                <Card key={k} accent={p.objNutrition === k ? o.couleur : undefined} onClick={() => { haptic(); set("objNutrition", k); }} style={{ padding: 12, cursor: "pointer", boxShadow: p.objNutrition === k ? `inset 0 0 0 3px ${THEME.craie}` : "none" }}>
                   <div className="flex items-center justify-between">
                     <span style={{ fontSize: 14.5, fontWeight: 600 }}>{o.nom}</span>
                     <span className="fit-data" style={{ fontSize: 12.5, color: THEME.gris }}>{o.ecart[0] === o.ecart[1] ? "maintenance" : `${o.ecart[0] > 0 ? "+" : ""}${o.ecart[0]} à ${o.ecart[1] > 0 ? "+" : ""}${o.ecart[1]} %`}</span>
@@ -9303,8 +9318,8 @@ function Profil({ app }) {
                       <p>{o.explication}</p>
                       <p className="mt-2" style={{ color: THEME.gris }}>Vitesse attendue — {o.vitesse}</p>
                       <p className="mt-2" style={{ color: THEME.jaune }}>Compromis — {o.compromis}</p>
-                      {o.demarrage && <p className="mt-2"><span style={{ color: THEME.gris }}>Mise en route — </span>{o.demarrage}</p>}
-                      {o.quantite && <p className="mt-2"><span style={{ color: THEME.gris }}>Gérer les quantités — </span>{o.quantite}</p>}
+                      {o.demarrage && <p className="mt-2"><span style={{ color: THEME.gris }}>Mise en route. </span>{o.demarrage}</p>}
+                      {o.quantite && <p className="mt-2"><span style={{ color: THEME.gris }}>Gérer les quantités. </span>{o.quantite}</p>}
                     </div>
                   )}
                 </Card>
@@ -9330,7 +9345,7 @@ function Profil({ app }) {
               <div className="space-y-2">
                 {Object.entries(NIVEAUX).map(([k, n]) => (
                   <Card key={k} accent={p.niveau === k ? n.couleur : undefined} onClick={() => { haptic(); set("niveau", k); }}
-                    style={{ padding: 13, cursor: "pointer", opacity: p.niveau === k ? 1 : .6 }}>
+                    style={{ padding: 13, cursor: "pointer", boxShadow: p.niveau === k ? `inset 0 0 0 3px ${THEME.craie}` : "none" }}>
                     <div className="flex items-center justify-between">
                       <span style={{ fontSize: 14.5, fontWeight: 600 }}>{n.nom}</span>
                       <span className="fit-eyebrow">{n.duree}</span>
@@ -9419,8 +9434,8 @@ function Profil({ app }) {
       {section === "appareil" && (
         <div>
           <Eyebrow>Apparence</Eyebrow>
-          <Segmented value={app.reglages.ambiance || "auto"} onChange={(v) => { app.setReglages({ ...app.reglages, ambiance: v }); app.sousEcran.current = "appareil"; }}
-            options={[{ v: "auto", l: "Comme le téléphone" }, { v: "clair", l: "Clair" }, { v: "sombre", l: "Sombre" }]} />
+          <Segmented value={app.reglages.ambiance || "clair"} onChange={(v) => { app.setReglages({ ...app.reglages, ambiance: v }); app.sousEcran.current = "appareil"; }}
+            options={[{ v: "clair", l: "Clair" }, { v: "sombre", l: "Sombre" }, { v: "auto", l: "Comme l'iPhone" }]} />
         </div>
       )}
       {section === "appareil" && <SectionAppareil app={app} />}
@@ -10085,6 +10100,8 @@ function Application() {
   return (
     <div className="fit-root" key={ambiance}>
       <style>{feuille()}</style>
+      {/* Derrière l'heure et la batterie, toujours sombre : iOS peut les écrire en blanc. */}
+      <div aria-hidden="true" className="fixed top-0 left-0 right-0 z-50" style={{ height: "env(safe-area-inset-top)", background: "#101314" }} />
 
       {!pleinEcran && (
         <header className="sticky top-0 z-30" style={{ background: THEME.noir, paddingTop: "env(safe-area-inset-top)" }}>
