@@ -3537,7 +3537,8 @@ function enregistrerSeance(entrainement, { seance, logs, notes, date }) {
   return {
     ...entrainement, historiqueCharges: hist,
     seances: [...entrainement.seances, { id: Date.now(), date, jourKey: seance.jourKey, rang: seance.rang, nom: seance.nom,
-      semaine: seance.semaine, logs: Object.fromEntries(Object.entries(logs).filter(([, l]) => l.length)), notes }],
+      semaine: seance.semaine, ...(seance.deload ? { deload: true } : {}),
+      prevu: Object.fromEntries((seance.exos || []).map((e) => [e.exId, { reps: e.reps, rpe: e.rpe, series: e.series, repos: e.repos, ...(e.unite ? { unite: e.unite } : {}) }])), logs: Object.fromEntries(Object.entries(logs).filter(([, l]) => l.length)), notes }],
   };
 }
 
@@ -4267,6 +4268,196 @@ const reduirePhoto = (fichier, cote = 1280) => new Promise((ok, ko) => {
   im.onerror = () => { URL.revokeObjectURL(url); ko(new Error("Image illisible")); };
   im.src = url;
 });
+
+/* --------------------------------------------------------------------------
+   INTELLIGENCE ADAPTATIVE
+   Après chaque séance : comparer, supposer, proposer, faire contrôler, puis
+   laisser la personne décider. Ce qui est observé, supposé et décidé est rangé
+   séparément dans `entrainement.memoire`, et seule une décision change une charge.
+   -------------------------------------------------------------------------- */
+const memoireDe = (ent) => ({ decisions: [], consignes: {}, regles: {}, refusees: [], notes: [], ...(ent?.memoire || {}) });
+const ecrireMemoire = (ent, maj) => ({ ...ent, memoire: { ...memoireDe(ent), ...maj } });
+const VARIATION_SEANCE = 4.2;
+const meilleureSerie = (l) => l.reduce((a, b) => (epley(b.charge, b.reps) > epley(a.charge, a.reps) ? b : a), l[0]);
+const valeurSerie = (x) => (x.charge > 0 ? maxEstime(x) : x.reps);
+const idSeance = (s) => String(s.id || `${s.date}-${s.jourKey || ""}`);
+const prevuDans = (s, exId, prog) => s.prevu?.[exId] || (prog?.seances || []).flatMap((x) => x.exos).find((e) => e.exId === exId) || null;
+
+/* Dernier mot avant l'affichage : une proposition incohérente avec le reste du
+   dossier n'est pas montrée comme un conseil, et la raison est dite. */
+function controlerProposition(p, { profil, entrainement, jour }) {
+  const t = testEnCours(entrainement);
+  if (t?.exId === p.exId) return "Un test est en cours sur cet exercice : y toucher fausserait le résultat.";
+  if (p.type === "monter") {
+    if (seanceSuspendue(profil.signal)) return "Tu as signalé un symptôme : aucune charge ne monte tant qu'il n'est pas réglé.";
+    if (+jour?.douleur >= 4) return "Tu as noté une gêne ce jour-là : on ne monte pas la charge.";
+    if (p.pct > 20) return "L'écart avec la fois précédente est très grand. Vérifie d'abord la saisie.";
+    if (p.vers.charge > p.de.charge * 1.075) return "La hausse dépasserait 7,5 % d'un coup.";
+  }
+  if (!(p.vers.reps > 0) || p.vers.charge < 0) return "La proposition ne tient pas debout.";
+  return null;
+}
+
+function bilanSeance(s, entrainement, { profil, journalMois = {} }) {
+  const { historiqueCharges: hist, programme: prog } = entrainement, jour = journalMois[s.date], nuit = jour?.sommeilNuit, stress = jour?.stressJour;
+  const exos = Object.entries(s.logs || {}).filter(([id, l]) => l.length && exById(id)).map(([exId, l]) => {
+    const pr = prevuDans(s, exId, prog), top = meilleureSerie(l), passe = (hist[exId] || []).filter((x) => x.d < s.date && !x.deload && !x.ignore), avant = passe.at(-1) || null;
+    const comparable = avant && (avant.charge > 0) === (top.charge > 0), pct = comparable ? (valeurSerie(top) / valeurSerie(avant) - 1) * 100 : null;
+    const rpe = l.map((x) => x.rpe).filter((x) => x != null), effort = rpe.length ? moyenne(rpe) : null;
+    const memes = l.filter((x) => x.charge === l[0].charge), chute = memes.length >= 3 && memes[0].reps > 0 ? 1 - memes.at(-1).reps / memes[0].reps : 0;
+    const etat = s.deload || pct == null ? "repere" : pct >= VARIATION_SEANCE ? "mieux" : pct <= -VARIATION_SEANCE ? "moins" : "pareil";
+    return { exId, nom: exById(exId).nom, l, pr, top, avant, passe, pct, effort, chute, etat, absence: avant ? joursEntre(avant.d, s.date) : null };
+  });
+  const gardees = [], ecartees = [];
+  if (!s.deload) exos.forEach((e) => {
+    const { exId, nom, l, pr, top, avant, pct, effort, chute } = e;
+    if (!pr || pr.unite === "s") return;
+    const [min, max] = pr.reps, cible = pr.rpe?.[1] ?? 8, pas = pasDeCharge(exId), kg = top.charge > 0;
+    const base = prochaineSerie({ [exId]: [...e.passe, { d: s.date, ...top }] }, exId, pr, profil.niveau);
+    const dire = (x) => `${x.charge > 0 ? `${fr(x.charge, 1)} kg × ` : ""}${x.reps}${x.charge > 0 ? "" : " répétitions"}`;
+    let p = null;
+    if (kg && pct != null && pct <= -7.5 && e.absence <= COUPURE_REPRISE && avant.reps >= min && avant.reps <= max + 2) p = { type: "repartir", vers: { charge: avant.charge, reps: Math.min(max, avant.reps) },
+      observe: [`${dire(top)} aujourd'hui, contre ${dire(avant)} le ${dateFr(avant.d)} : ${signe(pct, 1)} % de maximum estimé.`, ...(nuit != null && nuit < 6.5 ? [`Nuit de ${fr(nuit, 1)} h.`] : []), ...(stress >= 4 ? [`Stress à ${stress} sur 5.`] : [])],
+      hypothese: (nuit != null && nuit < 6.5) || stress >= 4 ? `${nuit != null && nuit < 6.5 ? (stress >= 4 ? "La nuit courte et le stress peuvent" : "La nuit courte peut") : "Le stress peut"} expliquer cette séance. Une seule séance ne dit rien de ton niveau.` : "Une séance moins bonne arrive sans raison visible. Rien ne dit que tu as perdu de la force.",
+      texte: `La prochaine fois, repars de ${dire({ charge: avant.charge, reps: Math.min(max, avant.reps) })} plutôt que de la séance du jour.` };
+    else if (kg && top.reps < min && effort != null && effort >= cible + 0.5) { const c = Math.min(top.charge - pas, arrondiCharge(top.charge * 0.95, pas)); if (c > 0) p = { type: "baisser", vers: { charge: c, reps: min },
+      observe: [`Meilleure série : ${dire(top)}, pour ${min} à ${max} répétitions prévues.`, `Effort moyen de ${fr(effort, 1)} pour ${fr(cible, 1)} visé.`],
+      hypothese: "La charge est sans doute un peu haute pour la fourchette demandée.", texte: `Descendre à ${fr(c, 1)} kg pour refaire ${min} répétitions propres, puis remonter.` }; }
+    else if (kg && l.length >= 2 && l.every((x) => x.charge === top.charge && x.reps >= max) && effort != null && effort <= cible - 1) { const c = Math.round((top.charge + 2 * pas) * 10) / 10; if (c > base.charge) p = { type: "monter", vers: { charge: c, reps: min },
+      observe: [`Toutes tes séries atteignent ${max} répétitions à ${fr(top.charge, 1)} kg.`, `Effort moyen de ${fr(effort, 1)} pour ${fr(cible, 1)} visé.`],
+      hypothese: "Tu as probablement plus de marge que la progression habituelle ne le prévoit.", texte: `Monter de ${fr(2 * pas, 1)} kg d'un coup, à ${fr(c, 1)} kg × ${min}, au lieu de ${fr(base.charge, 1)} kg.` }; }
+    else if (chute >= 0.34 && effort != null && effort >= 7.5 && pr.repos && pr.repos <= 180) p = { type: "repos", vers: { charge: base.charge, reps: base.reps, repos: pr.repos + 60 },
+      observe: [`À charge égale, tu passes de ${l[0].reps} à ${l.filter((x) => x.charge === l[0].charge).at(-1).reps} répétitions entre la première et la dernière série.`, `Repos prévu : ${fr(pr.repos / 60, 1)} min.`],
+      hypothese: "Le repos est peut-être trop court pour refaire une série équivalente.", texte: "Ajouter une minute de repos sur cet exercice la prochaine fois." };
+    if (!p) return;
+    Object.assign(p, { id: `${idSeance(s)}-${exId}`, exId, nom, pct, de: { charge: top.charge, reps: top.reps } });
+    const refus = controlerProposition(p, { profil, entrainement, jour });
+    if (refus) ecartees.push({ ...p, refus }); else gardees.push(p);
+  });
+  // Trois décisions au plus : au-delà, plus personne ne les lit.
+  const rang = { baisser: 0, repartir: 1, monter: 2, repos: 3 };
+  gardees.sort((a, b) => rang[a.type] - rang[b.type]);
+  const efficaces = {}; exos.forEach((e) => { const n = e.l.filter((x) => (x.rpe ?? 8) >= SERIE_EFFICACE_RPE).length, g = MUSCLES[exById(e.exId).chefs[0]]?.groupe; if (g && n) efficaces[g] = (efficaces[g] || 0) + n; });
+  const compte = (k) => exos.filter((e) => e.etat === k).length, juges = exos.filter((e) => e.etat !== "repere"), efforts = exos.map((e) => e.effort).filter((x) => x != null);
+  const mieux = compte("mieux"), moins = compte("moins"), pl = (n) => (n > 1 ? "s" : "");
+  const avis = [
+    { qui: "Performance", dit: !juges.length ? (s.deload ? "Séance de décharge : elle n'est pas comparée." : "Première séance sur ces exercices : elle sert de repère.") : `${mieux} exercice${pl(mieux)} en hausse, ${moins} en baisse, ${juges.length - mieux - moins} dans la variation normale de ${fr(VARIATION_SEANCE, 1)} %.` },
+    { qui: "Hypertrophie", dit: Object.keys(efficaces).length ? `Séries assez proches de l'échec : ${Object.entries(efficaces).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([g, n]) => `${n} pour ${(GROUPES_MUSCULAIRES[g]?.nom || g).toLowerCase()}`).join(", ")}.` : "Aucune série notée assez près de l'échec pour compter comme stimulante." },
+    { qui: "Fatigue", dit: [efforts.length ? `Effort moyen de ${fr(moyenne(efforts), 1)} sur 10.` : "Effort non noté.", nuit != null ? `Nuit de ${fr(nuit, 1)} h.` : "Nuit non notée."].join(" ") },
+    { qui: "Programmation", dit: gardees.length ? `${gardees.length} ajustement${pl(gardees.length)} à te proposer.` : "Rien à changer : la progression habituelle suffit." },
+    { qui: "Contrôle", dit: ecartees.length ? ecartees.map((e) => `${e.nom} : ${e.refus}`).join(" ") : "Aucune incohérence trouvée." },
+  ];
+  return { exos, propositions: gardees.slice(0, 3), ecartees, avis, mieux, moins, juges: juges.length, series: exos.reduce((a, e) => a + e.l.length, 0) };
+}
+
+/* Une décision ne vaut que pour la prochaine fois : dès qu'une nouvelle séance
+   est notée, la progression normale reprend. */
+function deciderProposition(ent, s, p, accepte, le) {
+  const m = memoireDe(ent), consignes = { ...m.consignes }; delete consignes[p.exId];
+  if (accepte) consignes[p.exId] = { type: p.type, ...p.vers, apres: s.date, le };
+  return ecrireMemoire(ent, { consignes, decisions: [...m.decisions.filter((d) => d.id !== p.id), { id: p.id, date: le, seance: s.date, exId: p.exId, type: p.type, de: p.de, vers: p.vers, observe: p.observe, hypothese: p.hypothese, texte: p.texte, accepte }].slice(-200) });
+}
+function reprendreDecision(ent, p) {
+  const m = memoireDe(ent), consignes = { ...m.consignes }; delete consignes[p.exId];
+  return ecrireMemoire(ent, { consignes, decisions: m.decisions.filter((d) => d.id !== p.id) });
+}
+
+/* Ce qui s'est passé la fois d'après. C'est ce retour qui permet de savoir si
+   les propositions de l'application valent quelque chose pour cette personne. */
+function suiteDecision(d, historique) {
+  const apres = (historique?.[d.exId] || []).find((x) => x.d > d.seance && !x.deload && !x.ignore);
+  if (!apres) return null;
+  const tenu = d.type === "repos" ? apres.reps >= d.vers.reps - 1 : apres.charge >= d.vers.charge && apres.reps >= d.vers.reps;
+  return { d: apres.d, charge: apres.charge, reps: apres.reps, tenu };
+}
+
+/* La charge du jour : la règle générale, corrigée par une décision ou par une
+   règle personnelle que la personne a acceptée. */
+function serieAdaptee(ent, exId, ex, niveau, deload) {
+  const hist = ent.historiqueCharges, base = prochaineSerie(hist, exId, ex, niveau, deload);
+  if (deload || base.charge == null) return base;
+  const m = memoireDe(ent), l = (hist[exId] || []).filter((x) => !x.deload && !x.ignore), h = l.at(-1), c = m.consignes[exId];
+  // La fourchette du jour doit accueillir la consigne, sinon elle a été décidée pour une autre séance.
+  if (c && h?.d === c.apres && c.reps >= ex.reps[0] - 1 && c.reps <= ex.reps[1] + 2) return { ...base, charge: c.charge, reps: c.reps, repos: c.repos, decidee: true, note: `Tu l'as décidé après ta séance du ${dateFr(c.apres)}. ${c.repos ? "Une minute de repos en plus sur cet exercice." : "La progression habituelle reprendra la fois suivante."}` };
+  if (m.regles[`hausse-${exId}`] && h && base.charge > h.charge) {
+    const avant = l.at(-2);
+    if (!(avant && avant.charge === h.charge && avant.reps >= ex.reps[1])) return { ...base, charge: h.charge, reps: Math.min(h.reps, ex.reps[1]), note: `Ta règle personnelle : confirmer ${fr(h.charge, 1)} kg une deuxième fois avant de monter.` };
+  }
+  return base;
+}
+
+/* ----- Ce que l'historique apprend de la personne ----- */
+function haussesDe(l) {
+  const v = (l || []).filter((x) => !x.deload && !x.ignore && x.charge > 0), out = [];
+  v.forEach((x, i) => { const a = v[i - 1]; if (a && x.charge > a.charge && joursEntre(a.d, x.d) <= COUPURE_REPRISE) out.push(maxEstime(x) >= maxEstime(a) * 0.97 && (x.rpe || 8) <= 9.5); });
+  return { n: out.length, tenues: out.filter(Boolean).length };
+}
+
+/* Écart entre chaque séance et la tendance de ses exercices, puis comparaison
+   des jours avec et sans le facteur. La marge est élargie parce qu'on regarde
+   plusieurs facteurs : à force de chercher, on finit par trouver un hasard. */
+function effetFacteur(ent, journalMois, fin, avec, sans) {
+  const parJour = {};
+  Object.keys(ent.historiqueCharges || {}).forEach((id) => {
+    const { pts } = serieAnalysee(ent.historiqueCharges, id, fin), a = ajusterDroite(pts);
+    if (a && a.n >= 5) pts.forEach((p) => { (parJour[p.d] ??= []).push((p.y / a.valeur(p.x) - 1) * 100); });
+  });
+  const A = [], B = [];
+  Object.entries(parJour).forEach(([d, l]) => { const j = journalMois?.[d]; if (!j) return; if (avec(j)) A.push(moyenne(l)); else if (sans(j)) B.push(moyenne(l)); });
+  if (A.length < 4 || B.length < 4) return { n: [A.length, B.length], net: false, ecart: null };
+  const ecart = moyenne(A) - moyenne(B), marge = 1.3 * student(Math.min(A.length, B.length) - 1) * Math.sqrt(ecartType(A) ** 2 / A.length + ecartType(B) ** 2 / B.length);
+  return { n: [A.length, B.length], ecart, marge, net: Math.abs(ecart) > marge && Math.abs(ecart) >= 1 };
+}
+
+function apprentissages(ent, journalMois, fin) {
+  const out = [], hist = ent.historiqueCharges || {}, m = memoireDe(ent);
+  Object.entries(hist).forEach(([exId, l]) => {
+    const h = haussesDe(l); if (!exById(exId) || h.n < 4 || h.tenues / h.n > 0.4) return;
+    const nom = exById(exId).nom;
+    out.push({ id: `hausse-${exId}`, exId, sujet: nom, observe: [`${h.n - h.tenues} hausses de charge sur ${h.n} ont été suivies d'une baisse de performance.`], hypothese: "Tu montes peut-être un peu trop vite sur cet exercice.",
+      texte: "Attendre deux séances réussies à la même charge avant de monter.", regle: true });
+  });
+  const s = effetFacteur(ent, journalMois, fin, (j) => j.sommeilNuit != null && j.sommeilNuit < 6.5, (j) => j.sommeilNuit >= 7);
+  if (s.net) out.push({ id: "sommeil", sujet: "Sommeil", observe: [`${signe(s.ecart, 1)} % en moyenne après une nuit de moins de 6 h 30, à ${fr(s.marge, 1)} près, sur ${s.n[0]} séances contre ${s.n[1]}.`],
+    hypothese: s.ecart < 0 ? "Les nuits courtes semblent te coûter de la force." : "Les nuits courtes ne semblent pas te gêner, ou autre chose compense.", texte: s.ecart < 0 ? "Après une nuit courte, vise le bas de ta fourchette sans t'inquiéter du chiffre." : "Rien à changer." });
+  const t = effetFacteur(ent, journalMois, fin, (j) => j.stressJour >= 4, (j) => j.stressJour != null && j.stressJour <= 3);
+  if (t.net) out.push({ id: "stress", sujet: "Stress", observe: [`${signe(t.ecart, 1)} % en moyenne les jours de stress élevé, à ${fr(t.marge, 1)} près, sur ${t.n[0]} séances contre ${t.n[1]}.`],
+    hypothese: t.ecart < 0 ? "Les jours tendus semblent peser sur tes performances." : "Le stress ne semble pas te freiner.", texte: t.ecart < 0 ? "Ces jours-là, garde une répétition de plus en réserve." : "Rien à changer." });
+  (habitudes(ent, fin, ent.programme?.frequence)?.sautes || []).slice(0, 3).forEach((x) => out.push({ id: `saute-${x.exId}`, exId: x.exId, sujet: x.nom, observe: [`Fait ${x.faits} fois sur ${x.sur} séances où il était prévu.`], hypothese: "Cet exercice ne te convient peut-être pas, ou il tombe trop tard dans la séance.", texte: "Tu peux le remplacer pendant ta prochaine séance, avec « Remplacer cet exercice »." }));
+  return out.map((x) => ({ ...x, acceptee: m.regles[x.id] || null, refusee: m.refusees.includes(x.id) }));
+}
+const trancherRegle = (ent, id, ok, le) => { const m = memoireDe(ent), regles = { ...m.regles }; delete regles[id]; if (ok) regles[id] = { date: le };
+  return ecrireMemoire(ent, { regles, refusees: ok ? m.refusees.filter((x) => x !== id) : [...new Set([...m.refusees, id])] }); };
+const oublierRegle = (ent, id) => { const m = memoireDe(ent), regles = { ...m.regles }; delete regles[id]; return ecrireMemoire(ent, { regles, refusees: m.refusees.filter((x) => x !== id) }); };
+
+const TYPES_DECISION = { repartir: "Repartir de la séance d'avant", baisser: "Baisser la charge", monter: "Monter plus vite", repos: "Allonger le repos" };
+/* Toutes les décisions de l'application au même endroit, quelle que soit la
+   partie qui les a proposées. */
+function journalDecisions(ent, profil) {
+  const m = memoireDe(ent), l = [];
+  m.decisions.forEach((d) => l.push({ id: d.id, date: d.date, sujet: exById(d.exId)?.nom || "Exercice", quoi: TYPES_DECISION[d.type], texte: d.texte, accepte: d.accepte, suite: d.accepte ? suiteDecision(d, ent.historiqueCharges) : null }));
+  (ent.tests || []).forEach((t) => l.push({ id: t.id, date: t.fin?.date || t.debut, sujet: exById(t.exId)?.nom || "Exercice", quoi: `Test : ${HYPOTHESES[t.hyp]?.nom.toLowerCase()}`, texte: t.fin ? (t.fin.garde ? "Changement gardé." : "Changement abandonné.") : "Test en cours.", accepte: t.fin ? t.fin.garde : true }));
+  (ent.cycle?.journal || []).filter((j) => j.date && j.type).forEach((j, i) => l.push({ id: `plan-${i}`, date: j.date, sujet: `Plan, semaine ${j.semaine}`, quoi: "Ajuster le plan", texte: j.texte, accepte: j.accepte }));
+  (profil.calibrage?.journal || []).forEach((j, i) => l.push({ id: `dep-${i}`, date: j.date, sujet: "Dépense calorique", quoi: "Corriger le calcul", texte: j.texte, accepte: j.accepte }));
+  Object.entries(m.regles).forEach(([id, r]) => l.push({ id: `regle-${id}`, date: r.date, sujet: exById(id.replace("hausse-", ""))?.nom || "Règle personnelle", quoi: "Règle personnelle", texte: "Confirmer deux fois avant de monter la charge.", accepte: true, regle: id }));
+  return l.sort((a, b) => b.date.localeCompare(a.date));
+}
+function fiabilite(ent) {
+  const s = memoireDe(ent).decisions.filter((d) => d.accepte).map((d) => suiteDecision(d, ent.historiqueCharges)).filter(Boolean);
+  return { n: s.length, tenus: s.filter((x) => x.tenu).length };
+}
+
+/* Résumé transmis au coach. Les trois natures restent étiquetées pour qu'il ne
+   présente pas une hypothèse comme un fait. */
+function memoirePourCoach(ent, profil, journalMois, fin) {
+  const m = memoireDe(ent), p = progressions(ent.historiqueCharges, fin), a = apprentissages(ent, journalMois, fin).filter((x) => !x.refusee);
+  const l = [];
+  if (m.notes.length) l.push(`DIT PAR LA PERSONNE : ${m.notes.map((n) => n.t).join(" ; ")}`);
+  if (p.some((x) => x.pct != null)) l.push(`OBSERVÉ : ${p.filter((x) => x.pct != null).slice(0, 6).map((x) => `${x.nom} ${ETATS_PROGRES[x.etat].nom.toLowerCase()} (${signe(x.pct, 1)} % sur 4 semaines, à ${fr(x.marge, 1)} près)`).join(" ; ")}`);
+  if (a.length) l.push(`HYPOTHÈSES NON PROUVÉES : ${a.slice(0, 4).map((x) => `${x.sujet} : ${x.hypothese}`).join(" ; ")}`);
+  const d = journalDecisions(ent, profil).slice(0, 5); if (d.length) l.push(`DÉCISIONS DE LA PERSONNE : ${d.map((x) => `${x.date} ${x.sujet}, ${x.quoi.toLowerCase()} : ${x.accepte ? "accepté" : "refusé"}`).join(" ; ")}`);
+  return l.join("\n");
+}
 
 /* --------------------------------------------------------------------------
    MOTEUR D'ACTIONS
@@ -5580,7 +5771,10 @@ function BlocSeance({ app }) {
     <BlocCouleur c="jaune" titre={enCours.seance.nom} sous={`Commencée le ${dateFr(enCours.date)}, ${nbSeriesBrouillon(enCours)} série${nbSeriesBrouillon(enCours) > 1 ? "s" : ""} notée${nbSeriesBrouillon(enCours) > 1 ? "s" : ""}`} action="Reprendre" onAction={() => aller("entrainement")} />
   );
   if (faite) return (
-    <BlocCouleur c="vert" titre={`${faite.nom} : fait`} sous={suite ? `La prochaine : ${suite.seance.nom}` : "Toute la semaine est faite."} action="Voir la semaine" onAction={() => aller("entrainement")} />
+    <div>
+      <BlocCouleur c="vert" titre={`${faite.nom} : fait`} sous={suite ? `La prochaine : ${suite.seance.nom}` : "Toute la semaine est faite."} action="Voir la semaine" onAction={() => aller("entrainement")} />
+      <div className="px-5 mt-3"><OuvrirBilan seance={faite} app={app}>Voir le bilan de la séance</OuvrirBilan></div>
+    </div>
   );
   if (!suite) return <BlocCouleur c="vert" titre="Semaine bouclée" sous="Récupère, puis passe à la semaine suivante." action="Voir la semaine" onAction={() => aller("entrainement")} />;
   const noms = suite.seance.exos.map((e) => exById(e.exId)?.nom).filter(Boolean);
@@ -6421,8 +6615,9 @@ function EspaceCoach({ app }) {
   const [vue, setVue] = useState(app.sousEcran.current || "coach");
   return (
     <div className="pb-2">
-      <TeteEcran titre="Coach" value={vue} onChange={setVue} options={[{ v: "coach", l: "Discussion" }, { v: "science", l: "Science" }, { v: "glossaire", l: "Glossaire" }]} />
+      <TeteEcran titre="Coach" value={vue} onChange={setVue} options={[{ v: "coach", l: "Discussion" }, { v: "memoire", l: "Mémoire" }, { v: "science", l: "Science" }, { v: "glossaire", l: "Glossaire" }]} />
       {vue === "coach" && <Coach app={app} />}
+      {vue === "memoire" && <Memoire app={app} />}
       {vue === "science" && <div className="px-5 pt-4 space-y-5"><Science /></div>}
       {vue === "glossaire" && <div className="px-5 pt-4 space-y-5"><Glossaire /></div>}
     </div>
@@ -7922,6 +8117,137 @@ function SheetRemplacement({ open, onClose, exo, app, exclus, onChoisir }) {
   );
 }
 
+/* --------------------------------------------------------------------------
+   BILAN DE SÉANCE : ce qui s'est passé, ce qu'on en suppose, ce que tu décides
+   -------------------------------------------------------------------------- */
+function CorpsBilanSeance({ seance, app }) {
+  const { entrainement, setEntrainement, profil, journalMois } = app, auj = todayKey();
+  const b = useMemo(() => bilanSeance(seance, entrainement, { profil, journalMois }), [seance, entrainement, profil, journalMois]);
+  const m = memoireDe(entrainement);
+  const libelle = { mieux: ["En hausse", "vert"], moins: ["En baisse", "rouge"], pareil: ["Pareil", "gris"], repere: ["Repère", "gris"] };
+  return (
+    <div className="space-y-8">
+      <div>
+        {b.exos.map((e) => (
+          <div key={e.exId} className="flex items-center gap-3 py-2.5">
+            <span className="flex-1" style={{ fontSize: 15, lineHeight: 1.35 }}><span style={{ fontWeight: 640 }}>{e.nom}</span><br />
+              <span style={{ color: THEME.gris, fontSize: 14 }}>{e.top.charge > 0 ? `${fr(e.top.charge, 1)} kg × ` : ""}{e.top.reps}{e.pr?.unite === "s" ? " s" : e.top.charge > 0 ? "" : " rép."}{e.avant ? `, contre ${e.avant.charge > 0 ? `${fr(e.avant.charge, 1)} kg × ` : ""}${e.avant.reps} le ${dateFr(e.avant.d)}` : ", première fois"}</span></span>
+            <span className="text-right" style={{ fontSize: 14, fontWeight: 640, color: C(libelle[e.etat][1]), whiteSpace: "nowrap" }}>{libelle[e.etat][0]}{e.pct != null && e.etat !== "repere" && <><br /><span className="fit-data" style={{ fontWeight: 540 }}>{signe(e.pct, 1) || "0"} %</span></>}</span>
+          </div>
+        ))}
+        <p style={{ fontSize: 13.5, color: THEME.gris, lineHeight: 1.5, marginTop: 6 }}>D'une séance à l'autre, moins de {fr(VARIATION_SEANCE, 1)} % d'écart ne veut rien dire.</p>
+      </div>
+      <div>
+        <Eyebrow>Pour la prochaine fois</Eyebrow>
+        {!b.propositions.length && <p style={{ fontSize: 15, lineHeight: 1.5 }}>Rien à changer. La progression habituelle suffit, elle est déjà prête dans ta prochaine séance.</p>}
+        <div className="space-y-3">
+          {b.propositions.map((p) => {
+            const d = m.decisions.find((x) => x.id === p.id), utile = (entrainement.historiqueCharges[p.exId] || []).filter((x) => !x.deload && !x.ignore).at(-1)?.d === seance.date;
+            return (
+              <Card key={p.id} accent={d?.accepte ? "vert" : undefined} style={{ padding: 18 }}>
+                <h3 className="fit-display" style={{ fontSize: 19, lineHeight: 1.15, marginBottom: 10 }}>{p.nom}</h3>
+                <Etages point={p} decision={d} oui="D'accord" non="Non, comme d'habitude" onDecider={utile ? (ok) => { haptic(12); setEntrainement(deciderProposition(entrainement, seance, p, ok, auj)); } : undefined} />
+                {d && utile && <button className="fit-tap" onClick={() => { haptic(6); setEntrainement(reprendreDecision(entrainement, p)); }} style={{ fontSize: 14.5, fontWeight: 640, marginTop: 4 }}>Changer d'avis</button>}
+              </Card>
+            );
+          })}
+        </div>
+      </div>
+      <Pourquoi titre="Qui a regardé cette séance">{b.avis.map((a) => <p key={a.qui} className="mb-2"><strong>{a.qui}.</strong> {a.dit}</p>)}</Pourquoi>
+    </div>
+  );
+}
+
+function EcranBilanSeance({ seance, app, onFermer }) {
+  useLayoutEffect(() => { window.scrollTo(0, 0); }, []);
+  return (
+    <div className="px-5" style={{ paddingTop: 20, paddingBottom: "calc(110px + env(safe-area-inset-bottom))" }}>
+      <h1 className="fit-display" style={{ fontSize: 34, lineHeight: 1.05 }}>Séance enregistrée</h1>
+      <p style={{ fontSize: 16, color: THEME.gris, margin: "6px 0 18px" }}>{seance.nom}</p>
+      <CorpsBilanSeance seance={seance} app={app} />
+      <div className="fixed left-0 right-0 bottom-0 z-40 px-5 pt-3" style={{ background: THEME.fonte, paddingBottom: "calc(12px + env(safe-area-inset-bottom))" }}><Btn full onClick={onFermer}>Fermer le bilan</Btn></div>
+    </div>
+  );
+}
+
+/* Rouvre le bilan d'une séance déjà notée : la décision peut attendre. */
+function OuvrirBilan({ seance, app, children, discret }) {
+  const [ouvert, setOuvert] = useState(false), fermer = useCallback(() => setOuvert(false), []);
+  return (
+    <>
+      {discret ? <button className="block w-full text-left" onClick={() => { haptic(6); setOuvert(true); }} aria-label={`Bilan de ${seance.nom} du ${dateFr(seance.date)}`}>{children}</button>
+        : <Btn full variant="ghost" onClick={() => setOuvert(true)}>{children}</Btn>}
+      <Sheet open={ouvert} onClose={fermer} titre={`${seance.nom}, ${dateFr(seance.date)}`} plein>{ouvert && <CorpsBilanSeance seance={seance} app={app} />}</Sheet>
+    </>
+  );
+}
+
+/* --------------------------------------------------------------------------
+   ÉCRAN — MÉMOIRE : dit, observé, supposé, décidé. Jamais mélangés.
+   -------------------------------------------------------------------------- */
+function Memoire({ app }) {
+  const { entrainement, setEntrainement, profil, journalMois, aller } = app, auj = todayKey();
+  const [note, setNote] = useState(""), [tout, setTout] = useState(false);
+  const m = memoireDe(entrainement);
+  const idees = useMemo(() => apprentissages(entrainement, journalMois, auj), [entrainement, journalMois, auj]);
+  const prog = useMemo(() => progressions(entrainement.historiqueCharges, auj), [entrainement.historiqueCharges, auj]);
+  const journal = useMemo(() => journalDecisions(entrainement, profil), [entrainement, profil]);
+  const f = fiabilite(entrainement), actives = idees.filter((x) => !x.refusee), refusees = idees.filter((x) => x.refusee);
+  const h = habitudes(entrainement, auj, entrainement.programme?.frequence), zones = (profil.zonesSensibles || []).length;
+  const dit = [[OBJECTIFS_ENTRAINEMENT[profil.objectif]?.nom, "Objectif"], [`${profil.age} ans, ${profil.taille} cm, niveau ${(NIV(profil).nom || profil.niveau).toLowerCase()}`, "Profil"], [zones ? `${zones} zone${zones > 1 ? "s" : ""} sensible${zones > 1 ? "s" : ""}` : null, "À ménager"], [profil.blessures, "Blessures"], [profil.aversions, "Aliments évités"]].filter(([v]) => v);
+  const ajouter = () => { const t = note.trim(); if (!t) return; haptic(12); setEntrainement(ecrireMemoire(entrainement, { notes: [...m.notes, { id: `${Date.now()}`, t: t.slice(0, 200), date: auj }].slice(-30) })); setNote(""); };
+  const observe = [];
+  if (entrainement.seances.length) observe.push(`${entrainement.seances.length} séance${entrainement.seances.length > 1 ? "s" : ""} notée${entrainement.seances.length > 1 ? "s" : ""} depuis le ${dateFr(entrainement.seances[0].date)}.`);
+  if (h?.rythme != null) observe.push(h.observe[0]);
+  const up = prog.filter((p) => p.etat === "progresse").slice(0, 3), bl = prog.filter((p) => ETATS_BLOQUES.includes(p.etat)).slice(0, 3);
+  if (up.length) observe.push(`En progrès : ${up.map((p) => p.nom.toLowerCase()).join(", ")}.`); if (bl.length) observe.push(`Stables ou en recul : ${bl.map((p) => p.nom.toLowerCase()).join(", ")}.`);
+  return (
+    <div className="px-5 pt-5 space-y-9" style={{ fontSize: 15, lineHeight: 1.5 }}>
+      <p style={{ color: THEME.gris }}>Tout ce que l'application retient de toi, rangé par nature. Seules tes décisions changent tes séances.</p>
+      <div>
+        <Eyebrow>Ce que tu as dit</Eyebrow>
+        {dit.map(([v, k]) => <p key={k}><span style={{ color: THEME.gris }}>{k} : </span>{v}</p>)}
+        <div className="mt-2"><Btn small variant="ghost" onClick={() => aller("profil")}>Modifier mon profil</Btn></div>
+        {m.notes.map((n) => <div key={n.id} className="flex items-center gap-2 mt-2"><span className="flex-1">« {n.t} »</span><button className="fit-tap flex items-center justify-center" style={{ color: THEME.gris }} aria-label={`Oublier : ${n.t}`} onClick={() => { haptic(6); setEntrainement(ecrireMemoire(entrainement, { notes: m.notes.filter((x) => x.id !== n.id) })); }}><X size={18} /></button></div>)}
+        <div className="flex gap-2 mt-4 items-end"><div className="flex-1"><TextField label="Autre chose à retenir" value={note} onChange={setNote} placeholder="Ex. je préfère les haltères" /></div><Btn onClick={ajouter} disabled={!note.trim()}>Retenir</Btn></div>
+        <p style={{ fontSize: 13.5, color: THEME.gris, marginTop: 6 }}>Ces notes sont pour toi et pour le coach. Elles ne changent pas ton programme toutes seules.</p>
+      </div>
+      <div>
+        <Eyebrow>Ce qui est observé</Eyebrow>
+        {observe.length ? observe.map((o) => <p key={o}>{o}</p>) : <p style={{ color: THEME.gris }}>Rien encore. Note ta première séance.</p>}
+        {observe.length > 0 && <div className="mt-2"><Btn small variant="ghost" onClick={() => aller("analyse")}>Ouvrir l'analyse</Btn></div>}
+      </div>
+      <div>
+        <Eyebrow>Ce qui est supposé</Eyebrow>
+        {!actives.length && <p style={{ color: THEME.gris }}>Aucune hypothèse assez solide sur toi pour l'instant. Il faut plusieurs semaines de séances, et des nuits notées pour voir leur effet.</p>}
+        <div className="space-y-3">{actives.map((x) => (
+          <Card key={x.id} accent={x.acceptee ? "vert" : "jaune"} style={{ padding: 18 }}>
+            <h3 className="fit-display" style={{ fontSize: 19, lineHeight: 1.15, marginBottom: 10 }}>{x.sujet}</h3>
+            <Etages point={x} decision={x.acceptee ? { ...x.acceptee, accepte: true, texte: x.texte } : null} oui="Appliquer cette règle" non="Pas vrai pour moi" onDecider={x.regle ? (ok) => { haptic(12); setEntrainement(trancherRegle(entrainement, x.id, ok, auj)); } : undefined} />
+            {!x.regle && <div className="mt-3"><Btn small variant="ghost" onClick={() => setEntrainement(trancherRegle(entrainement, x.id, false, auj))}>Pas vrai pour moi</Btn></div>}
+            {x.acceptee && <div className="mt-3"><Btn small variant="ghost" onClick={() => setEntrainement(oublierRegle(entrainement, x.id))}>Retirer cette règle</Btn></div>}
+          </Card>))}</div>
+        {refusees.length > 0 && <Pourquoi titre={`${refusees.length} hypothèse${refusees.length > 1 ? "s" : ""} que tu as écartée${refusees.length > 1 ? "s" : ""}`}>{refusees.map((x) => <div key={x.id} className="flex items-center justify-between gap-3"><span>{x.sujet} : {x.hypothese}</span><Btn small variant="ghost" onClick={() => setEntrainement(oublierRegle(entrainement, x.id))}>Revoir</Btn></div>)}</Pourquoi>}
+      </div>
+      <div>
+        <Eyebrow>Ce que tu as décidé</Eyebrow>
+        {f.n > 0 && <p className="mb-3">{f.n} proposition{f.n > 1 ? "s" : ""} acceptée{f.n > 1 ? "s" : ""} et suivie{f.n > 1 ? "s" : ""} d'une séance : {f.tenus} {f.tenus > 1 ? "ont" : "a"} tenu.</p>}
+        {!journal.length && <p style={{ color: THEME.gris }}>Aucune décision encore. Elles viendront du bilan affiché après chaque séance.</p>}
+        {(tout ? journal : journal.slice(0, 6)).map((d) => (
+          <div key={d.id} className="py-2.5">
+            <div className="flex items-baseline justify-between gap-3"><span style={{ fontWeight: 640 }}>{d.sujet}</span><span style={{ fontSize: 14, color: THEME.gris, whiteSpace: "nowrap" }}>{dateFr(d.date)}</span></div>
+            <p style={{ color: d.accepte ? THEME.vert : THEME.gris, fontSize: 14.5 }}>{d.quoi} : {d.accepte ? "oui" : "non"}</p>
+            <p style={{ fontSize: 14.5, color: THEME.gris }}>{d.texte}{d.suite ? ` Ensuite : ${d.suite.charge > 0 ? `${fr(d.suite.charge, 1)} kg × ` : ""}${d.suite.reps} le ${dateFr(d.suite.d)}, ${d.suite.tenu ? "objectif tenu" : "objectif manqué"}.` : ""}</p>
+            {/* L'hypothèse a pu disparaître depuis : la règle doit rester retirable. */}
+            {d.regle && !actives.some((x) => x.id === d.regle) && <Btn small variant="ghost" onClick={() => setEntrainement(oublierRegle(entrainement, d.regle))}>Retirer cette règle</Btn>}
+          </div>
+        ))}
+        {!tout && journal.length > 6 && <button className="fit-tap" onClick={() => setTout(true)} style={{ fontWeight: 640 }}>Voir les {journal.length - 6} autres</button>}
+      </div>
+    </div>
+  );
+}
+
 function SeanceEnCours({ depart, app, fermer }) {
   const { profil, entrainement, setEntrainement, majBrouillon } = app;
   const [seance, setSeance] = useState(depart.seance);
@@ -7945,6 +8271,7 @@ function SeanceEnCours({ depart, app, fermer }) {
     try { sessionStorage.setItem("wgu-repos", String(fin)); } catch (e) { /* stockage de session refusé */ }
   }, []);
   const [notes, setNotes] = useState(depart.notes || "");
+  const [bilan, setBilan] = useState(null);
   const timerRef = useRef(null);
   // Chaque série validée est écrite tout de suite sur l'appareil.
   const courant = { seance, idx, logs, notes, date: depart.date };
@@ -7971,7 +8298,7 @@ function SeanceEnCours({ depart, app, fermer }) {
   const ex = seance.exos[idx];
   const exo = exById(ex.exId);
   const exoRef = useRef(exo); exoRef.current = exo;
-  const suggestion = prochaineSerie(entrainement.historiqueCharges, ex.exId, ex, profil.niveau, seance.deload);
+  const suggestion = serieAdaptee(entrainement, ex.exId, ex, profil.niveau, seance.deload);
   const stagnation = detecterStagnation(entrainement.historiqueCharges, ex.exId);
   const series = logs[ex.exId] || [];
   const echauffement = seriesEchauffement(suggestion.charge, exo);
@@ -7984,7 +8311,7 @@ function SeanceEnCours({ depart, app, fermer }) {
     const c = +charge || 0, r = +reps || 0;
     const arr = [...series, { charge: c, reps: r, rpe: +rpe || 8 }];
     setLogs({ ...logs, [ex.exId]: arr });
-    setRepos(ex.repos);
+    setRepos(suggestion.repos || ex.repos);
     // Le record se compare aussi aux séries déjà faites aujourd'hui.
     const reference = [...(entrainement.historiqueCharges[ex.exId] || []), ...series];
     const rec = entrainement.historiqueCharges[ex.exId]?.length ? recordBattu({ [ex.exId]: reference }, ex.exId, c, r) : null;
@@ -8011,9 +8338,11 @@ function SeanceEnCours({ depart, app, fermer }) {
   };
 
   const terminer = () => {
-    setEntrainement(enregistrerSeance(entrainement, courant));
+    const suite = enregistrerSeance(entrainement, courant);
+    setEntrainement(suite);
     majBrouillon(null); setRepos(null);
-    haptic(30); fermer();
+    haptic(30);
+    if (nbSeriesBrouillon(courant)) setBilan(suite.seances.at(-1)); else fermer();
   };
 
   const { setPleinEcran, aller } = app;
@@ -8024,6 +8353,8 @@ function SeanceEnCours({ depart, app, fermer }) {
   const dernier = idx === seance.exos.length - 1;
   const pas = exo.materiel === "halteres" ? 2 : 2.5;
   const duree = (n) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
+
+  if (bilan) return <EcranBilanSeance seance={bilan} app={app} onFermer={fermer} />;
 
   return (
     <div style={{ paddingBottom: `calc(${repos != null ? 196 : 108}px + env(safe-area-inset-bottom))` }}>
@@ -8358,10 +8689,10 @@ function Progression({ app }) {
         <div className="space-y-1.5">
           {[...entrainement.seances].reverse().slice(0, 12).map((s, i) => (
             <Card key={i} style={{ padding: 12 }}>
-              <div className="flex justify-between items-baseline">
-                <span style={{ fontSize: 14.5 }}>{s.nom}</span>
-                <span className="fit-data" style={{ fontSize: 12.5, color: THEME.gris }}>{dateFr(s.date)}</span>
-              </div>
+              <OuvrirBilan seance={s} app={app} discret><span className="flex justify-between items-center" style={{ minHeight: 32 }}>
+                <span style={{ fontSize: 14.5, fontWeight: 600 }}>{s.nom}</span>
+                <span className="fit-data flex items-center gap-1" style={{ fontSize: 13.5, color: THEME.gris }}>{dateFr(s.date)}<ChevronRight size={16} /></span>
+              </span></OuvrirBilan>
               {s.notes && <div style={{ fontSize: 13.5, color: THEME.gris, marginTop: 5, lineHeight: 1.45 }}>{s.notes}</div>}
             </Card>
           ))}
@@ -9752,6 +10083,7 @@ function Coach({ app }) {
 OBJECTIFS — entraînement : ${OBJECTIFS_ENTRAINEMENT[profil.objectif].nom} ; nutrition : ${obj.obj.nom} (vitesse ${profil.vitesse}).
 BESOINS DU JOUR — cible ${obj.kcal} kcal (maintenance estimée ${obj.maintenance}), P ${obj.prot} g / G ${obj.gluc} g / L ${obj.lip} g. Consommé à l'instant : ${Math.round(tot.kcal)} kcal, P ${Math.round(tot.prot)} G ${Math.round(tot.gluc)} L ${Math.round(tot.lip)}, fibres ${Math.round(tot.fibres)} g. Pas du jour : ${jour.pas ?? "non renseignés"}. Entraînement prévu : ${jour.entrainementPrevu || "aucun"}.
 PROGRAMME — ${prog ? `${prog.splitNom}, semaine ${prog.semaine}${prog.deload ? " (décharge)" : ""}${semaineDuCycle(entrainement.cycle, prog.semaine) ? ` (plan de ${entrainement.cycle.semaines.length} semaines, phase ${PHASES[prog.phase]?.nom.toLowerCase()})` : ""}, ${prog.frequence} séances.` : "non généré"} Dernières séances : ${dernieres || "aucune"}.
+${memoirePourCoach(entrainement, profil, app.journalMois, todayKey())}
 ${chat.resume ? `RÉSUMÉ DES ÉCHANGES ANTÉRIEURS — ${chat.resume}` : ""}`;
   };
 
@@ -11079,7 +11411,7 @@ const TABS = [
 const ADRESSES = {
   courses: ["nutrition", "courses"], semainier: ["nutrition", "semaine"], muscles: ["entrainement", "muscles"],
   exercices: ["entrainement", "exos"], corps: ["progres", "corps"], recuperation: ["progres", "recup"], bilan: ["nutrition", "bilan"], analyse: ["progres", "analyse"], objectifs: ["profil", "objectifs"], plan: ["progres", "plan"],
-  science: ["coach", "science"], glossaire: ["coach", "glossaire"], installation: ["profil", "appareil"], donnees: ["profil", "donnees"],
+  science: ["coach", "science"], memoire: ["coach", "memoire"], glossaire: ["coach", "glossaire"], installation: ["profil", "appareil"], donnees: ["profil", "donnees"],
 };
 const adresseDe = (cible) => ADRESSES[cible] || [ECRANS[cible] ? cible : "dashboard", null];
 
@@ -11270,8 +11602,8 @@ function Application() {
   // leur partition trimestrielle, ce qui divise par cinquante le volume
   // sérialisé entre deux séries après plusieurs années d'usage.
   const entrainementLeger = useMemo(
-    () => ({ programme: entrainement.programme, historiqueCharges: entrainement.historiqueCharges, ...(entrainement.cycle ? { cycle: entrainement.cycle } : {}), ...(entrainement.tests ? { tests: entrainement.tests } : {}), partitionne: true }),
-    [entrainement.programme, entrainement.historiqueCharges, entrainement.cycle, entrainement.tests]);
+    () => ({ programme: entrainement.programme, historiqueCharges: entrainement.historiqueCharges, ...(entrainement.cycle ? { cycle: entrainement.cycle } : {}), ...(entrainement.tests ? { tests: entrainement.tests } : {}), ...(entrainement.memoire ? { memoire: entrainement.memoire } : {}), partitionne: true }),
+    [entrainement.programme, entrainement.historiqueCharges, entrainement.cycle, entrainement.tests, entrainement.memoire]);
   useSave("entrainement", entrainementLeger, [entrainementLeger, pret]);
 
   /* Chaque trimestre dont le contenu a changé est réécrit, quelle que soit la
