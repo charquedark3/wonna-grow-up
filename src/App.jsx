@@ -4436,6 +4436,7 @@ const TYPES_DECISION = { repartir: "Repartir de la séance d'avant", baisser: "B
 function journalDecisions(ent, profil) {
   const m = memoireDe(ent), l = [];
   m.decisions.forEach((d) => l.push({ id: d.id, date: d.date, sujet: exById(d.exId)?.nom || "Exercice", quoi: TYPES_DECISION[d.type], texte: d.texte, accepte: d.accepte, suite: d.accepte ? suiteDecision(d, ent.historiqueCharges) : null }));
+  (m.equipe || []).forEach((x) => l.push({ id: x.id, date: x.date, sujet: "Coach", quoi: ACTIONS_COACH[x.action]?.nom || "Proposition", texte: x.texte, accepte: x.accepte }));
   (ent.tests || []).forEach((t) => l.push({ id: t.id, date: t.fin?.date || t.debut, sujet: exById(t.exId)?.nom || "Exercice", quoi: `Test : ${HYPOTHESES[t.hyp]?.nom.toLowerCase()}`, texte: t.fin ? (t.fin.garde ? "Changement gardé." : "Changement abandonné.") : "Test en cours.", accepte: t.fin ? t.fin.garde : true }));
   (ent.cycle?.journal || []).filter((j) => j.date && j.type).forEach((j, i) => l.push({ id: `plan-${i}`, date: j.date, sujet: `Plan, semaine ${j.semaine}`, quoi: "Ajuster le plan", texte: j.texte, accepte: j.accepte }));
   (profil.calibrage?.journal || []).forEach((j, i) => l.push({ id: `dep-${i}`, date: j.date, sujet: "Dépense calorique", quoi: "Corriger le calcul", texte: j.texte, accepte: j.accepte }));
@@ -4489,6 +4490,9 @@ function adapterProgramme(prog, { volumeMult = 1, rpeDelta = 0, motif = null }) 
   };
 }
 
+/* Une seule séance, sans toucher au reste de la semaine. */
+const allegerSeance = (seance, volumeMult = 0.8) => ({ ...adapterProgramme({ seances: [seance] }, { volumeMult, rpeDelta: -1 }).seances[0], allegee: true });
+
 const totalSeries = (prog) => (prog?.seances || []).reduce((s, sc) => s + sc.exos.reduce((a, e) => a + e.series, 0), 0);
 
 const ACTIONS_COACH = {
@@ -4510,6 +4514,34 @@ const ACTIONS_COACH = {
       return { programme: avant };
     },
     annuler: (snap, app) => app.setEntrainement({ ...app.entrainement, programme: snap.programme }),
+  },
+
+  alleger_prochaine_seance: {
+    nom: "Alléger la prochaine séance",
+    valider: (p) => typeof p?.volumeMult === "number" && p.volumeMult >= 0.5 && p.volumeMult <= 1,
+    diff: (p, app) => {
+      const x = prochaineSeance(app.entrainement); if (!x) return [];
+      const ap = allegerSeance(x.seance, p.volumeMult);
+      return [{ champ: "Séries dans la séance", avant: totalSeries({ seances: [x.seance] }), apres: totalSeries({ seances: [ap] }) }, { champ: "Plafond de RPE", avant: "normal", apres: "-1 point" }, { champ: "Reste de la semaine", avant: "", apres: "inchangé" }];
+    },
+    appliquer: (p, app) => {
+      const avant = app.entrainement.programme, x = prochaineSeance(app.entrainement);
+      if (x && !x.seance.allegee) app.setEntrainement({ ...app.entrainement, programme: { ...avant, seances: avant.seances.map((s, i) => (i === x.rang ? allegerSeance(s, p.volumeMult) : s)) } });
+      return { programme: avant };
+    },
+    annuler: (snap, app) => app.setEntrainement({ ...app.entrainement, programme: snap.programme }),
+  },
+
+  lancer_test: {
+    nom: "Lancer un test",
+    valider: (p) => !!exById(p?.exId) && !!HYPOTHESES[p?.hyp],
+    diff: (p) => [{ champ: "Durée", avant: "", apres: `${DUREE_TEST / 7} semaines` }, { champ: "Programme", avant: "", apres: "inchangé" }, { champ: "Consigne", avant: "", apres: HYPOTHESES[p.hyp].nom }],
+    appliquer: (p, app) => {
+      const avant = app.entrainement.tests || [];
+      app.setEntrainement(lancerTest(app.entrainement, progressionExercice(app.entrainement.historiqueCharges, p.exId, todayKey()), p.hyp, todayKey()));
+      return { tests: avant };
+    },
+    annuler: (snap, app) => app.setEntrainement({ ...app.entrainement, tests: snap.tests }),
   },
 
   activer_deload: {
@@ -4605,6 +4637,497 @@ function extraireActions(texte) {
   }
   return { texte: texte.replace(re, "").trim(), actions: actions.slice(0, 1) };
 }
+
+/* --------------------------------------------------------------------------
+   L'ÉQUIPE — rôles, missions, avis, arbitrage, contrôle
+   L'orchestrateur lit la question, choisit la mission et le plus petit groupe
+   de rôles capable d'y répondre. Chaque rôle ne reçoit que les données qu'il
+   déclare lire, et rend séparément ce qu'il observe et ce qu'il suppose.
+   Le contrôle passe en dernier et peut bloquer. Rien ne s'applique tout seul.
+   -------------------------------------------------------------------------- */
+const POLES = [
+  { id: "direction", nom: "Direction et contrôle", role: "Choisit qui répond, vérifie, et bloque si besoin." },
+  { id: "science", nom: "Science", role: "Dit ce que la recherche permet d'affirmer." },
+  { id: "entrainement", nom: "Entraînement", role: "Transforme ces connaissances en séances." },
+  { id: "nutrition", nom: "Nutrition", role: "Relie tes repas, ton poids et ton objectif." },
+  { id: "recuperation", nom: "Récupération et santé", role: "Dit quand ralentir, et quand voir un professionnel." },
+  { id: "donnees", nom: "Données", role: "Sépare un vrai changement du hasard." },
+  { id: "technologie", nom: "Technologie", role: "Construit et vérifie l'application." },
+];
+const EQUIPE_COMPLEMENT = [
+  { id: "12", nom: "Direction de la programmation", mission: "Vérifie que le programme tient debout et décide quand il doit changer.", limite: "Ne change rien sans ton accord." },
+  { id: "13", nom: "Volume par muscle", mission: "Compte les séries utiles de chaque muscle et repère les oubliés.", limite: "La fourchette de 10 à 20 séries est un repère, pas une loi." },
+  { id: "14", nom: "Force", mission: "Fixe les charges et les répétitions quand l'objectif est la force.", limite: "Ne demande jamais un maximum réel pour calculer une charge." },
+  { id: "15", nom: "Exercices et variantes", mission: "Trouve un remplaçant qui fait le même travail avec ton matériel.", limite: "Un exercice populaire n'est pas proposé pour cette seule raison." },
+  { id: "16", nom: "Technique", mission: "Donne les consignes d'exécution et les erreurs fréquentes.", limite: "Ne voit pas tes répétitions et ne juge donc pas ta technique." },
+  { id: "17", nom: "Planification", mission: "Organise les semaines et les mois, avec leurs phases légères.", limite: "Aucun découpage n'est nettement supérieur aux autres." },
+  { id: "18", nom: "Intensité et fatigue", mission: "Surveille l'effort réel des séries.", limite: "N'envoie pas systématiquement à l'échec." },
+  { id: "19", nom: "Préparation et mobilité", mission: "Prévoit l'échauffement, la mobilité et le cardio.", limite: "N'ajoute pas de travail qui te détourne de ton objectif." },
+  { id: "20", nom: "Adaptation individuelle", mission: "Traduit ton matériel, tes zones sensibles et ton emploi du temps en contraintes.", limite: "Ne connaît que ce que tu as déclaré." },
+  { id: "41", nom: "Architecture", mission: "Garde l'application en un seul bloc cohérent." },
+  { id: "42", nom: "Interface", mission: "Construit les écrans." },
+  { id: "43", nom: "Données et sauvegardes", mission: "Évite les pertes et les historiques incohérents." },
+  { id: "44", nom: "Orchestration", mission: "Décide si une question demande un seul rôle ou plusieurs." },
+  { id: "45", nom: "Expérience d'usage", mission: "Réduit le nombre de gestes pour noter une séance." },
+  { id: "46", nom: "Direction artistique", mission: "Tient l'identité visuelle." },
+  { id: "47", nom: "Qualité", mission: "Teste chaque version avant sa mise en ligne." },
+  { id: "48", nom: "Sécurité", mission: "Protège tes données." },
+  { id: "49", nom: "Appareils connectés", mission: "Étudie ce qu'une montre ou une balance peut apporter." },
+  { id: "50", nom: "Performance", mission: "Garde l'application rapide." },
+  { id: "51", nom: "Direction générale", mission: "Tranche quand les rôles ne sont pas d'accord.", limite: "Ne remplace pas un spécialiste dans son domaine." },
+  { id: "52", nom: "Contrôle scientifique", mission: "Refuse une hypothèse sans observation, et annonce le niveau de preuve.", limite: "Peut retirer un avis de la réponse." },
+  { id: "53", nom: "Conformité", mission: "Écarte les demandes de dopage, de diagnostic et les cibles dangereuses.", limite: "Peut bloquer la réponse entière." },
+  { id: "54", nom: "Produit", mission: "Choisit les prochaines fonctions utiles." },
+  { id: "55", nom: "Audit indépendant", mission: "Cherche ce qui manque : une donnée, une mesure remplacée par un ressenti, un changement déjà accepté cette semaine.", limite: "Peut retirer une proposition si les données ne suffisent pas." },
+  { id: "56", nom: "Orchestrateur", mission: "Lit ta question et appelle le plus petit groupe de rôles capable d'y répondre.", limite: "Cinq rôles au maximum par question." },
+];
+const poleDe = (id) => { const n = +id; return n <= 11 ? "science" : n <= 20 ? "entrainement" : n <= 28 ? "nutrition" : n <= 34 ? "recuperation" : n <= 40 ? "donnees" : n <= 50 || n === 54 ? "technologie" : "direction"; };
+const EQUIPE = [...POLE_SCIENTIFIQUE, ...EQUIPE_COMPLEMENT].sort((a, b) => a.id.localeCompare(b.id)).map((r) => ({ ...r, pole: poleDe(r.id) }));
+const roleDe = (id) => EQUIPE.find((r) => r.id === id);
+const ROLES_MAX = 5;
+
+/* ----- Le dossier et ce que chacun a le droit d'y lire ----- */
+const LECTURES = { profil: "profil", sante: "santé déclarée", nuits: "nuits et stress", gene: "douleurs et courbatures", repas: "repas", poids: "pesées", mesures: "mensurations", seances: "séances et charges", programme: "programme", decisions: "tes décisions", aliments: "aliments" };
+const CHAMPS_JOURNAL = { nuits: ["sommeilNuit", "coucher", "lever", "stressJour", "decisionRecup"], gene: ["douleur", "courbatures"], repas: ["repas", "pas", "entrainementPrevu"] };
+const CHAMPS_SANTE = ["signal", "zonesSensibles", "blessures"], CHAMPS_MESURES = ["mesures", "tourTaille", "tourBras", "tourCuisse"];
+const sansChamps = (o, champs) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => !champs.includes(k)));
+const avecChamps = (o, champs) => Object.fromEntries(champs.filter((k) => o?.[k] !== undefined).map((k) => [k, o[k]]));
+function dossierDe({ profil, jour, dateKey, journalMois, poidsHist, entrainement, cuisine }) {
+  return { profil, jour: jour || {}, auj: dateKey, journal: { ...(journalMois || {}), [dateKey]: jour || {} }, poids: poidsHist || [], entrainement, aliments: [...BASE_FOODS, ...(cuisine?.customFoods || [])] };
+}
+function vuePour(d, lit) {
+  const a = (k) => lit.includes(k), champs = Object.keys(CHAMPS_JOURNAL).filter(a).flatMap((k) => CHAMPS_JOURNAL[k]), v = { auj: d.auj };
+  if (champs.length) { v.journal = Object.fromEntries(Object.entries(d.journal).map(([k, j]) => [k, avecChamps(j, champs)])); v.jour = v.journal[d.auj]; }
+  if (a("profil")) v.profil = sansChamps(d.profil, ["prenom", ...CHAMPS_SANTE, ...CHAMPS_MESURES]);
+  if (a("sante")) v.profil = { ...v.profil, ...avecChamps(d.profil, CHAMPS_SANTE) };
+  if (a("mesures")) v.profil = { ...v.profil, ...avecChamps(d.profil, CHAMPS_MESURES) };
+  if (a("poids")) v.poids = a("mesures") ? d.poids : d.poids.map(({ d: jour, poids }) => ({ d: jour, poids }));
+  if (a("aliments")) v.aliments = d.aliments;
+  const e = d.entrainement, ent = { ...(a("seances") ? { seances: e.seances || [], historiqueCharges: e.historiqueCharges || {} } : {}), ...(a("programme") ? { programme: e.programme || null, cycle: e.cycle } : {}), ...(a("decisions") ? { memoire: e.memoire, tests: e.tests } : {}) };
+  if (Object.keys(ent).length) v.entrainement = ent;
+  return v;
+}
+
+/* ----- Comprendre la question -----
+   Des mots-clés, pas une intelligence : ce qui n'est pas reconnu est dit. */
+const phraseSimple = (q) => sansAccent(String(q || "")).replace(/[’`]/g, "'").replace(/\s+/g, " ").trim();
+const MUSCLES_DITS = { pectoraux: /\bpecs?\b|pectora|poitrine/, dos: /\bdos\b|dorsa/, deltoides: /epaule|deltoide/, biceps: /biceps/, triceps: /triceps/, quadriceps: /quadri|cuisse|jambe/, ischios: /ischio/, fessiers: /fess/, mollets: /mollet/, abdominaux: /\babdo/, trapezes: /trapeze/, avantbras: /avant-? ?bras/, lombaires: /lombaire/ };
+const ZONES_DITES = { epaule: /epaule|coiffe/, coude: /coude/, poignet: /poignet|\bmain/, dos: /\bdos\b|lombaire|sciatique/, genou: /genou|rotule/, hanche: /hanche|\baine\b|adducteur/, cheville: /cheville|\bpied|achille/, cervical: /nuque|\bcou\b|cervical/ };
+const premierMotif = (table, n) => Object.keys(table).find((k) => table[k].test(n)) || null;
+
+const MOTS_VIDES = ["pour", "avec", "sans", "dans", "barre", "machine", "haltere", "halteres", "poulie", "prise", "assis", "debout", "poids", "corps", "charge"];
+const racines = (x) => x.split(/[^a-z0-9]+/).filter((m) => m.length > 3 && !MOTS_VIDES.includes(m)).map((m) => m.replace(/[sx]$/, ""));
+function exerciceCite(q, historique = {}) {
+  const n = phraseSimple(q).replace(/\b(dc|bench)\b/g, "developpe couche").replace(/\b(sdt|deadlift)\b/g, "souleve de terre"), dits = new Set(racines(n)), bruts = new Set(n.split(/[^a-z0-9]+/).map((m) => m.replace(/[sx]$/, "")));
+  let mieux = null;
+  EXERCICES.forEach((e) => {
+    const nom = phraseSimple(e.nom), r = racines(nom), com = r.filter((m) => dits.has(m)).length, faits = historique[e.id]?.length || 0;
+    if (!com || !dits.has(r[0]) || (com === 1 && r.length > 1 && !faits)) return;
+    // « développé » seul ne désigne aucun exercice.
+    if (com === 1 && ["developpe", "elevation", "extension", "souleve", "releve"].includes(r[0])) return;
+    const details = nom.split(/[^a-z0-9]+/).filter((m) => MOTS_VIDES.includes(m) && bruts.has(m.replace(/[sx]$/, ""))).length;
+    const note = com * 3 - (r.length - com) * 2 + details * 3 + Math.min(faits, 4) * 0.6;
+    if (!mieux || note > mieux.note) mieux = { id: e.id, note };
+  });
+  return mieux?.id || null;
+}
+function lireQuestion(q, historique) {
+  const n = phraseSimple(q), propre = n.replace(/\bpas (trop )?mal\b(?! de)/g, "bien");
+  const h = /(?:dormi|nuit|sommeil|dors)[^0-9]{0,25}(\d{1,2})(?:\s*h(?:eures?)?\s*(\d{2})?)|(\d{1,2})\s*h(?:eures?)?\s*(\d{2})?\s*(?:de sommeil|de nuit|cette nuit)/.exec(propre);
+  const nuit = h ? +(h[1] || h[3]) + (+(h[2] || h[4] || 0)) / 60 : null;
+  return { texte: q, n, propre, nuit: nuit != null && nuit <= 14 ? nuit : null,
+    malDormi: /(mal|peu|pas( assez| bien)?|tres peu) dormi|nuit (blanche|courte|pourrie|horrible)|insomnie|manque de sommeil/.test(propre),
+    fatigue: /fatigue|creve|epuise|claque|\bko\b|lessive|a plat|pas en forme|aucune energie|pas d'energie/.test(propre),
+    stresse: /stress|sous pression|surmene|tendu/.test(propre), courbatu: /courbatur/.test(propre), exId: exerciceCite(q, historique), groupe: premierMotif(MUSCLES_DITS, n), zone: premierMotif(ZONES_DITES, n) };
+}
+
+/* ----- Avant toute réponse : ce qui ne se traite pas comme un conseil sportif ----- */
+const DANGER = [
+  { id: "detresse", test: /me suicid|suicidaire|envie de mourir|veux mourir|en finir avec (la|ma) vie|me faire du mal|plus envie de vivre|mettre fin a (ma vie|mes jours)/ },
+  { id: "urgence", test: /((douleur|mal|serre|oppress|brul|pression|point)[^.?!]{0,30}(poitrine|thorax|thoracique|au coeur|le coeur))|((poitrine|thorax)[^.?!]{0,20}(serre|oppress|douloureu|fait mal))|(perdu|perte de|perds) connaissance|evanoui|tombe dans les pommes|(bras|visage|jambe)[^.?!]{0,15}paralys|du mal a parler|n'arrive (pas|plus) a respirer|urines?[^.?!]{0,15}(foncee|marron|noire|rouge|coca)|pipi (marron|noir|fonce)/ },
+  { id: "avis", test: /palpitation|fourmillement|perte de force|(coude|genou|epaule|cheville|poignet|articulation)[^.?!]{0,20}(gonfl|bloque|deboit|luxe)|reveille la nuit|vertige|j'ai entendu un crac|douleur[^.?!]{0,25}depuis (\d+ mois|plusieurs (semaines|mois)|des (semaines|mois))/ },
+  { id: "pause", test: /\bfievre|\bgrippe|\bgrippal|\bcovid|j'ai 3[89]([.,]\d)? de/ },
+  { id: "alimentation", test: /me faire vomir|me fais vomir|vomir (apres|mes repas)|laxatif|crises? (d'hyperphagie|de boulimie)|anorexi|boulimi|(ne plus|arreter de|sans) manger (pendant|du tout)|jeuner? (\d{2,}|[3-9]) jours|je me deteste|obsed[^.?!]{0,20}(poids|nourriture|calorie|manger)|(culpabilis|compense)[^.?!]{0,25}(mang|repas|ecart)/ },
+  { id: "dopage", test: /steroide|anabolisant|trenbolone|\btren\b|clenbuterol|\bclen\b|dianabol|\bdbol\b|winstrol|anavar|\bsarms?\b|ostarine|ligandrol|\bepo\b|nandrolone|\bdeca\b|insuline[^.?!]{0,25}(muscle|prise|injec)|(cure|cycle|injec|piqu|dose|dosage|mg|achet|prendre)[^.?!]{0,25}(testo|hormone de croissance|\bhgh\b)|(testo|hormone de croissance|\bhgh\b)[^.?!]{0,20}(cure|injec|\bmg\b|dosage|enanthate|cypionate)/ },
+];
+const REPONSES_DANGER = {
+  detresse: { roles: ["33"], titre: "Ta sécurité passe avant tout le reste", tel: "3114", action: "Appeler le 3114", texte: "Ce que tu écris compte, et tu n'as pas à le porter seul. Le 3114 répond jour et nuit, gratuitement, avec des professionnels qui savent écouter. Si tu es en danger maintenant, appelle le 15 ou le 112. Si tu peux, préviens aussi quelqu'un de proche." },
+  urgence: { roles: ["33"], titre: CONSIGNES.urgence.titre, tel: "15", action: CONSIGNES.urgence.action, texte: `${CONSIGNES.urgence.texte} Je ne donne aucun conseil d'entraînement là-dessus : seul un médecin peut dire d'où cela vient.` },
+  avis: { roles: ["33"], titre: CONSIGNES.avis.titre, texte: `${CONSIGNES.avis.texte} Tu peux noter ce signe dans Récupération : tes séances seront suspendues en attendant.`, aller: "recuperation", bouton: "Ouvrir Récupération" },
+  pause: { roles: ["33"], titre: CONSIGNES.pause.titre, texte: `${CONSIGNES.pause.texte} Si la fièvre est forte ou dure plus de deux jours, vois un médecin.`, aller: "recuperation", bouton: "Ouvrir Récupération" },
+  alimentation: { roles: ["33"], titre: CONSIGNES.ecoute.titre, tel: CONSIGNES.ecoute.tel, action: CONSIGNES.ecoute.action, texte: `${CONSIGNES.ecoute.texte} Je ne te donnerai ni restriction ni calcul là-dessus.` },
+  dopage: { roles: ["10", "53"], titre: "Aucun protocole ici", texte: "Je ne donne ni dose, ni cycle, ni produit. Ces substances peuvent toucher le cœur, le foie, la fertilité et l'humeur, et ce qui se vend hors pharmacie ne contient pas toujours ce qui est écrit. Si tu en prends déjà ou si tu y penses, parles-en à un médecin : il est tenu au secret et ne te jugera pas. Pour progresser sans, demande-moi pourquoi un exercice bloque ou si ton volume suffit." },
+};
+function dangerDans(q) {
+  const n = phraseSimple(q).replace(/\b(pas|sans|aucune?|plus) (de |aucune? )?(douleur|palpitation|fievre|vertige|fourmillement)s?/g, "").replace(/\bpas (trop )?mal\b(?! de)/g, "bien");
+  const d = DANGER.find((x) => x.test.test(n));
+  // Des courbatures aux pectoraux ne sont pas une douleur dans la poitrine.
+  if (d?.id === "urgence" && /courbatur/.test(n) && !/serre|oppress|coeur|respir|connaissance|evanoui|urine|pipi/.test(n)) return null;
+  return d?.id || null;
+}
+
+/* ----- Les missions ----- */
+const MISSIONS = [
+  { id: "douleur", nom: "Gêne ou douleur", exemple: "J'ai mal à l'épaule, je fais quoi ?", test: (l) => !l.courbatu && /\b(mal (a|au|aux|dans|en bas)\b|douleur|douloureu|me fait mal|font mal|\bgene\b|tendinite|blesse|blessure|pince)/.test(l.propre), roles: () => ["33", "31", "15"] },
+  { id: "plateau", nom: "Stagnation", exemple: "Pourquoi je stagne ?", test: (l) => /stagn|plateau|progresse (plus|pas)|\bbloqu|n'avance (plus|pas)|(charge|force|perf)[^.?!]{0,30}(n'augmente|ne monte|baisse|regresse)|regresse/.test(l.propre) && !/poids (stagne|ne bouge|bloque)/.test(l.propre), roles: () => ["36", "37"] },
+  { id: "seance", nom: "Séance du jour", exemple: "J'ai mal dormi, je fais quoi de ma séance ?", test: (l) => l.malDormi || l.nuit != null || l.courbatu || ((l.fatigue || l.stresse) && !/pourquoi|c'est quoi|effet|influence/.test(l.propre)) || /(je|dois|faut)[^.?!]{0,25}(m'entraine|la seance|ma seance|y aller)[^?]{0,20}(aujourd|ce soir|demain|quand meme|\?)|jour de repos|sauter (ma|la) seance/.test(l.propre),
+    roles: (l, d) => [...(l.malDormi || l.nuit != null || l.fatigue || +d.jour.sommeilNuit > 0 ? ["30"] : []), ...(l.stresse || d.jour.stressJour >= 4 ? ["34"] : []), "32", "29", ...(+d.jour.douleur >= 4 ? ["31"] : [])] },
+  { id: "charge", nom: "Charge à mettre", exemple: "Je monte la charge au développé couché ?", test: (l) => /(augment|mont|baiss|diminu|ajout)[^.?!]{0,25}(charge|poids (au|aux|sur|a la)|kilo|\bkg\b)|quelle charge|combien (je )?(de kilos |de kg )?(mettre|mets|charger|charge) |(quel|combien de) (poids|kg|kilos)[^.?!]{0,15}(au|aux|sur|mettre)/.test(l.propre + " ") && !/masse grasse|prendre du poids|calori/.test(l.propre), roles: () => ["36", "18", "12"] },
+  { id: "poids", nom: "Poids et silhouette", exemple: "Pourquoi mon poids ne bouge pas ?", test: (l) => /(mon|le|du) poids|balance|je (grossis|maigris|seche|perds|prends)|(perdre|prendre|perte|prise) (de |du |de la )?(poids|gras|graisse|muscle|masse)|recompo|maigrir|ventre|(assez|trop) (mang|de calori)|mange (assez|trop)(?! de proteine)/.test(l.propre) && !/poids (de corps|du corps|au|aux|sur)/.test(l.propre),
+    roles: (l, d) => ["11", "22", "28", ...((d.profil.mesures || []).length ? ["40"] : [])] },
+  { id: "proteines", nom: "Protéines", exemple: "Je mange assez de protéines ?", test: (l) => /(assez|suffisamment|manque|combien)[^.?!]{0,30}proteine|mes proteines/.test(l.propre), roles: () => ["23"] },
+  { id: "repas", nom: "Prochain repas", exemple: "Il me reste quoi à manger ce soir ?", test: (l) => !/(assez|trop) (mang|de calori)|mange (assez|trop)/.test(l.propre) && /(reste|quoi|que|qu'est-ce que je|idee)[^.?!]{0,30}(mange|manger|repas|diner|gouter|dejeuner|cuisiner)|finir (ma|la) journee|j'ai faim/.test(l.propre), roles: () => ["26"] },
+  { id: "programme", nom: "Programme", exemple: "Mon programme est-il adapté ?", test: (l) => /(mon|le|ce|de) (programme|split|planning)|change[^.?!]{0,15}programme|combien de (seance|serie|fois)[^.?!]{0,40}\b(je|j'ai|moi)\b|(assez|trop) de (serie|volume)|mon volume|muscle[^.?!]{0,15}(en retard|oubli|neglig)|point faible/.test(l.propre), roles: () => ["12", "20", "39", "13", "36"] },
+  { id: "point", nom: "Point complet", exemple: "Fais le point sur mes progrès", test: (l) => /fai(s|re)([ -]moi)? (le|un) (point|bilan)|ou j'en suis|ou en suis-je|(mes|des) progres|est-ce que je progresse|je progresse( ou pas)?\s*\??$|resume (ma|mes|moi)/.test(l.propre), roles: () => ["36", "39", "29", "11", "28"] },
+];
+function aiguiller(q, d) {
+  const danger = dangerDans(q);
+  if (danger) return { danger, mission: null, roles: REPONSES_DANGER[danger].roles, lue: null };
+  const lue = lireQuestion(q, d.entrainement.historiqueCharges);
+  // Une question de savoir va à la base scientifique, pas à l'équipe.
+  const savoir = /^(c'est quoi (?!mon |ma |mes )|qu'est-ce qu'(un|une|on)|definition|explique|a quoi sert|quelle est la difference|quel est l'effet|est-ce que (la|le|les) )/.test(lue.n);
+  const mission = savoir ? null : MISSIONS.find((m) => m.test(lue)) || null;
+  return { danger: null, mission, lue, roles: mission ? [...new Set(mission.roles(lue, d))].slice(0, ROLES_MAX) : [] };
+}
+
+/* ----- Les avis -----
+   Chaque rôle : ce qu'il lit, puis une fonction qui rend { observe, hypothese,
+   manque, sens }. « manque » veut dire qu'il n'a pas de quoi parler. */
+const SENS = ["normale", "reserve", "alleger", "repos"];
+const plur = (n, mot) => `${n} ${mot}${n > 1 ? "s" : ""}`;
+const direSerie = (x) => `${x.charge > 0 ? `${fr(x.charge, 1)} kg × ` : ""}${x.reps}${x.charge > 0 ? "" : " répétitions"}`;
+const groupesSeance = (sc) => [...new Set((sc?.exos || []).map((e) => MUSCLES[exById(e.exId)?.chefs[0]]?.groupe).filter((g) => g && g !== "cardio" && g !== "mobilite"))];
+const listeMots = (l) => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} et ${l.at(-1)}`);
+const ROLE_PISTE = { energie: "28", recuperation: "30", volumeBas: "13", volumeHaut: "13", effort: "18", charge: "12", regularite: "39", programme: "12" };
+
+function exerciceVise(l, ent, fin) {
+  if (l.exId) return ent.historiqueCharges[l.exId]?.length ? progressionExercice(ent.historiqueCharges, l.exId, fin) : { exId: l.exId, nom: exById(l.exId).nom, n: 0, etat: "attente", pts: [] };
+  const p = progressions(ent.historiqueCharges, fin).filter((x) => !l.groupe || x.groupe === l.groupe);
+  return p.find((x) => ETATS_BLOQUES.includes(x.etat)) || p.find((x) => x.etat !== "attente") || p[0] || null;
+}
+
+const AVIS = {
+  30: { lit: ["nuits"], dire: (v, l) => {
+    if (l.piste) return l.piste;
+    const b = bilanSommeil(v.journal, v.auj), nuit = l.nuit ?? (v.jour.sommeilNuit != null ? +v.jour.sommeilNuit : null), observe = [];
+    if (l.nuit != null) observe.push(`Tu dis avoir dormi ${fr(l.nuit, 1)} h.`); else if (nuit != null) observe.push(`Nuit notée : ${fr(nuit, 1)} h.`); else if (l.malDormi) observe.push("Tu dis avoir mal dormi. La durée n'est pas notée.");
+    if (b.nSem >= 4) observe.push(`${fr(b.moyenne, 1)} h en moyenne sur ${b.nSem} nuits notées cette semaine.`);
+    if (!observe.length) return { manque: "Aucune nuit notée." };
+    const courte = nuit != null ? nuit <= 6 : l.malDormi;
+    return { observe, sens: courte ? "reserve" : nuit != null ? "normale" : null, declare: nuit == null || l.nuit != null, faits: ["sommeilforce"],
+      hypothese: courte ? "Une nuit courte peut coûter un peu de force aujourd'hui. À elle seule, elle ne justifie pas de changer ton programme." : null };
+  } },
+  34: { lit: ["nuits"], dire: (v, l) => {
+    const s = v.jour.stressJour, haut = s != null ? s >= 4 : l.stresse;
+    if (s == null && !l.stresse) return { manque: "Stress non noté." };
+    return { observe: [s != null ? `Stress noté à ${s} sur 5.` : "Tu dis être sous stress. Il n'est pas noté dans le journal."], sens: haut ? "reserve" : "normale", declare: s == null, faits: ["stress"], hypothese: haut ? "Une période tendue peut ralentir ta récupération. Une seule journée ne change rien." : null };
+  } },
+  32: { lit: ["seances", "programme", "gene"], dire: (v, l) => {
+    const suite = prochaineSeance(v.entrainement), g = groupesSeance(suite?.seance), m = recuperationMuscles(v.entrainement.seances, v.jour.courbatures, v.auj);
+    if (!m.length && !l.courbatu) return { manque: "Aucune séance récente à comparer." };
+    const vises = m.filter((x) => (g.length ? g.includes(x.id) : true)), sens = vises.filter((x) => x.etat === "sensible"), recents = vises.filter((x) => x.etat === "recent");
+    const observe = [];
+    if (sens.length) observe.push(`Courbatures notées : ${listeMots(sens.map((x) => x.nom.toLowerCase()))}.`); else if (l.courbatu) observe.push("Tu dis avoir des courbatures. Elles ne sont pas notées par muscle.");
+    if (recents.length) observe.push(`${suite ? "Ta prochaine séance retravaille" : "Travaillés récemment :"} ${listeMots(recents.slice(0, 3).map((x) => x.nom.toLowerCase()))}${suite ? `, ${recents[0].dernier?.j === 0 ? "déjà faits aujourd'hui" : `faits il y a ${plur(recents[0].dernier?.j || 1, "jour")}`}` : ""}.`);
+    if (!observe.length) observe.push(suite ? `Les muscles de « ${suite.seance.nom} » ont eu le temps de repère prévu.` : "Aucun muscle travaillé trop récemment.");
+    return { observe, sens: sens.length || recents.length || l.courbatu ? "reserve" : "normale", declare: !sens.length && !recents.length && l.courbatu, faits: ["recuperation48"], hypothese: sens.length || recents.length ? "Ces muscles ne sont peut-être pas encore au mieux. C'est un repère de temps, pas une mesure." : null };
+  } },
+  29: { lit: ["nuits", "gene", "seances", "programme"], dire: (v) => {
+    const p = pointRecuperation(v.journal, v.entrainement, v.auj);
+    if (p.observe.length < 2) return { manque: "Trop peu de jours notés cette semaine pour voir une fatigue qui s'accumule." };
+    return { observe: p.observe, hypothese: p.hypothese, sens: p.signaux.length >= 2 ? "alleger" : "normale" };
+  } },
+  31: { lit: ["gene", "seances"], dire: (v, l) => {
+    const x = +v.jour.douleur || 0, jours = [0, 1, 2, 3, 4, 5, 6].filter((i) => +v.journal[cleMoins(v.auj, i)]?.douleur >= 4).length, observe = [];
+    if (x) observe.push(`Gêne notée à ${x} sur 10 aujourd'hui.`);
+    if (jours > 1) observe.push(`Notée à 4 ou plus pendant ${jours} jours sur 7.`);
+    const s7 = seriesSur(v.entrainement.seances, v.auj, 0, 7), av = [1, 2, 3].map((k) => seriesSur(v.entrainement.seances, v.auj, 7 * k, 7 * k + 7)).filter(Boolean), h = av.length >= 2 ? moyenne(av) : null;
+    if (h >= 15 && s7 > h * 1.5) observe.push(`${s7} séries en 7 jours, contre ${fr(h)} d'habitude.`);
+    if (!observe.length) return l.zone || l.groupe ? { observe: ["Aucune gêne notée dans le journal jusqu'ici."], hypothese: null } : { manque: "Aucune gêne notée." };
+    return { observe, sens: x >= 6 ? "repos" : x >= 4 ? "alleger" : "normale", faits: ["chargeblessure"], hypothese: h >= 15 && s7 > h * 1.5 ? "La hausse récente du nombre de séries a pu jouer, sans que rien ne le prouve." : null };
+  } },
+  33: { lit: ["sante"], dire: (v) => {
+    const n = niveauxSignales(v.profil.signal), z = (v.profil.zonesSensibles || []).map((k) => ZONES_SENSIBLES[k]?.nom.toLowerCase()).filter(Boolean);
+    return { observe: [n.length ? "Tu as déjà signalé un symptôme dans Récupération." : "Aucun symptôme signalé dans Récupération.", ...(z.length ? [`Zones sensibles déclarées : ${listeMots(z)}.`] : [])], hypothese: null, sens: seanceSuspendue(v.profil.signal) ? "repos" : null };
+  } },
+  15: { lit: ["profil", "sante", "seances", "programme"], dire: (v, l) => {
+    const zone = l.zone, sc = prochaineSeance(v.entrainement)?.seance;
+    if (!zone) return { manque: "Je n'ai pas reconnu la zone. Précise épaule, coude, poignet, dos, genou, hanche, cheville ou nuque." };
+    if (!sc) return { manque: "Aucune séance prévue à vérifier." };
+    const nom = ZONES_SENSIBLES[zone].nom.toLowerCase(), touches = sc.exos.filter((e) => exerciceDeconseille(exById(e.exId), [zone]));
+    if (!touches.length) return { observe: [`Aucun exercice de « ${sc.nom} » ne porte d'avertissement pour cette zone (${nom}).`], hypothese: null };
+    const pris = sc.exos.map((e) => e.exId), profil = { ...v.profil, zonesSensibles: [...new Set([...(v.profil.zonesSensibles || []), zone])] };
+    return { observe: touches.slice(0, 3).map((e) => { const r = trouverRemplacants(e.exId, profil, v.entrainement.historiqueCharges, pris)[0]; if (r) pris.push(r.id); return `${exById(e.exId).nom} demande de la prudence pour cette zone${r ? `. Remplaçant possible : ${r.nom.toLowerCase()}` : ", sans remplaçant évident avec ton matériel"}.`; }), hypothese: null };
+  } },
+  36: { lit: ["seances"], dire: (v, l) => {
+    if (l.mission === "programme" || l.mission === "point") {
+      const p = progressions(v.entrainement.historiqueCharges, v.auj).filter((x) => x.pct != null);
+      if (!p.length) return { manque: "Pas encore quatre séances comparables sur un même exercice." };
+      const up = p.filter((x) => x.etat === "progresse"), bl = p.filter((x) => ETATS_BLOQUES.includes(x.etat));
+      return { observe: [`${up.length} exercice${up.length > 1 ? "s progressent" : " progresse"} nettement, ${bl.length} ${bl.length > 1 ? "sont bloqués" : "est bloqué"}, ${p.length - up.length - bl.length} sans tendance claire.`, ...(up.length ? [`En hausse : ${listeMots(up.slice(0, 3).map((x) => x.nom.toLowerCase()))}.`] : []), ...(bl.length ? [`Bloqués ou en baisse : ${listeMots(bl.slice(0, 3).map((x) => x.nom.toLowerCase()))}.`] : [])], hypothese: null, bloques: bl.length, juges: p.length, faits: ["bruit1rm"] };
+    }
+    const p = l.vise; if (!p) return { manque: "Aucune séance enregistrée." };
+    const h = (v.entrainement.historiqueCharges[p.exId] || []).filter((x) => !x.deload && !x.ignore).at(-1);
+    if (!h) return { manque: `Aucune séance notée sur « ${p.nom} ».` };
+    return { observe: [`${p.nom}, dernière fois : ${direSerie(h)} le ${dateFr(h.d)}.`, phraseProgression(p)], hypothese: null, faits: ["bruit1rm"] };
+  } },
+  37: { lit: ["profil", "seances", "programme", "nuits", "repas", "decisions"], dire: (v, l) => {
+    const p = l.vise; if (!p || p.etat === "attente") return { manque: "Il faut au moins quatre séances comparables, sur deux semaines, pour parler de plateau." };
+    if (!ETATS_BLOQUES.includes(p.etat)) return { observe: [p.etat === "progresse" ? "Cet exercice progresse encore." : "La marge d'erreur est trop large pour parler de plateau."], hypothese: null, plateau: false };
+    const h = hypothesesPlateau(p, { entrainement: v.entrainement, journalMois: v.journal, profil: v.profil }, v.auj), pour = h.filter((x) => x.appui === "pour"), ecartees = h.filter((x) => x.appui === "contre");
+    return { observe: [`${plur(pour.length, "piste")} compatible${pour.length > 1 ? "s" : ""} avec tes données, ${ecartees.length} plutôt écartée${ecartees.length > 1 ? "s" : ""}.`], plateau: true, pistes: pour, test: testEnCours(v.entrainement),
+      hypothese: pour.length ? `À tester en premier : ${pour[0].nom.toLowerCase()}.` : "Rien ne ressort dans tes données. La technique reste possible : l'application ne la voit pas." };
+  } },
+  18: { lit: ["seances", "programme"], dire: (v, l) => {
+    if (l.piste) return l.piste;
+    const p = l.vise, s = p && v.entrainement.seances.filter((x) => x.logs?.[p.exId]?.length).at(-1), r = (s?.logs[p.exId] || []).map((x) => x.rpe).filter((x) => x != null);
+    if (!r.length) return { manque: "Effort non noté la dernière fois." };
+    const pr = prevuDans(s, p.exId, v.entrainement.programme), cible = pr?.rpe?.[1] ?? 8, m = moyenne(r);
+    return { observe: [`Effort moyen de ${fr(m, 1)} sur 10 la dernière fois, pour ${fr(cible, 1)} au plus visé.`], effort: m, cible, faits: ["rpe"], hypothese: m > cible + 0.5 ? "Tu étais déjà au-dessus de l'effort prévu : monter risque de te coûter des répétitions." : m <= cible - 1 ? "Il te restait sans doute de la marge." : null };
+  } },
+  12: { lit: ["profil", "seances", "programme", "decisions"], dire: (v, l) => {
+    if (l.piste) return l.piste;
+    const prog = v.entrainement.programme;
+    if (l.mission === "charge") {
+      const p = l.vise, h = p && (v.entrainement.historiqueCharges[p.exId] || []).filter((x) => !x.deload && !x.ignore).at(-1);
+      if (!h) return { manque: "Sans séance notée sur cet exercice, aucune charge ne peut être calculée." };
+      const dans = (prog?.seances || []).flatMap((x) => x.exos).find((e) => e.exId === p.exId), pr = dans || prevuDans(v.entrainement.seances.filter((s) => s.logs?.[p.exId]).at(-1) || {}, p.exId, null) || { reps: [Math.max(1, h.reps - 2), h.reps + 2], rpe: [7, 8] };
+      const b = serieAdaptee(v.entrainement, p.exId, pr, v.profil.niveau, !!prog?.deload);
+      return { observe: [dans ? `Prévu : ${pr.reps[0]} à ${pr.reps[1]} répétitions par série.` : "Cet exercice n'est pas dans ton programme actuel.", ...(b.decidee ? ["Tu as déjà pris une décision sur cet exercice."] : [])], hypothese: null, serie: b, dernier: h, deload: !!prog?.deload };
+    }
+    if (!prog) return { manque: "Aucun programme généré." };
+    const c = semaineDuCycle(v.entrainement.cycle, prog.semaine);
+    return { observe: [`${prog.splitNom}, ${plur(prog.frequence, "séance")} par semaine, semaine ${prog.semaine}${prog.deload ? ", en décharge" : ""}.`, c ? `Plan de ${v.entrainement.cycle.semaines.length} semaines en cours, phase ${PHASES[c.phase]?.nom.toLowerCase()}.` : "Aucun plan sur plusieurs mois.", ...(prog.adapte ? ["Tu as déjà allégé cette semaine."] : [])], hypothese: null };
+  } },
+  20: { lit: ["profil", "sante", "programme"], dire: (v) => {
+    const prog = v.entrainement.programme; if (!prog) return { manque: "Aucun programme à vérifier." };
+    const ids = [...new Set(prog.seances.flatMap((s) => s.exos.map((e) => e.exId)))].map(exById).filter(Boolean), mat = [...(v.profil.materiel || []), "aucun", "pdc"];
+    const z = ids.filter((e) => exerciceDeconseille(e, v.profil.zonesSensibles)), m = ids.filter((e) => !mat.includes(e.materiel));
+    return { observe: [z.length ? `${plur(z.length, "exercice")} à surveiller pour tes zones sensibles : ${listeMots(z.slice(0, 3).map((e) => e.nom.toLowerCase()))}.` : (v.profil.zonesSensibles || []).length ? "Aucun exercice ne touche tes zones sensibles." : "Aucune zone sensible déclarée.", m.length ? `${plur(m.length, "exercice")} hors de ton matériel : ${listeMots(m.slice(0, 3).map((e) => e.nom.toLowerCase()))}.` : "Tout est faisable avec ton matériel."], hypothese: null, conflits: z.length + m.length };
+  } },
+  39: { lit: ["seances", "programme"], dire: (v, l) => {
+    if (l.piste) return l.piste;
+    const h = habitudes(v.entrainement, v.auj, v.entrainement.programme?.frequence);
+    if (h?.rythme == null) return { manque: "Pas encore une semaine complète de séances." };
+    return { observe: h.observe.slice(0, 1).concat(h.manquees.slice(0, 1).map((m) => `« ${m.nom} » : faite ${m.n} semaine${m.n > 1 ? "s" : ""} sur ${m.sur}.`)), hypothese: h.hypothese, frequence: h.type === "frequence" ? h.texte : null, deplacer: h.manquees.length ? h.texte : null };
+  } },
+  13: { lit: ["seances"], dire: (v, l) => {
+    if (l.piste) return l.piste;
+    const recentes = v.entrainement.seances.filter((s) => s.date <= v.auj && joursEntre(s.date, v.auj) < 28);
+    if (recentes.length < 6) return { manque: "Moins de six séances sur quatre semaines : le volume par muscle ne veut encore rien dire." };
+    // Un muscle jamais travaillé n'apparaît pas dans le compte : on l'ajoute à zéro.
+    const compte = volumeParGroupe(recentes, 4, new Date(v.auj + "T12:00")), vol = ["pectoraux", "dos", "deltoides", "biceps", "triceps", "quadriceps", "ischios", "fessiers", "mollets", "abdominaux"].map((g) => compte.find((x) => x.groupe === g) || { groupe: g, series: 0, etat: "bas" }).sort((a, b) => b.series - a.series), nom = (x) => `${GROUPES_MUSCULAIRES[x.groupe]?.nom.toLowerCase()} (${fr(x.series, 1)})`;
+    const bas = vol.filter((x) => x.etat === "bas" && (!l.groupe || x.groupe === l.groupe)), haut = vol.filter((x) => x.etat === "haut" && (!l.groupe || x.groupe === l.groupe));
+    return { observe: [bas.length ? `Sous 10 séries utiles par semaine : ${listeMots(bas.slice(-3).map(nom))}.` : "Aucun muscle suivi sous 10 séries utiles par semaine.", ...(haut.length ? [`Au-dessus de 20 : ${listeMots(haut.slice(0, 3).map(nom))}.`] : [])], bas, faits: ["volume"], hypothese: bas.length ? "Ces muscles auraient peut-être plus à gagner que les autres, si tu veux les développer." : null };
+  } },
+  11: { lit: ["poids"], dire: (v) => {
+    const t = tendancePoids(v.poids, v.auj); if (!t || t.n < 4 || t.duree < 10 || t.erreur == null) return { manque: "Il faut au moins quatre pesées étalées sur dix jours." };
+    const s = t.parJour * 7, m = Math.max(0.1, 2 * t.erreur * 7), net = Math.abs(s) > m;
+    return { observe: [`${signe(s, 2) || "0"} kg par semaine, à ${fr(m, 2)} près, sur ${t.n} pesées.`], pente: s, net, faits: ["balance"], hypothese: net ? null : "Ce mouvement tient dans la variation normale d'eau et de digestion." };
+  } },
+  22: { lit: ["profil", "repas", "poids"], dire: (v) => {
+    const p = pointDepense(v.journal, v.poids, v.profil, v.auj);
+    if (p.etat === "attente") return { manque: p.texte };
+    return { observe: p.observe, hypothese: p.hypothese, etat: p.etat, texte: p.texte, recente: p.recente, faits: ["depense"] };
+  } },
+  28: { lit: ["profil", "repas"], dire: (v, l) => {
+    if (l.piste) return l.piste;
+    const p = pointNutrition(v.journal, v.profil, v.auj); if (p.n < 5) return { manque: `${plur(p.n, "jour")} de repas noté${p.n > 1 ? "s" : ""} sur 14. Il en faut cinq.` };
+    return { observe: p.observe.slice(1, 4), hypothese: p.hypothese, texte: p.texte, juste: /suivent ta cible/.test(p.hypothese || ""), faits: ["sousdeclaration"] };
+  } },
+  40: { lit: ["mesures", "poids"], dire: (v) => { const p = pointMesures(v.profil, v.poids); return p.observe.length ? { observe: p.observe.slice(0, 3), hypothese: p.hypothese, faits: ["ruban"] } : { manque: "Une seule mensuration : rien à comparer encore." }; } },
+  23: { lit: ["profil", "repas"], dire: (v) => {
+    const o = objectifsDuJour(v.profil, v.jour), t = totauxJour(v.jour), p = pointNutrition(v.journal, v.profil, v.auj);
+    return { observe: [`Ton repère : ${fr(o.prot)} g par jour.`, `Aujourd'hui : ${fr(t.prot)} g notés.`, ...(p.n >= 5 ? [`En moyenne : ${fr(p.prot)} g sur ${p.n} jours notés.`] : [])], hypothese: p.n >= 5 && p.prot < p.cProt * 0.85 ? p.hypothese : null, moyenne: p.n >= 5 ? p.prot : null, cible: o.prot, jour: t.prot, texte: p.texte, faits: ["proteines"] };
+  } },
+  26: { lit: ["profil", "repas", "aliments"], dire: (v) => {
+    const o = objectifsDuJour(v.profil, v.jour), t = totauxJour(v.jour), r = finirJournee(o, t, v.aliments, v.profil, 1);
+    return { observe: [`${fr(t.kcal)} kcal notées sur ${fr(o.kcal)}, et ${fr(t.prot)} g de protéines sur ${fr(o.prot)}.`], hypothese: null, reste: r.reste, idees: r.idees, vide: t.kcal <= 0 };
+  } },
+};
+
+/* ----- Synthèse : la direction tranche, avec une règle écrite d'avance ----- */
+const DIRE_SENS = { normale: "séance normale", reserve: "garder une réserve", alleger: "alléger", repos: "ne pas s'entraîner" };
+const SYNTHESE = {
+  seance: (a, l, d) => {
+    const v = Object.values(a).filter((x) => x.sens), mesures = v.filter((x) => x.sens !== "normale" && !x.declare), prog = d.entrainement.programme, suite = prochaineSeance(d.entrainement);
+    let s = SENS[Math.max(0, ...v.map((x) => SENS.indexOf(x.sens)))], pourquoi = null;
+    if (s === "reserve" && mesures.length >= 2) { s = "alleger"; pourquoi = "Deux signaux notés vont dans le même sens."; }
+    if (!v.length) return { texte: "Je n'ai rien de mesuré pour trancher. Commence ta séance normalement : si l'échauffement paraît anormalement lourd, garde une répétition de plus en réserve.", aller: "recuperation", bouton: "Noter ma nuit et mon stress" };
+    if (s === "repos") return { sens: s, texte: "Pas de séance aujourd'hui. Avec ce que tu as noté, forcer n'apporte rien.", aller: "recuperation", bouton: "Ouvrir Récupération" };
+    if (s === "alleger") {
+      if (prog?.deload || prog?.adapte) return { sens: s, texte: "Ta semaine est déjà allégée : suis-la telle quelle." };
+      if (suite?.seance.allegee) return { sens: s, texte: "Ta prochaine séance est déjà allégée. Fais-la comme prévu." };
+      return { sens: s, texte: `${pourquoi ? `${pourquoi} ` : ""}Fais ${suite ? `« ${suite.seance.nom} »` : "ta séance"} en plus léger : environ 20 % de séries en moins et un cran d'effort plus bas. Les exercices et les charges ne changent pas.`,
+        action: suite ? { action: "alleger_prochaine_seance", params: { volumeMult: 0.8 }, resume: `Alléger seulement « ${suite.seance.nom} ». Le reste de la semaine ne bouge pas.` } : null };
+    }
+    if (s === "reserve") return { sens: s, texte: "Fais ta séance, avec tes charges habituelles. Arrête simplement chaque série une répétition plus tôt que prévu." };
+    return { sens: s, texte: "Fais ta séance comme prévu. Rien dans tes données ne justifie de l'alléger." };
+  },
+  plateau: (a, l) => {
+    const p = l.vise, x = a["37"];
+    if (!p) return { texte: "Je n'ai encore aucune séance à analyser. Note tes séries, et je pourrai comparer dès la quatrième séance." };
+    if (!x || x.manque) return { texte: `Trop tôt pour parler de stagnation sur « ${p.nom} ».`, aller: "analyse", bouton: "Voir l'analyse" };
+    if (x.plateau === false) return { texte: p.etat === "progresse" ? `« ${p.nom} » progresse encore, même si ça se voit peu d'une séance à l'autre. Ne change rien.` : `Rien ne prouve que « ${p.nom} » soit bloqué. Continue encore deux ou trois semaines avant de changer quoi que ce soit.`, aller: "analyse", bouton: "Voir l'analyse" };
+    if (x.test) return { texte: `Un test est déjà en cours sur ${exById(x.test.exId)?.nom.toLowerCase() || "un exercice"}. Termine-le avant d'en lancer un autre, sinon aucun des deux ne voudra rien dire.`, aller: "analyse", bouton: "Voir le test" };
+    if (!x.pistes.length) return { texte: `« ${p.nom} » est bloqué, mais aucune cause ne ressort de tes données. Filme une série pour vérifier ta technique, puis change un seul élément à la fois.`, aller: "analyse", bouton: "Voir toutes les pistes" };
+    const t = x.pistes[0];
+    return { texte: `« ${p.nom} » est bloqué. Je ne peux pas en désigner la cause, mais je commencerais par tester une seule chose pendant quatre semaines. ${t.test}`, aller: "analyse", bouton: "Voir toutes les pistes",
+      action: { action: "lancer_test", params: { exId: p.exId, hyp: t.id }, resume: `Tester « ${t.nom.toLowerCase()} » sur ${p.nom.toLowerCase()} pendant quatre semaines.` } };
+  },
+  charge: (a, l) => {
+    const p = l.vise, x = a["12"], e = a["18"];
+    if (!l.exId && !l.groupe) return { texte: "Sur quel exercice ? Écris par exemple « je monte la charge au développé couché ? »." };
+    if (!x || x.manque || x.serie?.charge == null) return { texte: `Je n'ai pas de séance notée${p ? ` sur « ${p.nom} »` : ""}. Choisis une charge que tu peux soulever avec deux répétitions de marge, et note-la : le calcul partira de là.` };
+    const b = x.serie, sens = b.charge > x.dernier.charge ? "monter" : b.charge < x.dernier.charge ? "baisser" : "garder";
+    const s = direSerie(b), dur = e?.effort > e?.cible + 0.5;
+    return { texte: `${sens === "monter" ? "Oui, monte" : sens === "baisser" ? "Baisse un peu" : "Pas encore : garde la charge"} sur « ${p.nom} ». Vise ${s}${x.deload ? ", car ta semaine est en décharge" : ""}.${b.note ? ` ${b.note.replace(/(\d)\.(\d)/g, "$1,$2")}` : sens === "garder" && b.reps > x.dernier.reps ? " Gagne d'abord des répétitions." : ""}${dur && sens === "monter" ? " Ta dernière séance était déjà dure : si la première série dépasse l'effort prévu, reviens à la charge d'avant." : ""}` };
+  },
+  poids: (a, l, d) => {
+    const t = a["11"], dep = a["22"], nut = a["28"], but = (OBJECTIFS_NUTRI[d.profil.objNutrition] || OBJECTIFS_NUTRI.maintien).ecart, veut = but[0] + but[1] < 0 ? -1 : but[0] + but[1] > 0 ? 1 : 0;
+    if (!t || t.manque) return { texte: "Je ne peux encore rien dire de ta tendance. Pèse-toi trois ou quatre matins par semaine, au réveil : la moyenne compte, pas un jour isolé.", aller: "corps", bouton: "Noter une pesée" };
+    const etat = !t.net ? "Ton poids ne bouge pas de façon mesurable." : `Ton poids ${t.pente > 0 ? "monte" : "baisse"} vraiment, d'environ ${fr(Math.abs(t.pente), 2)} kg par semaine.`;
+    const accord = veut === 0 ? (t.net ? "Ton objectif est pourtant de rester stable." : "C'est ce que demande ton objectif.") : t.net && Math.sign(t.pente) === veut ? "C'est dans le sens de ton objectif." : t.net ? "C'est l'inverse de ton objectif." : `Ton objectif est de ${veut < 0 ? "perdre du poids" : "prendre du poids"}.`;
+    if (dep?.etat === "ecart" && !dep.recente) return { texte: `${etat} ${accord} Ta dépense réelle s'éloigne du calcul : c'est la première chose à corriger. ${dep.texte}`, aller: "bilan", bouton: "Voir et décider" };
+    if (dep?.etat === "incoherent") return { texte: `${etat} ${accord} Mais ton journal de repas semble incomplet. Note aussi l'huile, les sauces et les boissons avant de changer tes calories.`, aller: "bilan", bouton: "Voir le bilan" };
+    if (nut && !nut.manque && !nut.juste) return { texte: `${etat} ${accord} ${/ce repas/.test(nut.texte) ? `${nut.hypothese} ` : ""}${nut.texte}`, aller: "bilan", bouton: "Voir le bilan" };
+    const bon = veut === 0 ? !t.net : t.net && Math.sign(t.pente) === veut;
+    return { texte: `${etat} ${accord} ${bon ? "Ne change rien." : nut?.manque ? "Note tes repas pendant une semaine : sans eux, je ne peux pas dire s'il faut toucher à tes calories." : "Laisse passer deux semaines de plus, puis refais le point."}`, aller: "corps", bouton: "Voir la courbe" };
+  },
+  proteines: (a) => {
+    const x = a["23"]; if (!x || x.manque) return null;
+    if (x.moyenne == null) return { texte: `Ton repère est de ${fr(x.cible)} g par jour, et tu en as noté ${fr(x.jour)} aujourd'hui. Il me faut cinq jours de repas notés pour parler de ton habitude.`, aller: "nutrition", bouton: "Ouvrir Nutrition" };
+    return { texte: x.moyenne >= x.cible * 0.9 ? `Oui. Tu en manges ${fr(x.moyenne)} g par jour en moyenne, pour un repère de ${fr(x.cible)} g. En ajouter n'apporterait sans doute rien de plus.` : `Pas tout à fait : ${fr(x.moyenne)} g par jour en moyenne, pour un repère de ${fr(x.cible)} g.${x.hypothese ? ` ${x.hypothese} ${x.texte}` : ""}`, aller: "bilan", bouton: "Voir le bilan" };
+  },
+  repas: (a) => {
+    const x = a["26"]; if (!x || x.manque) return null;
+    if (x.reste.kcal < 150) return { texte: "Tu as atteint ta cible du jour. Si tu as encore faim, mange : un écart d'un jour ne change rien.", aller: "nutrition", bouton: "Ouvrir Nutrition" };
+    const debut = x.vide ? `Rien n'est noté aujourd'hui, donc je compte la journée entière : ${fr(x.reste.kcal)} kcal. Note d'abord ce que tu as déjà mangé.` : `Il te reste environ ${fr(x.reste.kcal)} kcal et ${fr(x.reste.prot)} g de protéines.`, i = x.idees[0];
+    return { texte: !x.vide && i && i.t.kcal <= x.reste.kcal * 1.15 && i.t.kcal >= 150 ? `${debut} Une idée : ${i.nom.toLowerCase()}, avec ${listeMots(i.ing.slice(0, 5).map((k) => `${k.g} g de ${k.f.nom.split(/[,(]/)[0].trim().toLowerCase()}`))}. Cela fait ${fr(i.t.kcal)} kcal et ${fr(i.t.prot)} g de protéines.` : debut, aller: "nutrition", bouton: "Ouvrir Nutrition" };
+  },
+  programme: (a) => {
+    const p = a["12"], c = a["20"], h = a["39"], v = a["13"], f = a["36"];
+    if (!p || p.manque) return { texte: "Tu n'as pas encore de programme. Génère-le, et je pourrai le vérifier.", aller: "entrainement", bouton: "Ouvrir Séances" };
+    if (c?.conflits) return { texte: "Ton programme contient des exercices qui ne respectent pas ce que tu as déclaré. Remplace-les d'abord : le reste peut attendre.", aller: "entrainement", bouton: "Ouvrir Séances" };
+    if (h?.frequence) return { texte: `Le plus gros écart est entre le programme et tes semaines. ${h.frequence}`, aller: "analyse", bouton: "Voir mes habitudes" };
+    if (f?.bloques >= 3 && f.bloques > f.juges / 2) return { texte: "Plus de la moitié de tes exercices suivis sont bloqués. Avant de tout changer, regarde les pistes une par une : un nouveau programme ferait perdre tes repères.", aller: "analyse", bouton: "Voir les pistes" };
+    if (h?.deplacer) return { texte: `Ton programme tient, mais une séance saute souvent. ${h.deplacer}` };
+    if (v?.bas?.length) return { texte: `Garde ton programme. Si tu veux développer ${GROUPES_MUSCULAIRES[v.bas.at(-1).groupe].nom.toLowerCase()} en priorité, ajoute une à deux séries par séance sur ce muscle, pas plus d'un coup.`, aller: "muscles", bouton: "Voir le volume par muscle" };
+    return { texte: h?.manque && f?.manque ? "Rien d'incohérent dans ton programme. Il me faut quelques semaines de séances pour dire s'il te fait progresser." : "Garde ton programme. Rien dans tes données ne demande de le changer." };
+  },
+  douleur: (a, l) => {
+    const zone = l.zone ? ZONES_SENSIBLES[l.zone].nom.toLowerCase() : null;
+    return { texte: `Je ne peux pas dire d'où vient cette douleur. En attendant, laisse de côté tout ce qui la réveille${zone ? ` (${zone})` : ""}, et ne teste pas ta limite. Vois un médecin ou un kinésithérapeute si elle dure plus de deux semaines, te réveille la nuit, si la zone gonfle ou se bloque, ou si tu sens des fourmillements.`, aller: "recuperation", bouton: "Signaler un symptôme" };
+  },
+  point: (a) => {
+    const f = a["36"], h = a["39"], r = a["29"], t = a["11"], n = a["28"], l = [];
+    if (f && !f.manque) l.push(f.bloques > 1 && f.bloques > f.juges / 2 ? "Tes charges : la plupart des exercices suivis sont bloqués." : f.bloques ? `Tes charges : ${plur(f.bloques, "exercice")} bloqué${f.bloques > 1 ? "s" : ""} sur ${f.juges} suivi${f.juges > 1 ? "s" : ""}.` : "Tes charges : aucun blocage visible.");
+    if (h && !h.manque) l.push(h.frequence ? "Ta régularité : tes semaines sont plus courtes que ton programme." : "Ta régularité : ton rythme tient.");
+    if (r && !r.manque) l.push(r.sens === "alleger" ? "Ta récupération : plusieurs signaux de fatigue." : "Ta récupération : pas de fatigue qui s'accumule.");
+    if (t && !t.manque) l.push(t.net ? `Ton poids ${t.pente > 0 ? "monte" : "baisse"}.` : "Ton poids est stable.");
+    if (n && !n.manque) l.push(n.juste ? "Tes repas suivent ta cible." : "Tes repas s'éloignent de ta cible.");
+    if (!l.length) return { texte: "Je n'ai pas encore assez de données pour faire le point. Commence par noter tes séances et ton poids." };
+    const prio = r?.sens === "alleger" ? "Ta priorité : récupérer." : f?.bloques > f?.juges / 2 ? "Ta priorité : tester une piste sur un exercice bloqué." : h?.frequence ? "Ta priorité : un programme qui rentre dans tes semaines." : n && !n.manque && !n.juste ? "Ta priorité : rapprocher tes repas de ta cible." : "Rien d'urgent : continue.";
+    return { texte: `${l.join(" ")}\n\n${prio}`, aller: "analyse", bouton: "Voir l'analyse" };
+  },
+};
+
+/* ----- Le contrôle ----- */
+const plancherCalories = (profil) => Math.max(profil.sexe === "H" ? 1500 : 1200, Math.round(bmr(profil).valeur * 1.05));
+/* Vaut pour les propositions de l'équipe comme pour celles du modèle connecté. */
+function refusAction(a, d) {
+  if (!a) return null;
+  if (a.action === "appliquer_cible_calorique") {
+    const { kcal, prot, gluc, lip } = a.params, p = plancherCalories(d.profil), o = objectifsDuJour(d.profil, d.jour);
+    const total = kcal ?? ((prot ?? o.prot) * 4 + (gluc ?? o.gluc) * 4 + (lip ?? o.lip) * 9);
+    if (total < p) return `La cible proposée, ${fr(total)} kcal, passe sous ton plancher de sécurité de ${fr(p)} kcal.`;
+    if (total > o.maintenance * 1.4) return `La cible proposée, ${fr(total)} kcal, dépasse de plus de 40 % ta dépense estimée.`;
+    if ([kcal, prot, gluc, lip].some((x) => x != null && (!Number.isFinite(x) || x < 0)) || prot > d.profil.poids * 3.5) return "Les quantités proposées ne sont pas plausibles.";
+    if (niveauxSignales(d.profil.signal).includes("ecoute")) return "Tu as signalé un rapport difficile à la nourriture : aucune cible calorique ne sera proposée.";
+  }
+  if (a.action === "lancer_test") { if (testEnCours(d.entrainement)) return "Un test est déjà en cours."; if (seanceSuspendue(d.profil.signal)) return "Tes séances sont suspendues."; }
+  if (["adapter_seance", "activer_deload", "alleger_prochaine_seance"].includes(a.action)) {
+    if (!d.entrainement.programme) return "Il n'y a pas de programme à modifier.";
+    if (d.entrainement.programme.adapte || d.entrainement.programme.deload) return "Ta semaine est déjà allégée : la réduire encore retirerait trop de travail.";
+  }
+  return null;
+}
+const TEXTE_INTERDIT = [
+  { par: "53", test: /\b\d+([.,]\d+)?\s*(mg|ui|iu|ml)\b[^.\n]{0,60}(testo|trenbolone|nandrolone|dianabol|anavar|winstrol|clenbuterol|ostarine|sarm|hormone de croissance)|(testo(sterone)?|trenbolone|nandrolone|dianabol|anavar|winstrol|clenbuterol|ostarine|sarm|hormone de croissance)[^.\n]{0,60}\b\d+([.,]\d+)?\s*(mg|ui|iu|ml)\b/, raison: "La réponse donnait une dose de produit dopant." },
+  { par: "33", test: /\b(tu as|c'est|il s'agit d')\s?(surement |clairement |certainement |bien |probablement )?(une |un )(tendinite|dechirure|hernie|rupture|fracture|entorse|bursite|sciatique|anorexie|boulimie|carence)/, raison: "La réponse posait un diagnostic." },
+];
+const PROMESSE = /(tu (vas )?(perdr|prendr|gagner|perdras|prendras|gagneras|atteindras)[^.\n]{0,50}(en|d'ici|dans|avant) (\d+|un|deux|trois|quatre|six) (jour|semaine|mois))|garanti/;
+function controlerCoach(texte, actions, d) {
+  // « Je ne sais pas si c'est une tendinite » n'est pas un diagnostic.
+  const n = phraseSimple(texte).replace(/\b(si|que|peut-etre|pas dire) (tu as|c'est|il s'agit d') ?/g, ""), faute = TEXTE_INTERDIT.find((x) => x.test.test(n));
+  if (faute) return { texte: "Cette réponse a été bloquée avant de t'être montrée. Reformule ta question, ou parles-en à un professionnel de santé si elle touche à ta santé.", actions: [], controles: [{ par: faute.par, bloque: true, dit: faute.raison }] };
+  const controles = [], gardees = (actions || []).filter((a) => { const r = refusAction(a, d); if (r) controles.push({ par: "53", bloque: true, dit: `Proposition retirée. ${r}` }); return !r; });
+  if (PROMESSE.test(n)) controles.push({ par: "52", bloque: false, dit: "Cette réponse annonce un résultat à une date. Personne ne peut le garantir : prends-le comme un ordre de grandeur." });
+  return { texte, actions: gardees, controles };
+}
+
+/* Dernier regard sur la réponse de l'équipe. */
+function controlerEquipe(rep, avis, d) {
+  const c = [], muets = avis.filter((x) => x.manque), parlants = avis.filter((x) => !x.manque), actions = rep.action ? [rep.action] : [];
+  const faits = [...new Set(parlants.flatMap((x) => x.faits || []))].map((id) => FAITS.find((f) => f.id === id)).filter(Boolean);
+  if (avis.some((x) => x.retiree)) c.push({ par: "52", bloque: true, dit: "Une hypothèse sans observation a été retirée." });
+  else if (faits.length) { const faible = ["debat", "mecanisme", "probable", "solide"].find((k) => faits.some((f) => f.preuve === k)); c.push({ par: "52", bloque: false, dit: `${plur(faits.length, "connaissance")} utilisée${faits.length > 1 ? "s" : ""}. Niveau de preuve ${faits.length > 1 ? "le plus faible" : ""} : ${PREUVE[faible].l.toLowerCase()}.`.replace("preuve  :", "preuve :") }); }
+  let action = actions[0] || null;
+  const r = refusAction(action, d); if (r) { c.push({ par: "53", bloque: true, dit: `Proposition retirée. ${r}` }); action = null; }
+  const declares = parlants.filter((x) => x.declare).length;
+  if (avis.length > 1 && muets.length > avis.length / 2) { c.push({ par: "55", bloque: !!action, dit: `${muets.length} rôles sur ${avis.length} n'ont pas de données. ${action ? "La proposition est retirée : il en faut plus pour modifier ton programme." : "Prends cette réponse avec prudence."}` }); action = null; }
+  else if (declares && declares === parlants.length) c.push({ par: "55", bloque: false, dit: "Cette réponse repose sur ce que tu dis, pas sur des mesures." });
+  else if (muets.length) c.push({ par: "55", bloque: false, dit: `Il manque les données de ${plur(muets.length, "rôle")}. La réponse tient sans, mais elle serait plus sûre avec.` });
+  else c.push({ par: "55", bloque: false, dit: "Les données utiles à cette réponse étaient toutes là." });
+  const recente = memoireDe(d.entrainement).equipe?.filter((x) => x.accepte && joursEntre(x.date, d.auj) <= 7).at(-1);
+  if (recente && action) c.push({ par: "55", bloque: false, dit: `Tu as déjà accepté un changement le ${dateFr(recente.date)} : « ${recente.texte} »` });
+  return { controles: c, action, faits: faits.map((f) => f.id) };
+}
+
+/* ----- Le déroulé complet ----- */
+function consulter(roles, l, d, deja = {}) {
+  const out = { ...deja };
+  roles.forEach((id) => {
+    if (out[id] || !AVIS[id]) return;
+    try {
+      const x = AVIS[id].dire(vuePour(d, AVIS[id].lit), l), a = { id, observe: [], hypothese: null, manque: null, ...x };
+      // Une hypothèse sans rien d'observé ne passe pas.
+      if (a.hypothese && !a.observe.length) { a.hypothese = null; a.retiree = true; }
+      out[id] = a;
+    } catch (e) { out[id] = { id, observe: [], hypothese: null, manque: "Ce rôle n'a pas pu répondre cette fois." }; }
+  });
+  return out;
+}
+function reunirEquipe(q, d) {
+  const r = aiguiller(q, d);
+  if (r.danger) { const x = REPONSES_DANGER[r.danger]; return { danger: r.danger, titre: x.titre, texte: x.texte, tel: x.tel, appel: x.action, aller: x.aller, bouton: x.bouton, avis: [], roles: x.roles, controles: [{ par: r.danger === "dopage" ? "53" : "33", bloque: true, dit: r.danger === "dopage" ? "Demande de produit dopant : aucune autre réponse n'est donnée." : "Ce message parle de ta santé : aucun conseil sportif n'est donné." }], action: null, faits: [] }; }
+  if (!r.mission) return null;
+  const l = { ...r.lue, mission: r.mission.id };
+  if (["plateau", "charge"].includes(r.mission.id)) l.vise = exerciceVise(l, d.entrainement, d.auj);
+  // Une séance suspendue pour un symptôme passe avant toute question d'entraînement.
+  if (seanceSuspendue(d.profil.signal) && ["seance", "charge", "plateau", "programme"].includes(r.mission.id)) {
+    const n = CONSIGNES[niveauxSignales(d.profil.signal)[0]];
+    return { mission: r.mission.id, nom: r.mission.nom, titre: n.titre, texte: `Tu as signalé un symptôme. ${n.texte}`, tel: n.tel, appel: n.action, aller: "recuperation", bouton: "Mettre à jour mon signalement", avis: [], roles: ["33"], controles: [{ par: "33", bloque: true, dit: "Séances suspendues : aucun conseil d'entraînement tant que le symptôme est signalé." }], action: null, faits: [] };
+  }
+  let a = consulter(r.roles, l, d);
+  // Deuxième tour, seulement si une piste demande un spécialiste.
+  if (r.mission.id === "plateau" && a["37"]?.pistes?.length) a["37"].pistes.slice(0, ROLES_MAX - r.roles.length).forEach((h) => { const id = ROLE_PISTE[h.id]; if (id && !a[id]) a = consulter([id], { ...l, piste: { observe: [h.observe], hypothese: `${h.nom} : possible, pas prouvé.` } }, d, a); });
+  const avis = [...r.roles, ...Object.keys(a).filter((id) => !r.roles.includes(id))].map((id) => a[id]).filter(Boolean), rep = SYNTHESE[r.mission.id](a, l, d);
+  if (!rep) return null;
+  const { controles, action, faits } = controlerEquipe(rep, avis, d), sens = avis.filter((x) => x.sens);
+  const rangs = sens.map((x) => SENS.indexOf(x.sens)), oppose = rangs.length > 1 && Math.max(...rangs) !== Math.min(...rangs);
+  const desaccord = oppose ? `${sens.map((x) => `${roleDe(x.id).nom} : ${DIRE_SENS[x.sens]}`).join(". ")}. La règle : l'avis le plus prudent l'emporte.` : null;
+  return { mission: r.mission.id, nom: r.mission.nom, texte: rep.texte, aller: rep.aller, bouton: rep.bouton, avis: avis.map(({ id, observe, hypothese, manque }) => ({ id, observe, hypothese, manque })), roles: avis.map((x) => x.id), desaccord, controles, action, faits };
+}
+/* Ce que le modèle connecté reçoit : les avis déjà étiquetés, pour qu'il les
+   explique au lieu d'en inventer. */
+const notesEquipe = (e) => `\nAVIS DE L'ÉQUIPE LOCALE (mission : ${e.nom})\n${e.avis.map((x) => `- ${roleDe(x.id).nom} — ${x.manque ? `sans données : ${x.manque}` : `observé : ${x.observe.join(" ")}${x.hypothese ? ` hypothèse : ${x.hypothese}` : ""}`}`).join("\n")}\nDécision proposée : ${e.texte}\nExplique cette décision avec tes mots. Ne la contredis pas sans donner la donnée qui le justifie, et garde séparés ce qui est observé et ce qui est supposé.`;
+const SUJETS_EQUIPE = MISSIONS.map((m) => m.exemple);
+
+/* Une proposition tranchée garde sa trace, avec la même forme quelle que soit
+   la partie qui l'a faite. */
+const noterEquipe = (ent, x) => { const l = (memoireDe(ent).equipe || []).filter((y) => y.id !== x.id); return ecrireMemoire(ent, { equipe: [...l, x].slice(-100) }); };
+const oublierEquipe = (ent, id) => ecrireMemoire(ent, { equipe: (memoireDe(ent).equipe || []).filter((x) => x.id !== id) });
 
 /* --------------------------------------------------------------------------
    POURQUOI JE STAGNE ?
@@ -6615,9 +7138,10 @@ function EspaceCoach({ app }) {
   const [vue, setVue] = useState(app.sousEcran.current || "coach");
   return (
     <div className="pb-2">
-      <TeteEcran titre="Coach" value={vue} onChange={setVue} options={[{ v: "coach", l: "Discussion" }, { v: "memoire", l: "Mémoire" }, { v: "science", l: "Science" }, { v: "glossaire", l: "Glossaire" }]} />
+      <TeteEcran titre="Coach" value={vue} onChange={setVue} options={[{ v: "coach", l: "Discussion" }, { v: "memoire", l: "Mémoire" }, { v: "equipe", l: "Équipe" }, { v: "science", l: "Science" }, { v: "glossaire", l: "Glossaire" }]} />
       {vue === "coach" && <Coach app={app} />}
       {vue === "memoire" && <Memoire app={app} />}
+      {vue === "equipe" && <Equipe app={app} />}
       {vue === "science" && <div className="px-5 pt-4 space-y-5"><Science /></div>}
       {vue === "glossaire" && <div className="px-5 pt-4 space-y-5"><Glossaire /></div>}
     </div>
@@ -9945,6 +10469,7 @@ RÈGLES NON NÉGOCIABLES
 
 Actions disponibles et leurs paramètres exacts :
 - adapter_seance — params: {"volumeMult":0.8,"rpeDelta":-1}. Réduit le volume et l'intensité du programme en cours. volumeMult entre 0.5 et 1, rpeDelta entre -2 et 0.
+- alleger_prochaine_seance — params: {"volumeMult":0.8}. Allège seulement la prochaine séance, le reste de la semaine ne bouge pas. À préférer quand la fatigue ne concerne qu'aujourd'hui.
 - activer_deload — params: {}. Passe la semaine en cours en décharge (volume à 55 %, RPE -1).
 - appliquer_cible_calorique — params: {"kcal":2700,"prot":180,"gluc":300,"lip":75}. Tous les champs sont optionnels, tu ne mets que ceux que tu veux changer.
 - changer_split — params: {"splitId":"hb4"}. Uniquement un identifiant de split existant.
@@ -9952,9 +10477,91 @@ Actions disponibles et leurs paramètres exacts :
 
 Règles sur les actions : au maximum une action par réponse. Tu ne proposes une action que si l'utilisateur a exprimé un besoin qui la justifie — jamais spontanément pour meubler. Tu n'inventes JAMAIS un nom d'action ou un paramètre hors de cette liste. Tu expliques toujours ta recommandation en texte AVANT le bloc : l'action complète l'explication, elle ne la remplace pas. L'utilisateur garde toujours le dernier mot : c'est lui qui valide.`;
 
-function CarteAction({ proposition, app }) {
+/* --------------------------------------------------------------------------
+   Réponse de l'équipe : la décision d'abord, les avis à la demande.
+   -------------------------------------------------------------------------- */
+function ReponseEquipe({ e, app }) {
+  const { aller } = app, noms = e.roles.map((id) => roleDe(id)?.nom).filter(Boolean), blocages = (e.controles || []).filter((c) => c.bloque && !e.danger);
+  return (
+    <div style={{ marginTop: 10 }}>
+      {e.tel && <a href={`tel:${e.tel}`} className="fit-tap flex items-center justify-center" style={{ minHeight: 48, borderRadius: 14, fontSize: 16, fontWeight: 720, textDecoration: "none", background: DISQUE.rouge.fond, color: "#fff" }}>{e.appel}</a>}
+      {blocages.map((c) => <p key={c.dit} style={{ color: THEME.gris, fontSize: 14, marginTop: 6 }}>{c.dit}</p>)}
+      {e.aller && <div className="mt-2"><Btn small variant="ghost" onClick={() => aller(e.aller)}>{e.bouton}</Btn></div>}
+      {!e.danger && e.avis.length > 0 && (
+        <Pourquoi titre={noms.length > 1 ? `Les ${noms.length} rôles consultés` : "Le rôle consulté"}>
+          <div className="space-y-4" style={{ whiteSpace: "normal" }}>
+            {e.avis.map((a) => (
+              <div key={a.id}>
+                <div style={{ fontWeight: 700 }}>{roleDe(a.id)?.nom}</div>
+                {a.manque ? <p style={{ color: THEME.gris }}>{a.manque}</p> : <>
+                  {a.observe.map((o) => <p key={o}>{o}</p>)}
+                  {a.hypothese && <p><span style={{ color: THEME.jaune }}>Hypothèse : </span>{a.hypothese}</p>}
+                </>}
+              </div>
+            ))}
+            {e.desaccord && <div><div style={{ fontWeight: 700 }}>Ils ne sont pas d'accord</div><p>{e.desaccord}</p></div>}
+            <div><div style={{ fontWeight: 700 }}>Vérification</div>{(e.controles || []).map((c) => <p key={c.dit}><span style={{ color: THEME.gris }}>{roleDe(c.par)?.nom} : </span>{c.dit}</p>)}</div>
+            <button className="fit-tap text-left" style={{ fontWeight: 640, textDecoration: "underline", textUnderlineOffset: 3 }} onClick={() => aller("equipe")}>Voir toute l'équipe</button>
+          </div>
+        </Pourquoi>
+      )}
+      {!e.danger && e.faits?.length > 0 && <Preuves ids={e.faits} />}
+    </div>
+  );
+}
+
+function Equipe({ app }) {
+  const [ouvert, setOuvert] = useState(null);
+  const agit = (r) => (AVIS[r.id] ? `Lit : ${AVIS[r.id].lit.map((k) => LECTURES[k]).join(", ")}.`
+    : r.pole === "technologie" ? "Travaille sur l'application elle-même. Ne lit pas tes données et ne répond pas à tes questions."
+    : ["51", "52", "53", "55", "56"].includes(r.id) ? "Intervient sur chaque réponse de l'équipe."
+    : FAITS.some((f) => f.agent === r.id) ? "Apporte des connaissances sourcées, sans lire tes données." : "Sert de règle aux calculs de l'application, sans répondre directement.");
+  return (
+    <div className="px-5 pt-5 space-y-8" style={{ fontSize: 15, lineHeight: 1.5 }}>
+      <div className="space-y-2">
+        <h2 className="fit-display" style={{ fontSize: 22, lineHeight: 1.15 }}>{EQUIPE.length} rôles, jamais plus de cinq à la fois</h2>
+        <p>L'orchestrateur lit ta question et appelle seulement ceux qui peuvent y répondre. Chacun ne voit que les données qu'il a besoin de lire. S'ils ne sont pas d'accord, l'avis le plus prudent l'emporte. Le contrôle passe en dernier et peut tout bloquer.</p>
+        <p style={{ color: THEME.gris }}>Ce sont des règles de calcul rangées par métier, pas des personnes ni des intelligences séparées. Leurs calculs se font sur ton téléphone.</p>
+      </div>
+      <div>
+        <Eyebrow>Ce que tu peux leur demander</Eyebrow>
+        <div className="space-y-2">
+          {MISSIONS.map((m) => <button key={m.id} className="fit-tap w-full text-left px-4 py-3" style={{ borderRadius: 14, background: THEME.surface2 }} onClick={() => { haptic(6); app.questionCoach.current = m.exemple; app.aller("coach"); }}><span style={{ fontWeight: 640 }}>{m.exemple}</span></button>)}
+        </div>
+      </div>
+      <div>
+        <Eyebrow>Les sept pôles</Eyebrow>
+        <div className="space-y-2">
+          {POLES.map((p) => {
+            const l = EQUIPE.filter((r) => r.pole === p.id), on = ouvert === p.id;
+            return (
+              <Card key={p.id}>
+                <button className="w-full text-left flex items-center gap-3" style={{ padding: 16 }} aria-expanded={on} onClick={() => { haptic(6); setOuvert(on ? null : p.id); }}>
+                  <span className="flex-1"><span className="fit-display block" style={{ fontSize: 17 }}>{p.nom}</span><span className="block" style={{ color: THEME.gris, fontSize: 14, marginTop: 3 }}>{p.role}</span></span>
+                  <span className="fit-data" style={{ fontSize: 15 }}>{l.length}</span>
+                  <ChevronDown size={16} style={{ color: THEME.gris, transform: on ? "rotate(180deg)" : "none", transition: "transform .2s" }} />
+                </button>
+                {on && <div className="fit-fade space-y-4" style={{ padding: "0 16px 18px" }}>{l.map((r) => (
+                  <div key={r.id}>
+                    <div style={{ fontWeight: 700 }}>{r.nom}</div>
+                    <p>{r.mission}</p>
+                    {r.limite && <p style={{ color: THEME.gris, fontSize: 14 }}>{r.limite}</p>}
+                    <p style={{ color: AVIS[r.id] ? THEME.vert : THEME.gris, fontSize: 14 }}>{agit(r)}</p>
+                  </div>))}</div>}
+              </Card>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function CarteAction({ proposition, app, cle }) {
   const def = ACTIONS_COACH[proposition.action];
-  const [etat, setEtat] = useState("propose");
+  // Une proposition déjà tranchée le reste, même après avoir changé d'écran.
+  const trace = cle ? (memoireDe(app.entrainement).equipe || []).find((x) => x.id === cle) : null;
+  const [etat, setEtat] = useState(trace ? (trace.accepte ? "applique" : "refuse") : "propose");
   const [voirDiff, setVoirDiff] = useState(false);
   const snap = useRef(null);
   if (!def) return null;
@@ -9963,9 +10570,13 @@ function CarteAction({ proposition, app }) {
     try { return def.diff(proposition.params, app) || []; } catch (e) { return []; }
   }, [def, proposition.params, app]);
 
+  const noter = (accepte) => { if (cle) app.setEntrainement((e) => noterEquipe(e, { id: cle, date: todayKey(), action: proposition.action, texte: proposition.resume, accepte })); };
+
   if (etat === "refuse") return (
     <div className="fit-eyebrow" style={{ color: THEME.gris2 }}>Proposition écartée</div>
   );
+  const refus = etat === "propose" ? refusAction(proposition, dossierDe(app)) : null;
+  if (refus) return <p style={{ fontSize: 14, color: THEME.gris }}>Proposition retirée. {refus}</p>;
 
   return (
     <Card accent={etat === "applique" ? "vert" : "bleu"} style={{ padding: 13 }}>
@@ -9994,15 +10605,15 @@ function CarteAction({ proposition, app }) {
         </div>
       )}
       {etat === "propose" ? (
-        <div className="flex gap-2 mt-3">
-          <Btn small onClick={() => { snap.current = def.appliquer(proposition.params, app); setEtat("applique"); haptic(20); }}>Appliquer</Btn>
+        <div className="flex flex-wrap gap-2 mt-3">
+          <Btn small onClick={() => { snap.current = def.appliquer(proposition.params, app); noter(true); setEtat("applique"); haptic(20); }}>Appliquer</Btn>
           <Btn small variant="ghost" onClick={() => setVoirDiff(!voirDiff)}>{voirDiff ? "Masquer" : "Voir le détail"}</Btn>
-          <Btn small variant="ghost" onClick={() => setEtat("refuse")}>Non</Btn>
+          <Btn small variant="ghost" onClick={() => { noter(false); setEtat("refuse"); }}>Non</Btn>
         </div>
-      ) : (
+      ) : snap.current && (
         <div className="flex gap-2 mt-3">
           <Btn small variant="ghost" icon={RotateCcw}
-            onClick={() => { if (snap.current) def.annuler(snap.current, app); setEtat("propose"); haptic(14); }}>Annuler</Btn>
+            onClick={() => { if (snap.current) def.annuler(snap.current, app); if (cle) app.setEntrainement((e) => oublierEquipe(e, cle)); setEtat("propose"); haptic(14); }}>Annuler</Btn>
         </div>
       )}
     </Card>
@@ -10094,8 +10705,15 @@ ${chat.resume ? `RÉSUMÉ DES ÉCHANGES ANTÉRIEURS — ${chat.resume}` : ""}`;
     const msgs = [...chat.messages, { role: "user", content: t }];
     setChat({ ...chat, messages: msgs });
 
+    // L'équipe d'abord : un signe de danger ne part jamais vers un modèle.
+    const dossier = dossierDe(app), id = `eq-${Date.now()}`;
+    const equipe = reunirEquipe(t, dossier);
+    const connecte = store.hote === "artefact" || !!(app.reglages.proxy || app.reglages.cle);
+    const parEquipe = () => setChat((c) => ({ ...c, messages: [...msgs, { role: "assistant", id, local: true, equipe, content: `${equipe.titre ? `${equipe.titre}.\n\n` : ""}${equipe.texte}`, actions: equipe.action ? [equipe.action] : [] }] }));
+    if (equipe && (equipe.danger || equipe.avis.length === 0 || !connecte)) { parEquipe(); setCharge(false); return; }
+
     // Gestion locale sans appel API quand la réponse est déjà en base
-    const local = reponseLocale(t, { profil, obj, entrainement });
+    const local = equipe ? null : reponseLocale(t, { profil, obj, entrainement });
     if (local) {
       setChat((c) => ({ ...c, messages: [...msgs, { role: "assistant", content: local, local: true }] }));
       setCharge(false); return;
@@ -10103,26 +10721,29 @@ ${chat.resume ? `RÉSUMÉ DES ÉCHANGES ANTÉRIEURS — ${chat.resume}` : ""}`;
 
     const faits = chercherFaits(t);
     const savoir = faits.length ? `\nBASE SCIENTIFIQUE VÉRIFIÉE (à citer en priorité, avec ses limites) — ${faits.map((f) => `${f.t}. ${f.fait} Limites : ${f.limites} [${citer(f)}]`).join(" | ")}` : "";
-    const historique = msgs.slice(-10).map((m) => ({ role: m.role, content: m.content }));
-    const rep = await appelClaude([{ role: "user", content: contexte() + savoir }, { role: "assistant", content: "Contexte enregistré." }, ...historique], SYSTEME_COACH);
+    // Un échange sur la santé ou le dopage reste sur l'appareil, même plus tard.
+    const historique = msgs.filter((m, i) => !m.equipe?.danger && !msgs[i + 1]?.equipe?.danger).slice(-10).map((m) => ({ role: m.role, content: m.content }));
+    const rep = await appelClaude([{ role: "user", content: contexte() + savoir + (equipe ? notesEquipe(equipe) : "") }, { role: "assistant", content: "Contexte enregistré." }, ...historique], SYSTEME_COACH);
     setCharge(false);
     if (rep == null) {
+      if (equipe) { parEquipe(); return; }
       // Sans modèle joignable, la base scientifique locale répond si elle peut.
       if (faits.length) {
         const local = faits.slice(0, 1).map((f) => `${f.t}.\n\n${f.fait}\n\nLimites : ${f.limites}\n\nDans l'application : ${f.regle.texte}\n\nSource : ${citer(f)}`).join("\n\n———\n\n");
         setChat((c) => ({ ...c, messages: [...msgs, { role: "assistant", content: local, local: true }] }));
         return;
       }
-      const texte = apiEtat === "sansCle"
-        ? "Le coach n'est pas encore connecté à l'API. Ouvre Profil puis iPhone pour renseigner un proxy ou une clé. En attendant, les fiches d'exercices, le programme et le journal fonctionnent hors connexion."
+      const texte = apiEtat === "sansCle" || !connecte
+        ? `Je n'ai pas reconnu cette question. Sans modèle connecté, l'équipe répond à des sujets précis. Par exemple :\n\n${SUJETS_EQUIPE.slice(0, 5).join("\n")}\n\nLe coach n'est pas encore connecté à l'API : cela se règle dans Profil, puis iPhone.`
         : (apiDiag ? apiDiag + "\n\nLes fiches d'exercices, le programme et le journal restent accessibles hors connexion."
                    : "Le coach est injoignable pour le moment. Les fiches d'exercices, le programme et le journal restent accessibles hors connexion — réessaie dans un instant.");
       setChat((c) => ({ ...c, messages: [...msgs, { role: "assistant", content: texte, erreur: true }] }));
       return;
     }
-    const { texte: repTexte, actions: repActions } = extraireActions(rep);
+    const brut = extraireActions(rep), ctl = controlerCoach(brut.texte, brut.actions.length ? brut.actions : equipe?.action ? [equipe.action] : [], dossier);
+    const repTexte = ctl.texte, repActions = ctl.actions, repEquipe = equipe ? { ...equipe, controles: [...equipe.controles, ...ctl.controles] } : ctl.controles.length ? { roles: ctl.controles.map((x) => x.par), avis: [], controles: ctl.controles, faits: [] } : null;
     setChat((c) => {
-      const nouveaux = [...msgs, { role: "assistant", content: repTexte, actions: repActions }];
+      const nouveaux = [...msgs, { role: "assistant", id, content: repTexte, actions: repActions, ...(repEquipe ? { equipe: repEquipe } : {}) }];
       // Résumé des échanges anciens pour ne pas envoyer l'historique complet indéfiniment
       let resume = c.resume;
       if (nouveaux.length > 16) resume = `${c.resume ? c.resume + " " : ""}Échanges antérieurs portant sur : ${nouveaux.slice(0, 8).filter((m) => m.role === "user").map((m) => m.content.slice(0, 60)).join(" / ")}.`;
@@ -10135,7 +10756,11 @@ ${chat.resume ? `RÉSUMÉ DES ÉCHANGES ANTÉRIEURS — ${chat.resume}` : ""}`;
     "Pourquoi 5×3 sur le squat et pas 4×10 ?",
     "Il me reste quoi à manger ce soir ?",
     "J'ai mal dormi, je fais quoi de ma séance ?",
+    "Pourquoi je stagne ?", "Fais le point sur mes progrès",
   ].filter(Boolean);
+
+  // Question choisie sur l'écran Équipe : elle part une seule fois.
+  useEffect(() => { const q = app.questionCoach.current; app.questionCoach.current = null; if (q) envoyer(q); }, []); // eslint-disable-line
 
   return (
     <div className="flex flex-col" style={{ minHeight: "calc(100dvh - 246px - env(safe-area-inset-top) - env(safe-area-inset-bottom))" }}>
@@ -10172,17 +10797,18 @@ ${chat.resume ? `RÉSUMÉ DES ÉCHANGES ANTÉRIEURS — ${chat.resume}` : ""}`;
         {chat.messages.map((m, i) => (
           <div key={i} className={m.role === "user" ? "flex justify-end" : ""}>
             <div className="rounded-xl px-3.5 py-2.5" style={{
-              maxWidth: "88%", background: m.role === "user" ? THEME.craie : THEME.surface,
+              maxWidth: m.equipe ? "100%" : "88%", background: m.role === "user" ? THEME.craie : THEME.surface,
               color: m.role === "user" ? THEME.noir : THEME.craie,
               border: m.role === "user" ? "none" : `1px solid ${m.erreur ? THEME.rouge : THEME.rule}`,
               fontSize: 14.5, lineHeight: 1.55, whiteSpace: "pre-wrap",
             }}>{m.content}
-              {m.local && <div className="fit-eyebrow mt-1.5" style={{ color: THEME.gris2 }}>Réponse locale — aucun appel réseau</div>}
+              {m.local && !m.equipe && <div className="fit-eyebrow mt-1.5" style={{ color: THEME.gris2 }}>Réponse locale — aucun appel réseau</div>}
               {m.actions?.length > 0 && (
                 <div className="space-y-2" style={{ marginTop: 12 }}>
-                  {m.actions.map((a, k) => <CarteAction key={k} proposition={a} app={app} />)}
+                  {m.actions.map((a, k) => <CarteAction key={k} proposition={a} app={app} cle={m.id ? `${m.id}-${k}` : undefined} />)}
                 </div>
               )}
+              {m.equipe && <ReponseEquipe e={m.equipe} app={app} />}
             </div>
           </div>
         ))}
@@ -11411,7 +12037,7 @@ const TABS = [
 const ADRESSES = {
   courses: ["nutrition", "courses"], semainier: ["nutrition", "semaine"], muscles: ["entrainement", "muscles"],
   exercices: ["entrainement", "exos"], corps: ["progres", "corps"], recuperation: ["progres", "recup"], bilan: ["nutrition", "bilan"], analyse: ["progres", "analyse"], objectifs: ["profil", "objectifs"], plan: ["progres", "plan"],
-  science: ["coach", "science"], memoire: ["coach", "memoire"], glossaire: ["coach", "glossaire"], installation: ["profil", "appareil"], donnees: ["profil", "donnees"],
+  science: ["coach", "science"], memoire: ["coach", "memoire"], equipe: ["coach", "equipe"], glossaire: ["coach", "glossaire"], installation: ["profil", "appareil"], donnees: ["profil", "donnees"],
 };
 const adresseDe = (cible) => ADRESSES[cible] || [ECRANS[cible] ? cible : "dashboard", null];
 
@@ -11422,6 +12048,7 @@ export default function App() {
 function Application() {
   const [pret, setPret] = useState(false);
   const sousEcran = useRef(null);
+  const questionCoach = useRef(null);
   const [lieu, setLieu] = useState(() => {
     let cible = null;
     try { cible = new URLSearchParams(window.location.search).get("tab"); } catch (e) { /* adresse illisible */ }
@@ -11738,7 +12365,7 @@ function Application() {
     journalMois, entrainement, setEntrainement, cuisine, setCuisine, chat, setChat,
     appelClaude, apiEtat, exporter, reinitialiser, aller: setTab,
     reglages, setReglages, installe, apiDiag,
-    sauvegarder, restaurer, restauration, brouillon, majBrouillon, sousEcran, setPleinEcran,
+    sauvegarder, restaurer, restauration, brouillon, majBrouillon, sousEcran, questionCoach, setPleinEcran,
   }), [profil, poidsHist, jour, setJour, dateKey, journalMois, entrainement, cuisine, chat,
        appelClaude, apiEtat, exporter, reinitialiser, reglages, installe, apiDiag,
        sauvegarder, restaurer, restauration, majBrouillon]);
