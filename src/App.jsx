@@ -108,21 +108,40 @@ const idb = {
     idb.db = await new Promise((res, rej) => {
       const r = indexedDB.open("fit-coach", 1);
       r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains("kv")) r.result.createObjectStore("kv"); };
-      r.onsuccess = () => res(r.result);
+      r.onsuccess = () => {
+        // iOS coupe parfois la connexion en arrière-plan : elle est rouverte au
+        // prochain accès au lieu de rester morte jusqu'au redémarrage.
+        r.result.onclose = () => { idb.db = null; };
+        r.result.onversionchange = () => { r.result.close(); idb.db = null; };
+        res(r.result);
+      };
       r.onerror = () => rej(r.error);
     }).catch(() => null);
     return idb.db;
   },
-  async tx(mode, fn) {
+  async tx(mode, fn, encore = true) {
     const db = await idb.open(); if (!db) throw new Error("indexedDB indisponible");
-    return new Promise((res, rej) => {
-      const t = db.transaction("kv", mode);
-      const rq = fn(t.objectStore("kv"));
-      rq.onsuccess = () => res(rq.result);
-      rq.onerror = () => rej(rq.error);
-    });
+    try {
+      return await new Promise((res, rej) => {
+        const t = db.transaction("kv", mode);
+        const rq = fn(t.objectStore("kv"));
+        // Une écriture n'est acquise qu'à la fin de la transaction : un espace
+        // saturé peut encore l'annuler après la réussite de la requête.
+        if (mode === "readwrite") t.oncomplete = () => res(rq?.result); else rq.onsuccess = () => res(rq.result);
+        if (rq) rq.onerror = () => rej(rq.error);
+        t.onabort = () => rej(t.error || new Error("Écriture annulée"));
+      });
+    } catch (e) {
+      if (!encore || !/InvalidState|Unknown|Abort/.test(e?.name || "")) throw e;
+      if (idb.db === db) { try { db.close(); } catch (x) { /* déjà fermée */ } idb.db = null; }
+      return idb.tx(mode, fn, false);
+    }
   },
 };
+
+/* Vrai quand la base n'a pas pu être lue au démarrage : plus rien n'y est écrit,
+   pour ne jamais remplacer des données qu'on n'a pas pu voir. */
+let memoireSeule = false;
 
 /* L'hôte est évalué à chaque appel plutôt qu'une fois pour toutes : dans
    l'atelier Claude, window.storage peut être injecté après l'évaluation du
@@ -135,7 +154,21 @@ let diagStockage = { mode: "inconnu", detail: "" };
 const store = {
   get hote() { return hoteActuel(); },
   get diag() { return diagStockage; },
+  /* Lecture qui distingue « rien d'enregistré » de « impossible à lire ». */
+  async lire(key) {
+    if (hoteActuel() === "artefact") return store.get(key);
+    const v = await idb.tx("readonly", (st) => st.get(key));
+    return v === undefined ? null : v;
+  },
+  get fige() { return memoireSeule; },
+  figer(oui) { memoireSeule = oui; },
+  /* Tout ou rien : une restauration interrompue ne laisse pas un mélange. */
+  async ecrireTout(donnees, aRetirer = []) {
+    if (hoteActuel() === "artefact") { for (const c of aRetirer) await store.del(c); for (const [c, v] of Object.entries(donnees)) if (!(await store.set(c, v))) throw new Error("Écriture refusée."); return; }
+    await idb.tx("readwrite", (st) => { aRetirer.forEach((c) => st.delete(c)); let d = null; Object.entries(donnees).forEach(([c, v]) => { d = st.put(v, c); }); return d; });
+  },
   async get(key) {
+    if (memoireSeule) return memFallback[key] ?? null;
     if (hoteActuel() === "artefact") {
       diagStockage = { mode: "atelier", detail: "Espace de stockage de l'atelier Claude." };
       // Une clé absente lève une exception : ce n'est pas une panne.
@@ -152,6 +185,7 @@ const store = {
     }
   },
   async set(key, value) {
+    if (memoireSeule) { memFallback[key] = value; diagStockage = { mode: "memoire", detail: "Tes données n'ont pas pu être lues : rien n'est écrit par-dessus." }; return false; }
     if (hoteActuel() === "artefact") {
       try {
         await window.storage.set(key, JSON.stringify(value), false);
@@ -167,6 +201,9 @@ const store = {
     }
     try {
       await idb.tx("readwrite", (st) => st.put(value, key));
+      // Ce qui attendait en mémoire depuis une panne est écrit dès que possible.
+      delete memFallback[key];
+      for (const [c, v] of Object.entries(memFallback)) { await idb.tx("readwrite", (st) => st.put(v, c)); delete memFallback[c]; }
       diagStockage = { mode: "indexeddb", detail: "Base locale de l'appareil." };
       return true;
     } catch (e) {
@@ -177,6 +214,7 @@ const store = {
   },
   async del(key) {
     delete memFallback[key];
+    if (memoireSeule) return true;
     if (hoteActuel() === "artefact") { try { await window.storage.delete(key, false); return true; } catch { return false; } }
     try { await idb.tx("readwrite", (st) => st.delete(key)); return true; } catch { return false; }
   },
@@ -184,7 +222,10 @@ const store = {
     if (hoteActuel() === "artefact") {
       try { const r = await window.storage.list(prefixe, false); return r?.keys ?? []; } catch { return []; }
     }
-    try { return await idb.tx("readonly", (st) => st.getAllKeys()); } catch { return Object.keys(memFallback); }
+    // Sans ce filtre, le démarrage relisait toute la base, photos comprises.
+    const garder = (l) => l.filter((c) => String(c).startsWith(prefixe));
+    if (memoireSeule) return garder(Object.keys(memFallback));
+    try { return garder(await idb.tx("readonly", (st) => st.getAllKeys())); } catch { return garder(Object.keys(memFallback)); }
   },
   /* Écriture puis relecture réelles, pour l'écran de diagnostic. */
   async tester() {
@@ -225,6 +266,84 @@ function migrer(cle, valeur) {
     catch (e) { console.error("Migration " + v + " interrompue sur " + cle, e); break; }
   }
   return { ...d, __schema: SCHEMA };
+}
+
+/* --------------------------------------------------------------------------
+   Sauvegardes
+   La clé API et l'adresse du proxy n'y entrent jamais : un fichier circule par
+   courriel ou dans un nuage. Un fichier relu est vérifié en entier avant que la
+   première donnée ne change.
+   -------------------------------------------------------------------------- */
+const CLE_AVANT = "avant-restauration";
+const sansSecrets = (r) => { const { cle, proxy, ...reste } = r || {}; return reste; };
+const secretsDe = (r) => ({ cle: r?.cle || "", proxy: r?.proxy || "" });
+/* Un nom de produit qui commence par « = » serait lu comme une formule. */
+const celluleCsv = (t) => String(t ?? "").replace(/[;\r\n]/g, ",").replace(/^[=+\-@\t]/, "'$&");
+
+async function paquetSauvegarde(avecPhotos) {
+  const cles = ((await store.liste("")) || []).filter((c) => c !== CLE_AVANT && c !== "diagnostic-stockage" && (avecPhotos || !String(c).startsWith("photo:")));
+  const data = {};
+  for (const c of new Set(["profil", "entrainement", "cuisine", "chat", "reglages", ...cles])) { const v = await store.get(c); if (v != null) data[c] = c === "reglages" ? sansSecrets(v) : v; }
+  return { application: "wonna-grow-up", schema: SCHEMA, le: new Date().toISOString(), data };
+}
+function telecharger(objet, nom) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(objet, null, 2)], { type: "application/json" }));
+  const a = document.createElement("a");
+  a.href = url; a.download = nom; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 3000);
+}
+/* Dernier recours : chaque clé est lue à part, une seule illisible ne bloque pas les autres. */
+async function exporterSecours() {
+  const data = {}, illisibles = [];
+  const cles = await idb.tx("readonly", (st) => st.getAllKeys()).catch(() => ["profil", "entrainement", "cuisine", "chat", "reglages"]);
+  for (const c of cles) { if (c === CLE_AVANT) continue; try { const v = await store.lire(c); if (v != null) data[c] = c === "reglages" ? sansSecrets(v) : v; } catch (e) { illisibles.push(c); } }
+  if (!Object.keys(data).length) throw new Error("Rien de lisible pour l'instant.");
+  telecharger({ application: "wonna-grow-up", schema: SCHEMA, secours: true, le: new Date().toISOString(), ...(illisibles.length ? { illisibles } : {}), data }, "wonna-grow-up-secours.json");
+}
+
+const estObjet = (x) => !!x && typeof x === "object" && !Array.isArray(x);
+const estJour = (x) => typeof x === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x);
+const CLES_CONNUES = /^(profil|entrainement|cuisine|chat|reglages|seance-brouillon|journal:\d{4}-\d{2}|seances:\d{4}-T[1-4]|photo:\d{4}-\d{2}-\d{2}:(face|profil|dos))$/;
+function validerSauvegarde(p) {
+  if (!estObjet(p) || !estObjet(p.data) || (p.application !== "wonna-grow-up" && !p.secours)) throw new Error("Ce fichier n'est pas une sauvegarde de l'application.");
+  if (p.schema > SCHEMA) throw new Error("Ce fichier vient d'une version plus récente. Mets d'abord l'application à jour.");
+  const data = {}; let ignorees = 0;
+  Object.entries(p.data).forEach(([c, v]) => { if (v == null) return; if (!CLES_CONNUES.test(c) || !estObjet(v)) { ignorees++; return; } data[c] = c === "reglages" ? sansSecrets(v) : v; });
+  const refuser = (quoi) => { throw new Error(`Le fichier est abîmé : ${quoi}.`); };
+  if (!estObjet(data.profil?.profil)) refuser("le profil manque");
+  const pr = data.profil.profil;
+  if (["poids", "taille", "age"].some((k) => pr[k] != null && !(Number.isFinite(+pr[k]) && +pr[k] > 0 && +pr[k] < 400))) refuser("le profil contient des valeurs impossibles");
+  if (["materiel", "zonesSensibles", "mesures"].some((k) => pr[k] != null && !Array.isArray(pr[k])) || (data.profil.poidsHist != null && !(Array.isArray(data.profil.poidsHist) && data.profil.poidsHist.every((x) => estJour(x?.d))))) refuser("le profil ou les pesées sont illisibles");
+  const e = data.entrainement;
+  if (e && ((e.historiqueCharges != null && !(estObjet(e.historiqueCharges) && Object.values(e.historiqueCharges).every(Array.isArray))) || (e.programme && !(Array.isArray(e.programme.seances) && e.programme.seances.every((x) => Array.isArray(x?.exos)))))) refuser("le programme ou l'historique est illisible");
+  if (data.chat && data.chat.messages != null && !Array.isArray(data.chat.messages)) refuser("la discussion est illisible");
+  const vues = new Set(); let jours = 0; // une séance récente existe aussi dans son trimestre
+  const compter = (l) => { if (!Array.isArray(l) || !l.every((x) => estObjet(x) && estJour(x.date))) refuser("des séances sont illisibles"); l.forEach((x) => vues.add(x.id ?? `${x.date} ${x.nom}`)); };
+  if (e?.seances != null) compter(e.seances);
+  Object.entries(data).forEach(([c, v]) => { if (c.startsWith("seances:")) compter(v.seances); if (c.startsWith("journal:")) { const l = Object.entries(v).filter(([k]) => estJour(k)); if (!l.every(([, x]) => estObjet(x))) refuser("un mois du journal est illisible"); jours += l.length; } });
+  return { data, ignorees, resume: { le: p.le || null, seances: vues.size, jours, pesees: (data.profil.poidsHist || []).length, photos: Object.keys(data).filter((c) => c.startsWith("photo:")).length } };
+}
+
+/* Chiffrement facultatif : AES-GCM, clé dérivée du mot de passe par PBKDF2. Rien
+   n'est retenu, donc un mot de passe oublié ne se retrouve pas. */
+const TOURS = 600000;
+const enB64 = (b) => { const u = new Uint8Array(b); let t = ""; for (let i = 0; i < u.length; i += 32768) t += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(t); };
+const deB64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+async function cleDe(motDePasse, sel, tours) {
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(motDePasse.normalize("NFC")), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "PBKDF2", salt: sel, iterations: tours, hash: "SHA-256" }, k, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+}
+async function chiffrer(paquet, motDePasse) {
+  const sel = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const c = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await cleDe(motDePasse, sel, TOURS), new TextEncoder().encode(JSON.stringify(paquet)));
+  return { application: "wonna-grow-up", chiffre: 1, le: paquet.le, tours: TOURS, sel: enB64(sel), iv: enB64(iv), contenu: enB64(c) };
+}
+async function dechiffrer(p, motDePasse) {
+  if (p.chiffre !== 1 || !(p.tours >= 1000 && p.tours <= 5e6)) throw new Error("Ce fichier chiffré n'est pas reconnu.");
+  let clair;
+  try { clair = await crypto.subtle.decrypt({ name: "AES-GCM", iv: deB64(p.iv) }, await cleDe(motDePasse, deB64(p.sel), p.tours), deB64(p.contenu)); }
+  catch (e) { throw new Error("Mot de passe incorrect, ou fichier abîmé."); }
+  return JSON.parse(new TextDecoder().decode(clair));
 }
 
 /* --------------------------------------------------------------------------
@@ -5726,6 +5845,25 @@ function Anneau({ pct, taille = 176, epaisseur = 9, couleur = "craie", enfant, s
   );
 }
 
+function EcranIllisible({ detail, continuer }) {
+  return (
+    <div className="fit-root flex items-center justify-center px-6" style={{ minHeight: "100dvh" }}>
+      <style>{feuille()}</style>
+      <div style={{ maxWidth: 420, fontSize: 15.5, lineHeight: 1.55 }}>
+        <h1 className="fit-display" style={{ fontSize: 26, lineHeight: 1.12 }}>Tes données n'ont pas pu être lues</h1>
+        <p className="mt-3">Elles n'ont pas été modifiées. Le téléphone bloque parfois l'accès quelques instants, ou l'espace est plein.</p>
+        <div className="mt-5 space-y-2">
+          <Btn full icon={RotateCcw} onClick={() => window.location.reload()}>Réessayer</Btn>
+          <Btn full variant="ghost" icon={Download} onClick={() => exporterSecours().catch(() => {})}>Télécharger ce qui est lisible</Btn>
+          <Btn full variant="ghost" onClick={continuer}>Ouvrir sans rien enregistrer</Btn>
+        </div>
+        <p className="mt-4" style={{ fontSize: 14, color: THEME.gris }}>Si cela revient après un redémarrage du téléphone, télécharge le fichier avant toute autre chose.</p>
+        <p className="mt-2" style={{ fontSize: 13, color: THEME.gris2 }}>{detail.slice(0, 160)}</p>
+      </div>
+    </div>
+  );
+}
+
 function EcranLancement() {
   return (
     <div className="fit-root flex flex-col items-center justify-center gap-5" style={{ minHeight: "100dvh" }}>
@@ -7619,18 +7757,19 @@ function ScanCodeBarres({ cuisine, setCuisine, onTrouve }) {
   const supporte = typeof window !== "undefined" && "BarcodeDetector" in window;
 
   const chercher = async (ean) => {
+    if (!/^\d{8,14}$/.test(String(ean).trim())) { setEtat("echec"); setMsg("Un code-barres contient de 8 à 14 chiffres."); return; }
     const memorise = cuisine.barcodes?.[ean];
     if (memorise) { onTrouve(memorise); return; }
     setEtat("charge"); setMsg("");
     try {
-      const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${ean}.json?fields=product_name,brands,nutriments,serving_quantity`);
+      const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${ean}.json?fields=product_name,brands,nutriments,serving_quantity`, { credentials: "omit", referrerPolicy: "no-referrer" });
       const d = await r.json();
       if (d.status !== 1 || !d.product) throw new Error("introuvable");
       const n = d.product.nutriments || {};
       const val = (k) => (typeof n[k] === "number" ? Math.round(n[k] * 10) / 10 : null);
       const kcal = val("energy-kcal_100g");
       const f = {
-        id: "of" + ean, nom: [d.product.product_name, d.product.brands].filter(Boolean).join(" — ") || `Produit ${ean}`,
+        id: "of" + ean, nom: [d.product.product_name, d.product.brands].filter(Boolean).join(" — ").slice(0, 120) || `Produit ${ean}`,
         cat: "snack", kcal: kcal ?? 0, prot: val("proteins_100g") ?? 0, gluc: val("carbohydrates_100g") ?? 0,
         sucres: val("sugars_100g") ?? 0, lip: val("fat_100g") ?? 0, sat: val("saturated-fat_100g") ?? 0,
         fibres: val("fiber_100g") ?? 0, micros: {}, portion: "portion", pg: d.product.serving_quantity ? Math.round(d.product.serving_quantity) : 100,
@@ -10690,7 +10829,7 @@ function Coach({ app }) {
   const contexte = () => {
     const prog = entrainement.programme;
     const dernieres = entrainement.seances.slice(-3).map((s) => `${s.date} ${s.nom}`).join(" ; ");
-    return `PROFIL — ${profil.prenom || "utilisateur"}, ${profil.sexe}, ${profil.age} ans, ${profil.taille} cm, ${profil.poids} kg${profil.mg ? `, ${profil.mg} % de masse grasse` : ""}. Niveau ${profil.niveau}. Métier : ${METIERS[profil.metier].nom}. ${profil.pasMoyens} pas/jour en moyenne. Sommeil ${profil.sommeil} h. Stress perçu ${profil.stress}/5.${profil.blessures ? ` Antécédents : ${profil.blessures}.` : ""}${profil.regime.length ? ` Régime : ${profil.regime.join(", ")}.` : ""}${profil.allergies ? ` Allergies : ${profil.allergies}.` : ""}
+    return `PROFIL — ${profil.sexe}, ${profil.age} ans, ${profil.taille} cm, ${profil.poids} kg${profil.mg ? `, ${profil.mg} % de masse grasse` : ""}. Niveau ${profil.niveau}. Métier : ${METIERS[profil.metier].nom}. ${profil.pasMoyens} pas/jour en moyenne. Sommeil ${profil.sommeil} h. Stress perçu ${profil.stress}/5.${profil.blessures ? ` Antécédents : ${profil.blessures}.` : ""}${profil.regime.length ? ` Régime : ${profil.regime.join(", ")}.` : ""}${profil.allergies ? ` Allergies : ${profil.allergies}.` : ""}
 OBJECTIFS — entraînement : ${OBJECTIFS_ENTRAINEMENT[profil.objectif].nom} ; nutrition : ${obj.obj.nom} (vitesse ${profil.vitesse}).
 BESOINS DU JOUR — cible ${obj.kcal} kcal (maintenance estimée ${obj.maintenance}), P ${obj.prot} g / G ${obj.gluc} g / L ${obj.lip} g. Consommé à l'instant : ${Math.round(tot.kcal)} kcal, P ${Math.round(tot.prot)} G ${Math.round(tot.gluc)} L ${Math.round(tot.lip)}, fibres ${Math.round(tot.fibres)} g. Pas du jour : ${jour.pas ?? "non renseignés"}. Entraînement prévu : ${jour.entrainementPrevu || "aucun"}.
 PROGRAMME — ${prog ? `${prog.splitNom}, semaine ${prog.semaine}${prog.deload ? " (décharge)" : ""}${semaineDuCycle(entrainement.cycle, prog.semaine) ? ` (plan de ${entrainement.cycle.semaines.length} semaines, phase ${PHASES[prog.phase]?.nom.toLowerCase()})` : ""}, ${prog.frequence} séances.` : "non généré"} Dernières séances : ${dernieres || "aucune"}.
@@ -11734,6 +11873,7 @@ function Profil({ app }) {
           </Card>
           <DiagnosticStockage />
           <Sauvegarde app={app} />
+          <Confidentialite app={app} />
           <Card style={{ padding: 14 }}>
             <div className="fit-eyebrow mb-2">Tes données</div>
             <div style={{ fontSize: 14, color: THEME.gris, lineHeight: 1.5, marginBottom: 12 }}>
@@ -11861,7 +12001,27 @@ function Sauvegarde({ app }) {
   const jours = derniere ? Math.floor((Date.now() - derniere.getTime()) / 86400000) : null;
   const vieille = jours == null || jours > 30;
   const [avecPhotos, setAvecPhotos] = useState(false), [nbPhotos, setNbPhotos] = useState(0);
-  useEffect(() => { store.liste("photo:").then((l) => setNbPhotos((l || []).filter(lireClePhoto).length)); }, []);
+  const [mdp, setMdp] = useState(""), [encours, setEncours] = useState(false), [erreur, setErreur] = useState("");
+  const [chiffre, setChiffre] = useState(null), [prete, setPrete] = useState(null), [avant, setAvant] = useState(null);
+  useEffect(() => {
+    store.liste("photo:").then((l) => setNbPhotos((l || []).filter(lireClePhoto).length));
+    store.get(CLE_AVANT).then((x) => { if (x?.data?.profil) setAvant(x); });
+  }, []);
+  const essayer = async (f) => { setErreur(""); setEncours(true); try { await f(); } catch (e) { setErreur(String(e?.message || e)); } setEncours(false); };
+  const ouvrir = (fichier) => essayer(async () => {
+    setPrete(null); setChiffre(null);
+    let p; try { p = JSON.parse(await fichier.text()); } catch (e) { throw new Error("Ce fichier est illisible ou incomplet."); }
+    if (p?.chiffre) { setChiffre(p); setMdp(""); } else setPrete(validerSauvegarde(p));
+  });
+  const jourDe = (iso) => { const d = new Date(iso); return iso && !isNaN(d) ? d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : "date inconnue"; };
+  const champ = (label, aide) => (
+    <label className="block mt-3">
+      <div className="fit-eyebrow mb-1.5">{label}</div>
+      <input className="fit-input" type="password" autoComplete="off" value={mdp} onChange={(e) => setMdp(e.target.value)} style={{ fontFamily: FF.body }} />
+      {aide && <div style={{ fontSize: 13.5, color: THEME.gris, marginTop: 6, lineHeight: 1.45 }}>{aide}</div>}
+    </label>
+  );
+  const r = prete?.resume;
   return (
     <Card accent={vieille ? "jaune" : "vert"} style={{ padding: 14 }}>
       <div className="fit-eyebrow mb-2">Sauvegarde</div>
@@ -11871,28 +12031,88 @@ function Sauvegarde({ app }) {
           : "Aucune sauvegarde effectuée."}
         {vieille && " Tes données vivent uniquement sur cet appareil : un téléphone perdu, un cache purgé par iOS, et tout disparaît. Le fichier se range où tu veux et se relit d'un tap."}
       </div>
-      <div className="flex gap-2 mt-3">
-        <Btn small full onClick={() => sauvegarder(avecPhotos)} icon={Download}>Sauvegarder</Btn>
-        <Btn small full variant="ghost" onClick={() => fichierRef.current?.click()} icon={RotateCcw}>Restaurer</Btn>
-      </div>
+      {!chiffre && !prete && <>
+        {champ("Mot de passe du fichier (facultatif)", mdp ? "Note-le ailleurs : s'il est perdu, le fichier est irrécupérable." : "Sans mot de passe, toute personne qui a le fichier peut le lire.")}
+        {nbPhotos > 0 && (
+          <label className="flex items-center gap-3 mt-3" style={{ fontSize: 14.5, lineHeight: 1.4, minHeight: 44 }}>
+            <input type="checkbox" checked={avecPhotos} onChange={(e) => setAvecPhotos(e.target.checked)} style={{ width: 22, height: 22, accentColor: THEME.craie }} />
+            <span>Inclure {nbPhotos > 1 ? `mes ${nbPhotos} photos` : "ma photo"} de progression. {avecPhotos ? (mdp ? "Elles seront protégées par le mot de passe." : "Toute personne qui a le fichier pourra les voir.") : "Sans cette case, les photos ne sont pas dans le fichier."}</span>
+          </label>
+        )}
+        <div className="flex gap-2 mt-3">
+          <Btn small full disabled={encours} onClick={() => essayer(async () => { await sauvegarder(avecPhotos, mdp); setMdp(""); })} icon={Download}>Sauvegarder</Btn>
+          <Btn small full disabled={encours} variant="ghost" onClick={() => fichierRef.current?.click()} icon={RotateCcw}>Restaurer</Btn>
+        </div>
+      </>}
       <input ref={fichierRef} type="file" accept="application/json,.json" style={{ display: "none" }}
         aria-label="Choisir un fichier de sauvegarde"
-        onChange={(e) => { const f = e.target.files?.[0]; if (f) restaurer(f); e.target.value = ""; }} />
-      {nbPhotos > 0 && (
-        <label className="flex items-center gap-3 mt-3" style={{ fontSize: 14.5, lineHeight: 1.4, minHeight: 44 }}>
-          <input type="checkbox" checked={avecPhotos} onChange={(e) => setAvecPhotos(e.target.checked)} style={{ width: 22, height: 22, accentColor: THEME.craie }} />
-          <span>Inclure {nbPhotos > 1 ? `mes ${nbPhotos} photos` : "ma photo"} de progression. {avecPhotos ? "Toute personne qui a le fichier pourra les voir." : "Sans cette case, les photos ne sont pas dans le fichier."}</span>
-        </label>
+        onChange={(e) => { const f = e.target.files?.[0]; if (f) ouvrir(f); e.target.value = ""; }} />
+      {chiffre && <>
+        {champ("Mot de passe de ce fichier")}
+        <div className="flex gap-2 mt-3">
+          <Btn small full disabled={encours || !mdp} onClick={() => essayer(async () => { const p = validerSauvegarde(await dechiffrer(chiffre, mdp)); setPrete(p); setChiffre(null); setMdp(""); })}>Ouvrir le fichier</Btn>
+          <Btn small full variant="ghost" onClick={() => { setChiffre(null); setMdp(""); setErreur(""); }}>Annuler</Btn>
+        </div>
+      </>}
+      {prete && !restauration?.ok && (
+        <div className="mt-3" style={{ fontSize: 14.5, lineHeight: 1.5 }}>
+          <p style={{ fontWeight: 700 }}>Sauvegarde du {jourDe(r.le)}</p>
+          <p>{r.seances} séance{r.seances > 1 ? "s" : ""}, {r.jours} jour{r.jours > 1 ? "s" : ""} de journal et {r.pesees} pesée{r.pesees > 1 ? "s" : ""}{r.photos ? `, ${r.photos} photo${r.photos > 1 ? "s" : ""}` : ""}.</p>
+          <p className="mt-1">Elle remplace ce qui est sur ce téléphone, sauf tes photos. Tu pourras revenir en arrière.</p>
+          <div className="flex gap-2 mt-3">
+            <Btn small full disabled={encours} onClick={() => essayer(() => restaurer(prete))}>Remplacer mes données</Btn>
+            <Btn small full variant="ghost" onClick={() => setPrete(null)}>Annuler</Btn>
+          </div>
+        </div>
       )}
+      {avant && !prete && !chiffre && !restauration && (
+        <div className="mt-3" style={{ fontSize: 14, lineHeight: 1.5 }}>
+          <p>Tes données d'avant la restauration du {jourDe(avant.le)} sont encore là.</p>
+          <div className="mt-2"><Btn small variant="ghost" onClick={() => essayer(async () => setPrete(validerSauvegarde({ application: "wonna-grow-up", le: avant.le, data: avant.data })))}>Revenir à ces données</Btn></div>
+        </div>
+      )}
+      {erreur && <div role="alert" className="mt-3" style={{ fontSize: 14, color: THEME.rouge, lineHeight: 1.5 }}>{erreur}</div>}
       {restauration && (
         <div className="fit-data mt-3" style={{ fontSize: 13, color: restauration.ok ? THEME.vert : THEME.rouge, lineHeight: 1.5 }}>
           {restauration.ok
             ? `${restauration.n} ensembles restaurés. L'application se recharge…`
-            : `Restauration impossible — ${restauration.msg}`}
+            : `Restauration impossible. ${restauration.msg}`}
         </div>
       )}
       <div style={{ fontSize: 13, color: THEME.gris2, marginTop: 10, lineHeight: 1.5 }}>
-        La sauvegarde contient profil, journal, séances, programme, plan, réglages. Elle porte son numéro de schéma et sera migrée automatiquement si tu la rouvres après une mise à jour.
+        La sauvegarde contient profil, journal, séances, programme, plan, réglages. Elle porte son numéro de schéma et sera migrée automatiquement si tu la rouvres après une mise à jour. Ta clé API n'y est jamais.
+      </div>
+    </Card>
+  );
+}
+
+const RISQUES = [
+  { r: "Téléphone perdu ou effacé", p: "Sauvegarde dans un fichier, rappel après 30 jours.", reste: "Rien n'est copié tout seul. Ce que tu n'as pas sauvegardé est perdu." },
+  { r: "Quelqu'un ouvre ton téléphone", p: "Aucune donnée n'est visible hors de l'application.", reste: "L'application n'a pas de code à elle : c'est celui du téléphone qui protège." },
+  { r: "Fichier de sauvegarde égaré", p: "Mot de passe possible, clé API toujours exclue.", reste: "Sans mot de passe, le fichier se lit comme un texte." },
+  { r: "Mauvais conseil", p: "Calories planchers, signes d'alerte, vérification avant chaque réponse.", reste: "L'application ne t'examine pas. En cas de doute, un professionnel décide." },
+  { r: "Clé API copiée", p: "Elle reste sur l'appareil et n'est envoyée qu'à Anthropic.", reste: "Elle est enregistrée sans chiffrement. Le proxy est plus sûr." },
+];
+function Confidentialite({ app }) {
+  const { reglages } = app, [garde, setGarde] = useState(null);
+  useEffect(() => { navigator.storage?.persisted?.().then(setGarde).catch(() => {}); }, []);
+  const coach = reglages.proxy ? "par ton proxy" : reglages.cle ? "avec ta clé" : null;
+  const sorties = [
+    { n: "Code-barres", d: "Le numéro du produit part chez Open Food Facts, seulement quand tu en cherches un." },
+    { n: "Salles autour de toi", d: "Ta position et ta recherche sont passées à Plans, d'Apple, seulement quand tu touches une recherche." },
+    { n: "Coach connecté", d: `${coach ? `Connecté ${coach}.` : "Non connecté : rien ne part aujourd'hui. Si tu le connectes, voici ce qui sera envoyé à Anthropic."} À chaque question sans réponse locale : la discussion récente, ton profil avec antécédents, régime et allergies, ta journée, tes progrès, la mémoire du coach, et l'avis de l'équipe, qui peut citer une douleur ou une nuit courte. Jamais ton prénom.` },
+  ];
+  return (
+    <Card style={{ padding: 14 }}>
+      <div className="fit-eyebrow mb-2">Confidentialité</div>
+      <div className="space-y-3" style={{ fontSize: 14.5, lineHeight: 1.5 }}>
+        <p>Pas de compte, pas de publicité, pas de mesure d'audience. Trois fonctions seulement parlent à l'extérieur :</p>
+        {sorties.map((x) => <div key={x.n}><div style={{ fontWeight: 700 }}>{x.n}</div><p>{x.d}</p></div>)}
+        <p>Tes photos ne quittent jamais le téléphone, sauf dans une sauvegarde où tu les ajoutes. Une question qui parle d'un danger ou de dopage n'est jamais envoyée au modèle.</p>
+        {garde != null && <p style={{ color: garde ? THEME.vert : THEME.gris }}>{garde ? "Le navigateur s'est engagé à ne pas nettoyer tes données tout seul." : "Le navigateur peut nettoyer tes données s'il manque de place. Installer l'application sur l'écran d'accueil et sauvegarder réduit ce risque."}</p>}
+        <Pourquoi titre="Les risques connus">
+          <div className="space-y-3">{RISQUES.map((x) => <div key={x.r}><div style={{ fontWeight: 700 }}>{x.r}</div><p>{x.p}</p><p style={{ color: THEME.gris }}>{x.reste}</p></div>)}</div>
+        </Pourquoi>
       </div>
     </Card>
   );
@@ -11963,15 +12183,7 @@ class FrontiereErreur extends React.Component {
 
   async sauverDonnees() {
     try {
-      const cles = ["profil", "entrainement", "cuisine", "chat", "reglages"];
-      const listees = await store.liste("");
-      const toutes = [...new Set([...cles, ...listees])];
-      const data = {};
-      for (const c of toutes) data[c] = await store.get(c);
-      const url = URL.createObjectURL(new Blob([JSON.stringify({ secours: true, le: new Date().toISOString(), data }, null, 2)], { type: "application/json" }));
-      const a = document.createElement("a");
-      a.href = url; a.download = "wonna-grow-up-secours.json"; a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 3000);
+      await exporterSecours();
       this.setState({ exporte: true });
     } catch (e) { console.error("Export de secours impossible", e); }
   }
@@ -12047,6 +12259,7 @@ export default function App() {
 
 function Application() {
   const [pret, setPret] = useState(false);
+  const [illisible, setIllisible] = useState(null);
   const sousEcran = useRef(null);
   const questionCoach = useRef(null);
   const [lieu, setLieu] = useState(() => {
@@ -12104,9 +12317,11 @@ function Application() {
   useEffect(() => {
     (async () => {
       try {
-        const brut = await Promise.all([
-          store.get("profil"), store.get("entrainement"), store.get("cuisine"), store.get("chat"), store.get("reglages"),
-        ]);
+        let brut = null;
+        for (let essai = 0; !brut; essai++) {
+          try { brut = await Promise.all(["profil", "entrainement", "cuisine", "chat", "reglages"].map((c) => store.lire(c))); }
+          catch (e) { if (essai >= 3) throw e; await new Promise((ok) => setTimeout(ok, 250 * 2 ** essai)); }
+        }
         const [pr, en, cu, ch, rg] = ["profil", "entrainement", "cuisine", "chat", "reglages"]
           .map((c, i) => (brut[i] ? migrer(c, brut[i]) : null));
         if (rg) setReglages((r) => ({ ...r, ...rg }));
@@ -12118,7 +12333,7 @@ function Application() {
           const anciennes = Array.isArray(en.seances) ? en.seances : [];
           const chargees = [];
           for (const c of partitions) {
-            const bloc = await store.get(c);
+            const bloc = await store.lire(c);
             if (Array.isArray(bloc?.seances)) chargees.push(...bloc.seances);
           }
           const parCle = new Map();
@@ -12134,7 +12349,7 @@ function Application() {
         if (ch) setChat((c) => ({ ...c, ...ch }));
         // Le mois précédent est chargé aussi : sans lui, les tendances et la
         // régularité repartaient de zéro le premier de chaque mois.
-        const blocs = await Promise.all([moisPrecedent(todayKey()), moisDe(todayKey())].map((m) => store.get(`journal:${m}`)));
+        const blocs = await Promise.all([moisPrecedent(todayKey()), moisDe(todayKey())].map((m) => store.lire(`journal:${m}`)));
         setJournalMois(Object.assign({}, ...blocs.map(joursSeuls)));
         const b = await store.get("seance-brouillon");
         if (seanceBrouillonValide(b)) {
@@ -12144,8 +12359,13 @@ function Application() {
           if (!b.enPause) setTab("entrainement");
         }
       } catch (e) {
-        console.error("Chargement partiel", e);
-      } finally { setPret(true); }
+        // Continuer comme si de rien n'était ferait écrire un profil vide
+        // par-dessus de vraies données.
+        console.error("Chargement impossible", e);
+        store.figer(true); setIllisible(String(e?.message || e)); return;
+      }
+      navigator.storage?.persist?.().catch(() => {});
+      setPret(true);
     })();
   }, []);
 
@@ -12157,7 +12377,8 @@ function Application() {
   useEffect(() => {
     if (!pret || moisCharges.current.has(mois)) return;
     moisCharges.current.add(mois);
-    store.get(`journal:${mois}`).then((j) => { moisLus.current.add(mois); setJournalMois((m) => ({ ...joursSeuls(j), ...m })); });
+    store.lire(`journal:${mois}`).then((j) => { moisLus.current.add(mois); setJournalMois((m) => ({ ...joursSeuls(j), ...m })); })
+      .catch(() => { moisCharges.current.delete(mois); setErreurStockage(true); });
   }, [mois, pret]);
 
   /* Passage de minuit : l'application reste ouverte des jours sur un téléphone,
@@ -12259,6 +12480,7 @@ function Application() {
       // Dans l'atelier Claude, l'appel passe sans authentification. En autonome,
       // il faut soit un proxy (recommandé), soit une clé stockée sur l'appareil.
       const proxy = (reglages.proxy || "").trim().replace(/\/$/, "");
+      if (store.hote !== "artefact" && proxy && !/^https:\/\//i.test(proxy)) { setApiEtat("hs"); setApiDiag("L'adresse du proxy doit commencer par https:// : sans cela, ta question circulerait en clair."); return null; }
       const url = store.hote === "artefact" ? direct : (proxy || direct);
       const headers = { "Content-Type": "application/json" };
       if (store.hote !== "artefact" && !proxy) {
@@ -12267,10 +12489,12 @@ function Application() {
         headers["anthropic-version"] = "2023-06-01";
         headers["anthropic-dangerous-direct-browser-access"] = "true";
       }
+      const arret = new AbortController(), delai = setTimeout(() => arret.abort(), 60000);
       const r = await fetch(url, {
-        method: "POST", headers,
+        method: "POST", headers, signal: arret.signal, credentials: "omit", referrerPolicy: "no-referrer",
         body: JSON.stringify({ model: "claude-sonnet-4-6", max_tokens: opts.maxTokens || 1000, system: systeme, messages }),
       });
+      clearTimeout(delai);
       if (!r.ok) {
         let detail = "";
         try { const e = await r.json(); detail = e?.error?.message || ""; } catch (x) { /* corps illisible */ }
@@ -12289,6 +12513,7 @@ function Application() {
       return (d.content || []).filter((x) => x.type === "text").map((x) => x.text).join("\n").trim();
     } catch (e) {
       setApiEtat("hs");
+      if (e?.name === "AbortError") { setApiDiag("Le modèle n'a pas répondu en une minute. Réessaie."); return null; }
       setApiDiag(store.hote === "artefact" ? "Réseau indisponible."
         : reglages.proxy
           ? "Impossible de joindre le proxy. Soit il est hors service, soit il ne renvoie pas les en-têtes CORS attendus : vérifie que ORIGINES_AUTORISEES contient exactement l'adresse de ton site, sans barre oblique finale."
@@ -12302,31 +12527,29 @@ function Application() {
   /* Sauvegarde intégrale : toutes les clés, y compris les partitions, avec le
      numéro de schéma. C'est le seul filet contre un téléphone perdu ou un cache
      purgé par iOS — l'export partiel ne suffisait pas. */
-  const sauvegarder = useCallback(async (avecPhotos) => {
-    const cles = [...new Set(["profil", "entrainement", "cuisine", "chat", "reglages", ...(await store.liste(""))])].filter((c) => avecPhotos === true || !String(c).startsWith("photo:"));
-    const data = {};
-    for (const c of cles) { const v = await store.get(c); if (v != null) data[c] = v; }
-    const paquet = { application: "wonna-grow-up", schema: SCHEMA, le: new Date().toISOString(), data };
-    const url = URL.createObjectURL(new Blob([JSON.stringify(paquet, null, 2)], { type: "application/json" }));
-    const a = document.createElement("a");
-    a.href = url; a.download = `wonna-grow-up-sauvegarde-${todayKey()}.json`; a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 3000);
+  const sauvegarder = useCallback(async (avecPhotos, motDePasse) => {
+    [...enAttente.current.values()].forEach((ecrire) => ecrire());
+    const paquet = await paquetSauvegarde(avecPhotos === true);
+    telecharger(motDePasse ? await chiffrer(paquet, motDePasse) : paquet, `wonna-grow-up-sauvegarde-${todayKey()}.json`);
     setReglages((r) => ({ ...r, derniereSauvegarde: new Date().toISOString() }));
     haptic(16);
   }, []);
 
-  const restaurer = useCallback(async (fichier) => {
+  /* L'état d'avant est gardé sur l'appareil : une restauration se défait. */
+  const restaurer = useCallback(async (sauvegarde) => {
     try {
-      const texte = await fichier.text();
-      const paquet = JSON.parse(texte);
-      if (paquet.application !== "wonna-grow-up" || !paquet.data) throw new Error("Ce fichier n'est pas une sauvegarde de l'application.");
-      let n = 0;
+      if (store.fige) throw new Error("Tes données actuelles n'ont pas pu être lues. Relance l'application avant de restaurer.");
+      [...enAttente.current.values()].forEach((ecrire) => ecrire());
+      const avant = await paquetSauvegarde(false), actuels = (await store.liste("")) || [];
       enAttente.current.clear();
-      for (const [c, v] of Object.entries(paquet.data)) { await store.set(c, migrer(c, v)); n++; }
-      setRestauration({ ok: true, n });
+      const regl = sauvegarde.data.reglages ? { ...sauvegarde.data.reglages, ...secretsDe(await store.get("reglages")) } : null;
+      const data = Object.fromEntries(Object.entries({ ...sauvegarde.data, ...(regl ? { reglages: regl } : {}) }).filter(([c]) => !(c.startsWith("photo:") && actuels.includes(c))).map(([c, v]) => [c, migrer(c, v)]));
+      await store.ecrireTout({ ...data, [CLE_AVANT]: { le: new Date().toISOString(), data: avant.data } }, actuels.filter((c) => /^(journal:|seances:|seance-brouillon$)/.test(c) && !(c in data)));
+      store.figer(true); // rien ne s'écrit plus d'ici au redémarrage
+      setRestauration({ ok: true, n: Object.keys(data).length });
       setTimeout(() => window.location.reload(), 1400);
     } catch (e) {
-      setRestauration({ ok: false, msg: String(e?.message || e) });
+      setRestauration({ ok: false, msg: `${String(e?.message || e)} Tes données actuelles n'ont pas changé.` });
     }
   }, []);
 
@@ -12337,7 +12560,7 @@ function Application() {
       const lignes = ["date;repas;aliment;grammes;kcal;proteines;glucides;lipides;fibres"];
       Object.entries(journalMois).forEach(([d, j]) => Object.entries(j.repas || {}).forEach(([r, items]) =>
         items.forEach((it) => { const f = it.g / 100;
-          lignes.push([d, r, it.nom.replace(/;/g, ","), it.g, Math.round(it.kcal100 * f), Math.round(it.prot100 * f), Math.round(it.gluc100 * f), Math.round(it.lip100 * f), Math.round((it.fibres100 || 0) * f)].join(";")); })));
+          lignes.push([d, r, celluleCsv(it.nom), it.g, Math.round(it.kcal100 * f), Math.round(it.prot100 * f), Math.round(it.gluc100 * f), Math.round(it.lip100 * f), Math.round((it.fibres100 || 0) * f)].join(";")); })));
       contenu = lignes.join("\n"); type = "text/csv"; nom = "fit-journal.csv";
     } else { contenu = JSON.stringify(data, null, 2); type = "application/json"; nom = "fit-donnees.json"; }
     const url = URL.createObjectURL(new Blob([contenu], { type }));
@@ -12346,15 +12569,18 @@ function Application() {
   }, [profil, poidsHist, journalMois, entrainement, cuisine]);
 
   const reinitialiser = useCallback(async () => {
-    await Promise.all([store.del("profil"), store.del("entrainement"), store.del("cuisine"), store.del("chat"), store.del("reglages"), store.del(`journal:${mois}`)]);
+    store.figer(false); enAttente.current.clear();
+    await Promise.all([store.del("profil"), store.del("entrainement"), store.del("cuisine"), store.del("chat"), store.del("reglages"), store.del(CLE_AVANT), store.del(`journal:${mois}`)]);
     // Les autres mois, les séances archivées et le brouillon font partie de « tout ».
     const reste = (await store.liste("")) || [];
-    await Promise.all(reste.filter((c) => /^(journal:|seances:|photo:|seance-brouillon$)/.test(c)).map((c) => store.del(c)));
+    await Promise.all(reste.map((c) => store.del(c)));
     brouillon.current = null; trimestresEcrits.current = new Map();
     setProfil(PROFIL_DEFAUT); setPoidsHist([]); setJournalMois({});
     setEntrainement({ programme: null, seances: [], historiqueCharges: {} });
     setCuisine({ customFoods: [], barcodes: {}, frigo: [], favoris: [], courses: [], coches: [], recents: [] });
     setChat({ messages: [], resume: "", tokens: { in: 0, out: 0 } });
+    // La clé et l'adresse du proxy restaient en mémoire, puis étaient réécrites.
+    setReglages((r) => ({ cle: "", proxy: "", notifications: "default", ...(r.ambiance ? { ambiance: r.ambiance } : {}) }));
   }, [mois]);
 
   // L'objet de contexte était recréé à chaque rendu et passé à tous les écrans :
@@ -12370,6 +12596,7 @@ function Application() {
        appelClaude, apiEtat, exporter, reinitialiser, reglages, installe, apiDiag,
        sauvegarder, restaurer, restauration, majBrouillon]);
 
+  if (illisible && !pret) return <EcranIllisible detail={illisible} continuer={() => { setErreurStockage(true); setPret(true); }} />;
   if (!pret) return <EcranLancement />;
 
   if (!profil.onboarde) {
