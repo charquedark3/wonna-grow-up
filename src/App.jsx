@@ -1716,10 +1716,10 @@ const METHODES = {
     quand: "Le modèle par défaut, valable tant que la progression suit." },
   dup: { nom: "Ondulation quotidienne", court: "DUP",
     quoi: "Le même mouvement change de format d'une séance à l'autre dans la semaine : lourd, moyen, léger. Force et hypertrophie sont stimulées en parallèle plutôt qu'en blocs successifs.",
-    quand: "Très efficace en hybride force-hypertrophie chez un pratiquant qui s'entraîne au moins quatre fois par semaine." },
+    quand: "Pratique en hybride force-hypertrophie, chez un pratiquant qui s'entraîne au moins quatre fois par semaine." },
   blocs: { nom: "Périodisation par blocs", court: "Blocs",
     quoi: "Trois à quatre semaines d'accumulation, puis autant d'intensification, puis une réalisation et une décharge. Une qualité mène, l'autre entretient.",
-    quand: "Le modèle le plus solide sur le long terme, et le seul qui tienne quand une échéance est fixée." },
+    quand: "Utile quand une échéance est fixée. Aucune étude lue ne montre qu'il bat les autres modèles." },
   vagues: { nom: "Progression par vagues", court: "Vagues",
     quoi: "Trois semaines de montée en intensité sur un mouvement principal, puis retour à un niveau supérieur au point de départ. Chaque cycle repart plus haut.",
     quand: "Sur les mouvements de force quand la progression linéaire s'est arrêtée." },
@@ -2220,36 +2220,96 @@ function planJournee(profil, obj) {
 
 /* Splits — le split découle de la fréquence et de l'objectif, jamais l'inverse */
 const SPLITS = [
-  { id: "fb2", freq: 2, nom: "Full body A/B", methode: "standard", objectifs: ["force", "hypertrophie", "hybride", "rando"], pourquoi: "Seule option cohérente à 2 séances : elle permet de stimuler chaque groupe musculaire 2 fois par semaine.", jours: ["fbA", "fbB"] },
+  { id: "fb2", freq: 2, nom: "Full body A/B", methode: "standard", objectifs: ["force", "hypertrophie", "hybride", "rando"], pourquoi: "À deux séances, c'est la façon la plus simple de travailler chaque muscle deux fois par semaine.", jours: ["fbA", "fbB"] },
   { id: "min2", freq: 2, nom: "Express — dose minimale", methode: "minimal", objectifs: ["force", "hybride", "maintien"], pourquoi: "Trois mouvements par séance, trente minutes. Conçu pour les semaines où le programme normal serait abandonné : mieux vaut peu et régulier que parfait et absent.", jours: ["express", "express"] },
-  { id: "fb3", freq: 3, nom: "Full body A/B/C", methode: "standard", objectifs: ["force", "hybride", "rando"], pourquoi: "Le standard à 3 séances : fréquence maximale sur les mouvements clés, excellent pour la force.", jours: ["fbA", "fbB", "fbC"] },
+  { id: "fb3", freq: 3, nom: "Full body A/B/C", methode: "standard", objectifs: ["force", "hybride", "rando"], pourquoi: "Chaque séance couvre tout le corps. Les mouvements clés reviennent souvent, ce qui aide la force.", jours: ["fbA", "fbB", "fbC"] },
   { id: "fbdup3", freq: 3, nom: "Full body ondulatoire", methode: "dup", objectifs: ["hybride", "force", "hypertrophie"], pourquoi: "Séance lourde, séance moyenne, séance légère sur les mêmes mouvements. Gère la fatigue tout en gardant une fréquence élevée, et stimule force et volume en parallèle.", jours: ["fbA", "fbB", "fbC"] },
-  { id: "ppl3", freq: 3, nom: "Push / Pull / Legs", methode: "standard", objectifs: ["hypertrophie"], pourquoi: "Possible, mais chaque groupe n'est stimulé qu'une fois par semaine — moins optimal pour l'hypertrophie qu'un full body à cette fréquence.", jours: ["push", "pull", "legs"] },
+  { id: "ppl3", freq: 3, nom: "Push / Pull / Legs", methode: "standard", objectifs: ["hypertrophie"], pourquoi: "Pousser, tirer, jambes, une fois chacun. À nombre de séries égal, aucune différence nette de muscle avec un full body, mais les gros mouvements reviennent moins souvent.", jours: ["push", "pull", "legs"] },
   { id: "hbf3", freq: 3, nom: "Haut / Bas / Full", methode: "standard", objectifs: ["hybride", "hypertrophie"], pourquoi: "Bon compromis : deux séances spécialisées plus une séance de rattrapage global.", jours: ["hautLourd", "basLourd", "fbC"] },
   { id: "tbj3", freq: 3, nom: "Torse / Bras / Jambes", methode: "standard", objectifs: ["hypertrophie", "hybride"], pourquoi: "Sépare les bras du torse : ils reçoivent une séance dédiée au lieu d'arriver épuisés en fin de séance de dos. Utile quand les bras sont le point faible.", jours: ["torse", "brasJour", "jambes"] },
   { id: "circ3", freq: 3, nom: "Circuit métabolique", methode: "circuit", objectifs: ["recomp", "maintien", "rando"], pourquoi: "Six stations enchaînées avec peu de repos. La dépense énergétique et la composante cardiovasculaire montent nettement, au prix d'un stimulus de force plus faible.", jours: ["circuit", "circuit", "circuit"] },
   { id: "street3", freq: 3, nom: "Street workout — poids du corps", methode: "standard", objectifs: ["force", "hybride"], pourquoi: "Construit autour de la traction, du dips et du squat unilatéral. Aucune machine, une barre suffit : le rapport force sur poids devient l'indicateur principal.", jours: ["streetHaut", "streetBas", "streetHaut"] },
   { id: "rando3", freq: 3, nom: "Rando — base minimale", methode: "blocs", objectifs: ["rando"], pourquoi: "Une séance aérobie, une séance de force du bas, une sortie longue. Le socle irréductible d'une préparation à la marche en montagne.", jours: ["z2", "basRando", "sortie"] },
-  { id: "hb4", freq: 4, nom: "Half body — Haut/Bas ×2", methode: "standard", objectifs: ["hybride", "force", "hypertrophie"], pourquoi: "Sans doute le meilleur rapport efficacité sur récupération pour un objectif hybride : chaque groupe 2 fois par semaine, avec un jour lourd et un jour volume par moitié de corps.", jours: ["hautLourd", "basLourd", "hautVolume", "basVolume"] },
-  { id: "uldup4", freq: 4, nom: "Haut / Bas ondulatoire", methode: "dup", objectifs: ["hybride", "force"], pourquoi: "Haut lourd, bas lourd, haut volume, bas volume, avec les répétitions qui ondulent d'une séance à l'autre sur les mêmes mouvements. Le format le plus efficace en hybride à quatre séances.", jours: ["hautLourd", "basLourd", "hautVolume", "basVolume"] },
+  { id: "hb4", freq: 4, nom: "Half body — Haut/Bas ×2", methode: "standard", objectifs: ["hybride", "force", "hypertrophie"], pourquoi: "Chaque groupe deux fois par semaine, avec un jour lourd et un jour volume par moitié de corps.", jours: ["hautLourd", "basLourd", "hautVolume", "basVolume"] },
+  { id: "uldup4", freq: 4, nom: "Haut / Bas ondulatoire", methode: "dup", objectifs: ["hybride", "force"], pourquoi: "Haut lourd, bas lourd, haut volume, bas volume, avec les répétitions qui ondulent d'une séance à l'autre sur les mêmes mouvements.", jours: ["hautLourd", "basLourd", "hautVolume", "basVolume"] },
   { id: "ppl4", freq: 4, nom: "Push / Pull / Legs + Upper", methode: "standard", objectifs: ["hypertrophie"], pourquoi: "PPL classique complété d'une quatrième séance sur les points faibles du haut du corps.", jours: ["push", "pull", "legs", "hautVolume"] },
   { id: "anta4", freq: 4, nom: "Antagonistes", methode: "antagonistes", objectifs: ["hypertrophie", "hybride"], pourquoi: "Pectoraux et dos dans la même séance, en alternant les séries pendant les repos. La densité monte : une séance de 45 minutes couvre ce qu'une séance classique fait en une heure.", jours: ["pecsDos", "jambes", "epaulesBras", "pecsDos"] },
-  { id: "power4", freq: 4, nom: "Powerbuilding — un mouvement par séance", methode: "vagues", objectifs: ["force", "hybride"], pourquoi: "Chaque séance s'ouvre sur un mouvement de compétition traité en force par vagues, puis l'accessoire passe en hypertrophie. C'est la structure des programmes de force les plus éprouvés.", jours: ["focusSquat", "focusBench", "focusDeadlift", "focusPress"] },
-  { id: "pp4", freq: 4, nom: "Push / Pull ×2", methode: "standard", objectifs: ["hypertrophie", "hybride"], pourquoi: "Découpe plus simple que le PPL : les jambes se répartissent entre les deux séances, chaque schéma moteur revient deux fois par semaine.", jours: ["push", "pull", "push", "pull"] },
+  { id: "power4", freq: 4, nom: "Powerbuilding — un mouvement par séance", methode: "vagues", objectifs: ["force", "hybride"], pourquoi: "Chaque séance s'ouvre sur un mouvement de compétition traité en force par vagues, puis l'accessoire passe en hypertrophie.", jours: ["focusSquat", "focusBench", "focusDeadlift", "focusPress"] },
+  { id: "pp4", freq: 4, nom: "Push / Pull ×2", methode: "standard", objectifs: ["hypertrophie", "hybride"], pourquoi: "Découpe plus simple que le PPL : les jambes se répartissent entre les deux séances, chaque schéma moteur revient deux fois par semaine.", jours: ["pushJambes", "pullJambes", "pushJambes", "pullJambes"] },
   { id: "street4", freq: 4, nom: "Street workout ×2", methode: "standard", objectifs: ["force", "hybride"], pourquoi: "Haut et bas du corps deux fois chacun, au poids du corps. La progression se fait par variantes plus dures plutôt que par ajout de charge.", jours: ["streetHaut", "streetBas", "streetHaut", "streetBas"] },
   { id: "rando4", freq: 4, nom: "Rando — base + force + spécifique", methode: "blocs", objectifs: ["rando"], pourquoi: "Deux séances aérobies, une séance de force du bas, une sortie longue chargée : couvre les quatre composantes sans les empiler.", jours: ["z2", "basRando", "excentrique", "sortie"] },
-  { id: "hbppl5", freq: 5, nom: "Haut / Bas / Push / Pull / Legs", methode: "standard", objectifs: ["hybride", "hypertrophie", "force"], pourquoi: "Le meilleur des deux structures : fréquence élevée sur le bas, volume élevé sur le haut.", jours: ["hautLourd", "basLourd", "push", "pull", "legs"] },
-  { id: "bro5", freq: 5, nom: "Un groupe par jour", methode: "standard", objectifs: ["hypertrophie"], pourquoi: "Pectoraux, dos, épaules, bras, jambes : une séance entière par groupe. Chaque muscle n'est stimulé qu'une fois par semaine, ce qui est sous-optimal pour l'hypertrophie — mais le volume par séance est énorme et la récupération locale complète.", jours: ["pecs", "dosJour", "epaules", "bras", "jambes"] },
+  { id: "hbppl5", freq: 5, nom: "Haut / Bas / Push / Pull / Legs", methode: "standard", objectifs: ["hybride", "hypertrophie", "force"], pourquoi: "Deux séances haut et bas, puis trois séances plus ciblées : le haut du corps reçoit plus de séries, le bas revient deux fois.", jours: ["hautLourd", "basLourd", "push", "pull", "legs"] },
+  { id: "bro5", freq: 5, nom: "Un groupe par jour", methode: "standard", objectifs: ["hypertrophie"], pourquoi: "Pectoraux, dos, épaules, bras, jambes : une séance entière par groupe. Chaque muscle a sa séance et une semaine pour récupérer. À nombre de séries égal, aucune différence nette de muscle avec les autres découpages. Le point à surveiller : au-delà d'une dizaine de séries sur un muscle dans la même séance, les suivantes rapportent peu.", jours: ["pecs", "dosJour", "epaules", "bras", "jambes"] },
   { id: "spec5", freq: 5, nom: "Spécialisation point faible", methode: "blocs", objectifs: ["hypertrophie"], pourquoi: "Quatre séances d'entretien plus une séance entièrement dédiée au groupe en retard. À tenir sur un bloc de six semaines maximum : le reste du corps est en maintien pendant ce temps.", jours: ["hautLourd", "basLourd", "specialisation", "hautVolume", "basVolume"] },
   { id: "hyb5", freq: 5, nom: "Muscu 4 + cardio 1", methode: "standard", objectifs: ["recomp", "maintien", "rando"], pourquoi: "Quatre séances de résistance et une séance cardio placée à distance des jambes. Le compromis le plus tenable en recomposition corporelle.", jours: ["hautLourd", "basLourd", "hautVolume", "basVolume", "z2"] },
   { id: "rando5", freq: 5, nom: "Rando — 4 + 1 cardio", methode: "blocs", objectifs: ["rando"], pourquoi: "Ajoute une séance d'intervalles pour élever le VO2 max et améliorer le confort dans les montées raides.", jours: ["z2", "basRando", "intervalles", "excentrique", "sortie"] },
-  { id: "ppl6", freq: 6, nom: "Push / Pull / Legs ×2", methode: "standard", objectifs: ["hypertrophie", "hybride"], pourquoi: "Le standard en hypertrophie à volume élevé : chaque groupe 2 fois par semaine. À 6 séances, la récupération devient le facteur limitant — le volume par séance doit baisser, pas s'additionner.", jours: ["push", "pull", "legs", "push", "pull", "legs"] },
+  { id: "ppl6", freq: 6, nom: "Push / Pull / Legs ×2", methode: "standard", objectifs: ["hypertrophie", "hybride"], pourquoi: "Chaque groupe deux fois par semaine, avec beaucoup de séries. À 6 séances, la récupération devient le facteur limitant — le volume par séance doit baisser, pas s'additionner.", jours: ["push", "pull", "legs", "push", "pull", "legs"] },
   { id: "arnold6", freq: 6, nom: "Arnold split", methode: "standard", objectifs: ["hypertrophie"], pourquoi: "Pectoraux-dos, épaules-bras, jambes, deux fois par semaine. Les antagonistes sont travaillés ensemble, ce qui donne une congestion marquée et une fréquence de deux par groupe.", jours: ["pecsDos", "epaulesBras", "jambes", "pecsDos", "epaulesBras", "jambes"] },
-  { id: "ul6", freq: 6, nom: "Haut / Bas ×3", methode: "dup", objectifs: ["force", "hybride"], pourquoi: "Fréquence de trois fois par semaine sur chaque moitié de corps, avec ondulation des formats. Idéal pour la maîtrise technique des mouvements clés.", jours: ["hautLourd", "basLourd", "hautVolume", "basVolume", "hautLourd", "basLourd"] },
-  { id: "tbj6", freq: 6, nom: "Torse / Bras / Jambes ×2", methode: "standard", objectifs: ["hypertrophie"], pourquoi: "Les bras reçoivent deux séances dédiées par semaine, sans jamais arriver pré-fatigués. La structure à privilégier quand les bras sont le point faible assumé.", jours: ["torse", "brasJour", "jambes", "torse", "brasJour", "jambes"] },
+  { id: "ul6", freq: 6, nom: "Haut / Bas ×3", methode: "dup", objectifs: ["force", "hybride"], pourquoi: "Fréquence de trois fois par semaine sur chaque moitié de corps, avec ondulation des formats. Les mouvements clés reviennent souvent, ce qui aide surtout la force.", jours: ["hautLourd", "basLourd", "hautVolume", "basVolume", "hautLourd", "basLourd"] },
+  { id: "tbj6", freq: 6, nom: "Torse / Bras / Jambes ×2", methode: "standard", objectifs: ["hypertrophie"], pourquoi: "Les bras reçoivent deux séances dédiées par semaine, sans jamais arriver pré-fatigués. À essayer quand les bras sont le point faible.", jours: ["torse", "brasJour", "jambes", "torse", "brasJour", "jambes"] },
+  // --- Ajouts de décembre 2026. À séries égales, aucune façon de découper la
+  // semaine n'a montré qu'elle fait mieux : le choix se fait sur l'emploi du
+  // temps, le point faible et le nombre de séries que chaque muscle reçoit.
+  { id: "hb2", freq: 2, nom: "Haut / Bas", methode: "standard", objectifs: ["hypertrophie", "hybride"], pourquoi: "Une séance pour le haut, une pour le bas. Plus de séries par muscle dans chaque séance qu'un full body, mais une seule visite par semaine.", jours: ["hautLourd", "basLourd"] },
+  { id: "avar2", freq: 2, nom: "Avant / Arrière du corps", methode: "standard", objectifs: ["hypertrophie", "hybride"], pourquoi: "Un jour cuisses, pectoraux et triceps, un jour ischios, dos et biceps. Haut et bas travaillent à chaque séance.", jours: ["avantLourd", "arriereLourd"] },
+  { id: "sbd2", freq: 2, nom: "Force en deux séances", methode: "standard", objectifs: ["force", "hybride"], pourquoi: "Squat, développé couché et soulevé de terre, avec le développé couché aux deux séances. Le minimum pour continuer à pratiquer les trois barres.", jours: ["sbdSquat", "sbdSouleve"] },
+  { id: "fbprio3", freq: 3, nom: "Full body à priorité tournante", methode: "standard", objectifs: ["hypertrophie", "hybride", "force"], pourquoi: "Tout le corps à chaque séance, mais chaque jour commence par une zone différente : jambes, pectoraux, dos. Le mouvement placé en premier est celui qui progresse le plus en force.", jours: ["fbJambes", "fbPecs", "fbDos"] },
+  { id: "sbd3", freq: 3, nom: "Force — les trois barres", methode: "standard", objectifs: ["force", "hybride"], pourquoi: "Squat et soulevé deux fois, développé couché trois fois par semaine. Revenir souvent sur un mouvement aide à y prendre de la force.", jours: ["sbdSquat", "sbdBench", "sbdSouleve"] },
+  { id: "avar3", freq: 3, nom: "Avant / Arrière / Full", methode: "standard", objectifs: ["hypertrophie", "hybride"], pourquoi: "Un jour pour l'avant du corps, un pour l'arrière, un troisième qui reprend tout. Chaque muscle est vu deux fois.", jours: ["avantLourd", "arriereLourd", "fbPecs"] },
+  { id: "fb4", freq: 4, nom: "Full body ×4", methode: "standard", objectifs: ["hypertrophie", "force", "hybride"], pourquoi: "Quatre séances complètes, chacune ouverte par une zone différente. Peu de séries par muscle à chaque fois : utile si tu perds en qualité sur la fin des longues séances.", jours: ["fbJambes", "fbPecs", "fbDos", "fbEpaules"] },
+  { id: "tm4", freq: 4, nom: "Torse / Membres ×2", methode: "standard", objectifs: ["hypertrophie", "hybride"], pourquoi: "Pectoraux, dos et épaules un jour, jambes et bras le lendemain. Les bras sont travaillés frais, deux fois par semaine.", jours: ["torse", "membresLourd", "torseVolume", "membresVolume"] },
+  { id: "avar4", freq: 4, nom: "Avant / Arrière ×2", methode: "standard", objectifs: ["hypertrophie", "hybride"], pourquoi: "Avant du corps, arrière du corps, deux fois chacun. Le lendemain d'une séance, les muscles sollicités ne sont presque pas les mêmes.", jours: ["avantLourd", "arriereLourd", "avantVolume", "arriereVolume"] },
+  { id: "duo4", freq: 4, nom: "Pecs-triceps / Dos-biceps / Jambes / Épaules-bras", methode: "standard", objectifs: ["hypertrophie"], pourquoi: "Un grand groupe et le bras qui l'aide dans la même séance. Les bras reviennent une seconde fois en fin de semaine.", jours: ["pecsTriceps", "dosBiceps", "jambesAbdos", "epaulesBras"] },
+  { id: "duoinv4", freq: 4, nom: "Pecs-biceps / Dos-triceps / Jambes / Épaules", methode: "standard", objectifs: ["hypertrophie"], pourquoi: "Chaque bras est travaillé le jour où il n'a pas déjà servi : le biceps après les pectoraux, le triceps après le dos. Tu peux y mettre plus de charge.", jours: ["pecsBiceps", "jambesAbdos", "dosTriceps", "epaules"] },
+  { id: "phaut4", freq: 4, nom: "Priorité haut du corps", methode: "standard", objectifs: ["hypertrophie", "hybride"], pourquoi: "Trois séances pour le haut, une pour les jambes. Les jambes sont entretenues plus que développées : à garder sur une période limitée.", jours: ["hautLourd", "jambesAbdos", "hautVolume", "brasJour"] },
+  { id: "pbas4", freq: 4, nom: "Priorité bas du corps", methode: "standard", objectifs: ["hypertrophie", "hybride"], pourquoi: "Trois séances pour les cuisses et les fessiers, une pour le haut, qui est alors entretenu.", jours: ["basLourd", "hautLourd", "specFessiers", "basVolume"] },
+  { id: "sbd4", freq: 4, nom: "Force — deux développés par semaine", methode: "standard", objectifs: ["force", "hybride"], pourquoi: "Les trois barres reviennent toutes au moins deux fois, avec deux séances ouvertes par le développé couché.", jours: ["sbdSquat", "sbdBench", "sbdSouleve", "sbdBench2"] },
+  { id: "duo5", freq: 5, nom: "Pecs-triceps / Dos-biceps / Jambes / Épaules / Bras", methode: "standard", objectifs: ["hypertrophie", "hybride"], pourquoi: "Comme un groupe par jour, mais les bras travaillent deux fois : avec les pectoraux ou le dos, puis seuls le dernier jour. Les abdominaux finissent la séance de jambes.", jours: ["pecsTriceps", "dosBiceps", "jambesAbdos", "epaules", "bras"] },
+  { id: "fb5", freq: 5, nom: "Full body ×5", methode: "standard", objectifs: ["hypertrophie", "force", "hybride"], pourquoi: "Tout le corps chaque jour, avec peu de séries par muscle et une priorité qui tourne. Testé une fois contre un muscle par semaine chez 18 hommes entraînés : force égale, un peu plus d'épaisseur aux bras et aux cuisses.", jours: ["fbJambes", "fbPecs", "fbArriere", "fbDos", "fbEpaules"] },
+  { id: "tmb5", freq: 5, nom: "Torse / Membres ×2 + Bras", methode: "standard", objectifs: ["hypertrophie"], pourquoi: "Torse et membres deux fois, puis une séance pour les bras et les épaules. Les bras reçoivent trois visites par semaine.", jours: ["torse", "membresLourd", "torseVolume", "membresVolume", "brasJour"] },
+  { id: "pplbras5", freq: 5, nom: "Push / Pull / Legs / Torse / Bras", methode: "standard", objectifs: ["hypertrophie"], pourquoi: "Le PPL classique, puis une deuxième visite pour le torse et une pour les bras.", jours: ["push", "pull", "legs", "torseVolume", "brasJour"] },
+  { id: "phaut5", freq: 5, nom: "Priorité haut du corps", methode: "standard", objectifs: ["hypertrophie", "hybride"], pourquoi: "Haut trois fois, bas deux fois. Le haut du corps monte en séries sans abandonner les jambes.", jours: ["hautLourd", "basLourd", "torseVolume", "basVolume", "hautVolume"] },
+  { id: "pbas5", freq: 5, nom: "Priorité bas du corps", methode: "standard", objectifs: ["hypertrophie", "hybride"], pourquoi: "Bas trois fois, haut deux fois, avec une séance orientée fessiers entre les deux séances de cuisses.", jours: ["basLourd", "hautLourd", "specFessiers", "hautVolume", "basVolume"] },
+  { id: "sbd5", freq: 5, nom: "Force ×3 + Volume ×2", methode: "standard", objectifs: ["force", "hybride"], pourquoi: "Trois séances sur les barres, puis deux séances plus longues en répétitions pour construire du muscle.", jours: ["sbdSquat", "sbdBench", "sbdSouleve", "hautVolume", "basVolume"] },
+  { id: "pplab6", freq: 6, nom: "Push / Pull / Legs A et B", methode: "standard", objectifs: ["hypertrophie", "hybride"], pourquoi: "Deux tours de PPL par semaine, avec des séances différentes : le second tour commence par les épaules, le rowing et les ischios.", jours: ["push", "pull", "legs", "pushB", "pullB", "legsB"] },
+  { id: "tm6", freq: 6, nom: "Torse / Membres ×3", methode: "standard", objectifs: ["hypertrophie"], pourquoi: "Chaque moitié trois fois par semaine. Le total de séries monte vite : à garder si ton sommeil et tes performances suivent.", jours: ["torse", "membresLourd", "torseVolume", "membresVolume", "torse", "membresLourd"] },
+  { id: "avar6", freq: 6, nom: "Avant / Arrière ×3", methode: "dup", objectifs: ["hypertrophie", "hybride"], pourquoi: "Avant et arrière du corps en alternance, avec des répétitions qui changent d'un jour à l'autre.", jours: ["avantLourd", "arriereLourd", "avantVolume", "arriereVolume", "avantLourd", "arriereLourd"] },
+  { id: "duo6", freq: 6, nom: "Pecs-triceps / Dos-biceps / Jambes ×2", methode: "standard", objectifs: ["hypertrophie"], pourquoi: "Trois séances faites deux fois. Les épaules travaillent avec les poussées et en fin de séance de dos.", jours: ["pecsTriceps", "dosBiceps", "jambesAbdos", "pushB", "pullB", "legsB"] },
+  // Un point faible : la séance dédiée s'arrête vers dix séries sur le muscle
+  // visé, et le reste de la semaine l'entretient ou le complète.
+  ...[["pecs", "pectoraux", "specPecs"], ["dos", "dos", "specDos"], ["bras", "bras", "specBras"], ["quad", "cuisses", "specQuad"], ["fess", "fessiers", "specFessiers"]].map((x) => [...x, ["quad", "fess"].includes(x[0])]).flatMap(([cle, nom, jour, bas]) => [
+    [4, ["hautLourd", "basLourd", jour, cle === "dos" ? "fbPecs" : bas ? "fbDos" : "fbJambes"]],
+    [5, ["hautLourd", "basLourd", jour, cle === "dos" ? "avantVolume" : "hautVolume", bas ? "fbDos" : "basVolume"]],
+  ].map(([freq, jours]) => ({ id: `spec${cle}${freq}`, freq, nom: `Point faible : ${nom}`, methode: "standard", objectifs: ["hypertrophie", "hybride"], jours,
+    pourquoi: `Une séance est dédiée à cette zone, le reste de la semaine couvre tout le corps. À tenir quatre à huit semaines, puis à comparer avec tes mesures. Qu'une spécialisation fasse mieux que d'ajouter simplement des séries n'a pas été démontré.` }))),
 ];
 
-/* Modèles de séance : suite de créneaux (pattern, rôle) */
+/* Familles : pour s'y retrouver dans la liste. Les structures ajoutées avant
+   sont rangées ici sans toucher à leur définition. */
+const FAMILLES_SPLIT = [
+  { id: "corps", nom: "Corps entier", ids: ["fb", "min2", "circ3", "street3"] },
+  { id: "moitie", nom: "Par moitié", ids: ["hb2", "hb4", "hbf3", "uldup4", "ul6", "street4", "avar", "tm", "phaut", "pbas", "hyb5"] },
+  { id: "ppl", nom: "Push, pull, legs", ids: ["ppl", "pp4", "hbppl5"] },
+  { id: "groupe", nom: "Par groupe", ids: ["bro5", "duo", "arnold6", "anta4", "tbj"] },
+  { id: "faible", nom: "Point faible", ids: ["spec"] },
+  { id: "force", nom: "Force", ids: ["sbd", "power4"] },
+  { id: "rando", nom: "Rando", ids: ["rando"] },
+];
+// Le préfixe le plus long l'emporte : « hbppl5 » n'est pas un « hb ».
+const familleSplit = (id) => FAMILLES_SPLIT.flatMap((f) => f.ids.map((x) => ({ f: f.id, x }))).filter(({ x }) => id.startsWith(x)).sort((a, b) => b.x.length - a.x.length)[0]?.f;
+
+/* Ce qu'un créneau vise en particulier : des exercices précis par ordre de
+   préférence, un groupe, ou un faisceau. Sans matériel adapté, la règle
+   générale reprend la main. */
+const VISE_EXTENSION = { noms: ["Leg extension", "Leg extension une jambe"] };
+const VISE_HANCHE = { noms: ["Hip thrust", "Hip thrust machine", "Soulevé de terre roumain haltères"] };
+const VISE_COUCHE = { noms: ["Développé couché avec pause", "Développé couché barre"] };
+const VISE_SQUAT = { noms: ["Squat avec pause", "Squat barre dos"] };
+const VISE_ROWING = { noms: ["Rowing poulie basse", "Rowing haltère un bras", "Rowing machine assise", "Rowing barre buste penché"] };
+const VISE_TIRAGE = { noms: ["Tirage vertical poulie", "Traction prise neutre", "Traction pronation"] };
+const VISE_SOULEVE = { noms: ["Soulevé de terre roumain", "Soulevé de terre"] };
+
+/* Modèles de séance : suite de créneaux (pattern, rôle, cible facultative) */
 const JOURS = {
   fbA: { nom: "Full body A", slots: [["squat", "principal"], ["pousseeH", "secondaire"], ["tirageH", "secondaire"], ["epauleIso", "accessoire"], ["gainage", "gainage"]] },
   fbB: { nom: "Full body B", slots: [["charniere", "principal"], ["pousseeV", "secondaire"], ["tirageV", "secondaire"], ["bras", "accessoire"], ["gainage", "gainage"]] },
@@ -2291,6 +2351,45 @@ const JOURS = {
   // --- Spécialisation d'un point faible ---
   specialisation: { nom: "Spécialisation", slots: [["epauleIso", "principal"], ["epauleIso", "secondaire"], ["bras", "accessoire"], ["epauleIso", "accessoire"], ["avantbras", "accessoire"]] },
   // --- Séance courte, dose minimale efficace ---
+  // --- Full body : la zone prioritaire du jour passe en premier ---
+  fbJambes: { nom: "Full body — priorité jambes", slots: [["squat", "principal"], ["pousseeH", "secondaire"], ["tirageH", "secondaire"], ["charniere", "accessoire"], ["bras", "accessoire", { groupe: "Triceps" }], ["gainage", "gainage"]] },
+  fbPecs: { nom: "Full body — priorité pectoraux", slots: [["pousseeH", "principal"], ["tirageV", "secondaire"], ["fente", "secondaire"], ["epauleIso", "accessoire"], ["bras", "accessoire", { groupe: "Biceps" }], ["mollet", "accessoire"]] },
+  fbDos: { nom: "Full body — priorité dos", slots: [["tirageV", "principal"], ["charniere", "secondaire"], ["pousseeV", "secondaire"], ["pousseeH", "accessoire"], ["bras", "accessoire", { groupe: "Triceps" }], ["gainage", "gainage"]] },
+  fbEpaules: { nom: "Full body — priorité épaules", slots: [["pousseeV", "principal"], ["squat", "secondaire"], ["tirageH", "secondaire"], ["epauleIso", "accessoire"], ["bras", "accessoire", { groupe: "Biceps" }], ["mollet", "accessoire"]] },
+  fbArriere: { nom: "Full body — priorité ischios", slots: [["charniere", "principal"], ["pousseeH", "secondaire"], ["tirageH", "secondaire"], ["epauleIso", "accessoire"], ["bras", "accessoire", { groupe: "Triceps" }], ["gainage", "gainage"]] },
+  // --- Avant et arrière du corps ---
+  avantLourd: { nom: "Avant du corps — lourd", slots: [["squat", "principal"], ["pousseeH", "principal"], ["pousseeV", "secondaire"], ["squat", "accessoire", VISE_EXTENSION], ["bras", "accessoire", { groupe: "Triceps" }], ["gainage", "gainage"]] },
+  arriereLourd: { nom: "Arrière du corps — lourd", slots: [["charniere", "principal"], ["tirageV", "principal"], ["tirageH", "secondaire"], ["charniere", "accessoire"], ["bras", "accessoire", { groupe: "Biceps" }], ["epauleIso", "accessoire", { chef: "delt-post" }]] },
+  avantVolume: { nom: "Avant du corps — volume", slots: [["pousseeH", "secondaire"], ["fente", "secondaire"], ["pousseeH", "accessoire"], ["epauleIso", "accessoire", { chef: "delt-lat" }], ["bras", "accessoire", { groupe: "Triceps" }], ["squat", "accessoire", VISE_EXTENSION]] },
+  arriereVolume: { nom: "Arrière du corps — volume", slots: [["tirageH", "secondaire"], ["charniere", "secondaire", VISE_HANCHE], ["tirageV", "accessoire"], ["bras", "accessoire", { groupe: "Biceps" }], ["mollet", "accessoire"], ["epauleIso", "accessoire", { chef: "delt-post" }]] },
+  // --- Torse et membres ---
+  membresLourd: { nom: "Membres — lourd", slots: [["squat", "principal"], ["charniere", "secondaire"], ["bras", "secondaire", { groupe: "Biceps" }], ["bras", "secondaire", { groupe: "Triceps" }], ["mollet", "accessoire"], ["gainage", "gainage"]] },
+  torseVolume: { nom: "Torse — volume", slots: [["tirageH", "secondaire"], ["pousseeH", "secondaire"], ["tirageV", "accessoire"], ["pousseeH", "accessoire"], ["epauleIso", "accessoire", { chef: "delt-lat" }], ["epauleIso", "accessoire", { chef: "delt-post" }]] },
+  membresVolume: { nom: "Membres — volume", slots: [["fente", "secondaire"], ["charniere", "secondaire", VISE_HANCHE], ["bras", "accessoire", { groupe: "Biceps" }], ["bras", "accessoire", { groupe: "Triceps" }], ["squat", "accessoire", VISE_EXTENSION], ["mollet", "accessoire"]] },
+  // --- Deux groupes par séance ---
+  pecsTriceps: { nom: "Pectoraux et triceps", slots: [["pousseeH", "principal"], ["pousseeH", "secondaire"], ["pousseeH", "accessoire"], ["bras", "accessoire", { groupe: "Triceps" }], ["bras", "accessoire", { groupe: "Triceps" }]] },
+  dosBiceps: { nom: "Dos et biceps", slots: [["tirageV", "principal"], ["tirageH", "secondaire"], ["tirageV", "accessoire"], ["bras", "accessoire", { groupe: "Biceps" }], ["bras", "accessoire", { groupe: "Biceps" }], ["epauleIso", "accessoire", { chef: "delt-post" }]] },
+  pecsBiceps: { nom: "Pectoraux et biceps", slots: [["pousseeH", "principal"], ["pousseeH", "secondaire"], ["pousseeH", "accessoire"], ["bras", "secondaire", { groupe: "Biceps" }], ["bras", "accessoire", { groupe: "Biceps" }]] },
+  dosTriceps: { nom: "Dos et triceps", slots: [["tirageV", "principal"], ["tirageH", "secondaire"], ["tirageV", "accessoire"], ["bras", "secondaire", { groupe: "Triceps" }], ["bras", "accessoire", { groupe: "Triceps" }]] },
+  jambesAbdos: { nom: "Jambes et abdominaux", slots: [["squat", "principal"], ["charniere", "secondaire"], ["fente", "accessoire"], ["charniere", "accessoire"], ["mollet", "accessoire"], ["gainage", "gainage"], ["gainage", "accessoire"]] },
+  // --- Push / Pull sans jour de jambes : cuisses avec la poussée, ischios avec le tirage ---
+  pushJambes: { nom: "Push et cuisses", slots: [["pousseeH", "principal"], ["squat", "secondaire"], ["pousseeV", "secondaire"], ["epauleIso", "accessoire", { chef: "delt-lat" }], ["bras", "accessoire", { groupe: "Triceps" }], ["mollet", "accessoire"]] },
+  pullJambes: { nom: "Pull et ischios", slots: [["tirageV", "principal"], ["charniere", "secondaire"], ["tirageH", "secondaire"], ["charniere", "accessoire"], ["bras", "accessoire", { groupe: "Biceps" }], ["epauleIso", "accessoire", { chef: "delt-post" }]] },
+  // --- Second tour de Push / Pull / Legs ---
+  pushB: { nom: "Push B — priorité épaules", slots: [["pousseeV", "principal"], ["pousseeH", "secondaire"], ["pousseeH", "accessoire"], ["epauleIso", "accessoire", { chef: "delt-lat" }], ["bras", "accessoire", { groupe: "Triceps" }]] },
+  pullB: { nom: "Pull B — priorité rowing", slots: [["tirageH", "principal"], ["tirageV", "secondaire"], ["tirageV", "accessoire"], ["epauleIso", "accessoire", { chef: "delt-post" }], ["bras", "accessoire", { groupe: "Biceps" }]] },
+  legsB: { nom: "Legs B — priorité ischios", slots: [["charniere", "principal"], ["fente", "secondaire"], ["squat", "accessoire", VISE_EXTENSION], ["charniere", "accessoire"], ["mollet", "accessoire"], ["gainage", "gainage"]] },
+  // --- Force : le même mouvement revient dans la semaine ---
+  sbdSquat: { nom: "Force — squat puis développé", slots: [["squat", "principal"], ["pousseeH", "secondaire", VISE_COUCHE], ["tirageH", "accessoire", VISE_ROWING], ["bras", "accessoire", { groupe: "Biceps" }], ["gainage", "gainage"]] },
+  sbdBench: { nom: "Force — développé puis soulevé", slots: [["pousseeH", "principal"], ["charniere", "secondaire", VISE_SOULEVE], ["tirageV", "accessoire", VISE_TIRAGE], ["epauleIso", "accessoire"], ["gainage", "gainage"]] },
+  sbdSouleve: { nom: "Force — soulevé puis développé", slots: [["charniere", "principal"], ["pousseeH", "secondaire", VISE_COUCHE], ["squat", "secondaire", VISE_SQUAT], ["tirageH", "accessoire", VISE_ROWING], ["gainage", "gainage"]] },
+  sbdBench2: { nom: "Force — second développé", slots: [["pousseeH", "principal"], ["squat", "secondaire", VISE_SQUAT], ["pousseeV", "accessoire"], ["tirageV", "accessoire", VISE_TIRAGE], ["bras", "accessoire", { groupe: "Triceps" }]] },
+  // --- Une zone en priorité, sans dépasser une dizaine de séries dessus ---
+  specPecs: { nom: "Priorité pectoraux", slots: [["pousseeH", "secondaire", { noms: ["Développé incliné haltères", "Développé incliné barre"] }], ["pousseeH", "secondaire", { noms: ["Développé couché haltères", "Presse convergente pectoraux"] }], ["pousseeH", "accessoire"], ["epauleIso", "accessoire", { chef: "delt-post" }], ["gainage", "gainage"]] },
+  specDos: { nom: "Priorité dos", slots: [["tirageV", "secondaire"], ["tirageH", "secondaire"], ["tirageV", "accessoire"], ["epauleIso", "accessoire", { chef: "delt-lat" }], ["gainage", "gainage"]] },
+  specBras: { nom: "Priorité bras", slots: [["bras", "secondaire", { groupe: "Biceps" }], ["bras", "secondaire", { groupe: "Triceps" }], ["bras", "accessoire", { groupe: "Biceps" }], ["bras", "accessoire", { groupe: "Triceps" }], ["avantbras", "accessoire"]] },
+  specQuad: { nom: "Priorité cuisses", slots: [["squat", "secondaire"], ["fente", "secondaire"], ["squat", "accessoire", VISE_EXTENSION], ["mollet", "accessoire"], ["gainage", "gainage"]] },
+  specFessiers: { nom: "Priorité fessiers", slots: [["charniere", "secondaire", VISE_HANCHE], ["fente", "secondaire", { noms: ["Fente bulgare buste penché", "Squat bulgare"] }], ["charniere", "accessoire", { noms: ["Kickback fessier à la poulie", "Kickback fessier machine", "Abduction hanche machine", "Kickback fessier élastique"] }], ["mollet", "accessoire"], ["gainage", "gainage"]] },
   express: { nom: "Express — dose minimale", slots: [["squat", "principal"], ["pousseeH", "secondaire"], ["tirageV", "secondaire"]] },
 };
 
@@ -2712,7 +2811,7 @@ const PUBLICATIONS = {
   nuzzo: { ref: "Nuzzo et al., 2024, Sports Medicine", type: "Méta-régression, 269 études, 7 289 personnes (résumé lu)", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC10933212" },
   steele: { ref: "Steele et al., 2022, Res Q Exerc Sport", type: "Suivi de 14 690 pratiquants, jusqu'à 6,8 ans (résumé lu)", url: "https://pure.solent.ac.uk/en/publications/long-term-time-course-of-strength-adaptation-to-minimal-dose-resi/" },
   verweij: { ref: "Verweij et al., 2013, Public Health Nutr", type: "Revue systématique, 9 études", url: "https://www.cambridge.org/core/product/A92F39494EFCF5CE236AE42B9B229302/core-reader" },
-  pelland: { ref: "Pelland et al., 2024", type: "Méta-régressions, 67 études, 2 058 participants (prépublication)", url: "https://sportrxiv.org/index.php/server/preprint/view/460" },
+  pelland: { ref: "Pelland et al., 2025, Sports Medicine", type: "Méta-régressions, 67 études, 2 058 participants", url: "https://sportrxiv.org/index.php/server/preprint/view/460" },
   schoenfeld19: { ref: "Schoenfeld et al., 2019, Med Sci Sports Exerc", type: "Essai randomisé, 34 hommes entraînés, 8 semaines", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC6303131/" },
   robinson: { ref: "Robinson et al., 2023", type: "Méta-régressions exploratoires (prépublication, parue ensuite en revue)", url: "https://sportrxiv.org/index.php/server/preprint/view/295" },
   refalo: { ref: "Refalo et al., 2022, Sports Medicine", type: "Méta-analyse, 15 études", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC9935748/" },
@@ -2741,6 +2840,22 @@ const PUBLICATIONS = {
   attarieh: { ref: "Attarieh et al., 2025, Eur J Sport Sci", type: "Essai intra-individuel, 15 jeunes hommes, 10 semaines", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11906226/" },
   haugen: { ref: "Haugen et al., 2023, BMC Sports Sci Med Rehabil", type: "Méta-analyse, 13 études, 1 016 participants", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC10426227/" },
   oliver: { ref: "Oliver et al., 2026, J Funct Morphol Kinesiol", type: "Revue systématique, 12 études", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC12922097/" },
+  acsm26: { ref: "American College of Sports Medicine, 2026, Med Sci Sports Exerc", type: "Prise de position, 137 revues, plus de 30 000 participants", url: "https://www.ovid.com/jnls/acsm-msse/fulltext/10.1249/mss.0000000000003897~american-college-of-sports-medicine-position-stand" },
+  ramoscampo: { ref: "Ramos-Campo et al., 2024, J Strength Cond Res", type: "Méta-analyse, 14 études, 392 adultes (chiffres lus dans deux résumés tiers, article non accessible)", url: "https://doi.org/10.1519/JSC.0000000000004774" },
+  zaroni: { ref: "Zaroni et al., 2019, J Strength Cond Res", type: "Essai, 18 hommes entraînés, 8 semaines (résumé lu)", url: "https://pubmed.ncbi.nlm.nih.gov/31260419/" },
+  pedersen: { ref: "Pedersen et al., 2024, Eur J Sport Sci", type: "Essai, 22 pratiquants entraînés, 8 semaines", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11235667/" },
+  remmert: { ref: "Remmert et al., 2025", type: "Méta-régressions sur le volume par séance (résumé de la prépublication lu)", url: "https://sportrxiv.org/index.php/server/preprint/view/537" },
+  nunesordre: { ref: "Nunes et al., 2021, Eur J Sport Sci", type: "Méta-analyse, 11 études (résumé lu)", url: "https://pubmed.ncbi.nlm.nih.gov/32077380/" },
+  zhang: { ref: "Zhang et al., 2025, Sports Medicine", type: "Méta-analyse, 19 études, 313 participants", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC12011898/" },
+  mannarino: { ref: "Mannarino et al., 2019, J Strength Cond Res", type: "Essai intra-individuel, 10 débutants, 8 semaines", url: "https://paulogentil.com/pdf/Single-Joint%20Exercise%20Results%20in%20Higher%20Hypertrophy%20of%20Elbow%20Flexors%20Than%20Multijoint%20Exercise.pdf" },
+  chaves: { ref: "Chaves et al., 2020, Int J Exerc Sci", type: "Essai, 47 débutants, 8 semaines", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC7449336" },
+  plotkin: { ref: "Plotkin et al., 2023, Front Physiol", type: "Essai, 34 débutants, 9 semaines, IRM", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC10593473/" },
+  krause: { ref: "Krause Neto et al., 2025, Front Physiol", type: "Méta-analyse, 11 études sur le grand fessier", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC12018462" },
+  spiering: { ref: "Spiering et al., 2021, J Strength Cond Res", type: "Revue narrative (résumé lu)", url: "https://pubmed.ncbi.nlm.nih.gov/33629972" },
+  barsuhn: { ref: "Barsuhn et al., 2025, J Appl Physiol", type: "Essai, 29 hommes entraînés, 8 semaines (résumé lu)", url: "https://openrepository.aut.ac.nz/items/87b4d27e-50d0-4dd4-b652-1cf456281ded" },
+  yang: { ref: "Yang et al., 2018, Front Physiol", type: "Essai, 30 hommes actifs, 12 semaines", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC6015912" },
+  kassiano22: { ref: "Kassiano et al., 2022, J Strength Cond Res", type: "Revue systématique, 8 études, 241 jeunes hommes (résumé lu)", url: "https://pubmed.ncbi.nlm.nih.gov/35438660/" },
+  kassiano24: { ref: "Kassiano et al., 2024, Res Q Exerc Sport", type: "Essai, 70 jeunes femmes, 10 semaines (résumé lu)", url: "https://ro.ecu.edu.au/ecuworks2022-2026/4912" },
   sanghvi: { ref: "Sanghvi et al., 2015, Am J Clin Nutr", type: "Validation sur 140 adultes suivis 2 ans", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC4515869" },
   burrows: { ref: "Burrows et al., 2019, Front Endocrinol", type: "Revue systématique, 59 études, 6 298 adultes", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC6928130" },
   craven: { ref: "Craven et al., 2022, Sports Medicine", type: "Méta-analyse, 69 publications", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC9584849/" },
@@ -2760,7 +2875,57 @@ const FAITS = [
     t: "Plus de séries par semaine donne plus de muscle, avec un rendement qui décroît",
     fait: "Le lien entre volume hebdomadaire et hypertrophie est positif dans les données regroupées, mais chaque série ajoutée rapporte moins que la précédente. Pour la force, ce plafonnement arrive beaucoup plus vite.",
     limites: "Les études durent surtout quelques semaines. Le volume idéal d'une personne donnée ne peut pas s'en déduire.",
-    regle: { statut: "appliquee", texte: "L'application affiche une fourchette de 10 à 20 séries efficaces par groupe. Ces deux bornes sont un repère pratique, pas un seuil démontré." }, src: ["pelland", "schoenfeld19"] },
+    regle: { statut: "appliquee", texte: "L'application affiche une fourchette de 10 à 20 séries efficaces par groupe. Ces deux bornes sont un repère pratique, pas un seuil démontré. La prise de position de l'ACSM de 2026 conseille elle aussi au moins 10 séries par groupe." }, src: ["pelland", "schoenfeld19", "acsm26"] },
+  { id: "decoupage", agent: "02", preuve: "probable", mots: "split structure decoupage full body push pull legs haut bas meilleur programme",
+    t: "Aucune façon de découper la semaine ne s'est montrée meilleure",
+    fait: "À nombre de séries égal, full body et split donnent des gains de muscle et de force qu'on ne sait pas départager. Un petit essai sur 18 hommes entraînés trouve un léger avantage du full body cinq jours pour l'épaisseur des bras et des cuisses.",
+    limites: "Les marges d'erreur laissent la place à un écart dans un sens ou dans l'autre. Torse / Membres, Avant / Arrière et la plupart des noms de salle n'ont jamais été testés l'un contre l'autre.",
+    regle: { statut: "appliquee", texte: "Aucune structure n'est présentée comme la meilleure. L'application affiche les séries que chacune donne à chaque muscle, et tu choisis." }, src: ["ramoscampo", "zaroni", "acsm26"] },
+  { id: "parseance", agent: "02", preuve: "debat", mots: "seance series maximum combien muscle jour trop volume groupe",
+    t: "Après une dizaine de séries sur un muscle dans la même séance, les suivantes rapportent peu",
+    fait: "Le gain continue de monter avec les séries d'une séance, de moins en moins vite. Au-delà d'environ 11 séries pour un muscle, travail indirect compris pour moitié, un gain supplémentaire n'est plus détectable. Pour la force, ce point arrive vers 2 séries directes.",
+    limites: "Très peu d'études ont testé des séances plus chargées : ce chiffre n'est pas un plafond démontré.",
+    regle: { statut: "appliquee", texte: "Les structures signalent les séances qui dépassent ce repère. Les nouvelles séances de point faible restent en dessous ou proches." }, src: ["remmert"] },
+  { id: "forcefrequence", agent: "09", preuve: "probable", mots: "force frequence squat developpe souleve repeter mouvement semaine",
+    t: "Pour la force, répartir le travail sur plusieurs jours aide",
+    fait: "Chez des pratiquants entraînés, le même travail de jambes réparti sur quatre jours a fait gagner 15 kg au squat contre 8 kg en une seule séance. L'épaisseur du muscle, elle, a augmenté autant.",
+    limites: "Vingt-deux personnes. Dans les deux groupes le squat n'était fait qu'une fois par semaine : c'est la fraîcheur qui a pu jouer.",
+    regle: { statut: "appliquee", texte: "Les structures de force font revenir le développé couché au moins deux fois et évitent d'empiler tous les gros mouvements le même jour." }, src: ["pelland", "pedersen"] },
+  { id: "ordre", agent: "09", preuve: "probable", mots: "ordre premier exercice debut seance isolation polyarticulaire",
+    t: "Ce que tu fais en premier progresse le plus en force",
+    fait: "Commencer par un gros mouvement favorise sa force, commencer par une isolation favorise la sienne. Pour la taille du muscle, l'ordre ne change rien de mesurable.",
+    limites: "Onze études, dont certaines mesurent le muscle de façon indirecte.",
+    regle: { statut: "appliquee", texte: "Le full body à priorité tournante change le premier mouvement chaque jour, pour que chaque zone passe en premier." }, src: ["nunesordre"] },
+  { id: "antagonistes", agent: "09", preuve: "probable", mots: "superset antagoniste gagner duree seance enchainer",
+    t: "Alterner deux muscles opposés fait gagner du temps sans perte visible",
+    fait: "Les supersets raccourcissent la séance d'environ 37 %. Sur plusieurs semaines, force et taille du muscle évoluent comme avec des séries classiques. Enchaîner deux exercices pour le même muscle, en revanche, fait baisser la charge totale.",
+    limites: "Seulement trois études ont suivi les gains dans la durée.",
+    regle: { statut: "appliquee", texte: "La structure Antagonistes oppose pectoraux et dos, pas deux exercices du même muscle." }, src: ["zhang"] },
+  { id: "isolationbras", agent: "04", preuve: "probable", mots: "bras biceps isolation curl rowing direct indirect",
+    t: "Le rowing ne remplace pas le curl",
+    fait: "Après 8 semaines, l'épaisseur des fléchisseurs du coude a augmenté de 11 % avec le curl contre 5 % avec le rowing.",
+    limites: "Dix débutants, un bras contre l'autre.",
+    regle: { statut: "appliquee", texte: "Les nouvelles séances précisent si le travail de bras vise le biceps ou le triceps, et l'écran montre combien de séries chacun reçoit." }, src: ["mannarino", "pelland"] },
+  { id: "inclinepecs", agent: "04", preuve: "debat", mots: "incline couche pectoraux haut pecs claviculaire developpe",
+    t: "Le développé incliné semble mieux développer le haut des pectoraux",
+    fait: "Après 8 semaines, la partie haute a plus épaissi avec l'incliné qu'avec le couché. Au milieu et en bas, aucune différence nette.",
+    limites: "Dix personnes mesurées par groupe, toutes débutantes, avec des épaisseurs de départ différentes.",
+    regle: { statut: "appliquee", texte: "Le second développé d'une séance est incliné, le premier reste couché." }, src: ["chaves"] },
+  { id: "fessiers", agent: "04", preuve: "probable", mots: "fessier hip thrust squat grand fessier",
+    t: "Hip thrust et squat font grossir les fessiers autant l'un que l'autre",
+    fait: "En 9 semaines, la croissance des fessiers a été similaire. Le squat a en plus développé les cuisses et les adducteurs. Chacun a surtout amélioré la force sur son propre exercice.",
+    limites: "Débutants uniquement, deux séances par semaine.",
+    regle: { statut: "appliquee", texte: "La séance fessiers part du hip thrust parce que les cuisses travaillent déjà ailleurs dans la semaine, pas parce qu'il serait supérieur." }, src: ["plotkin", "krause"] },
+  { id: "entretien", agent: "09", preuve: "probable", mots: "entretien maintien specialisation point faible priorite retard",
+    t: "Garder un muscle demande bien moins de travail que le construire",
+    fait: "Chez des adultes jeunes, force et taille se maintiennent jusqu'à 32 semaines avec une séance et une série par exercice et par semaine, à condition de garder les charges. C'est ce qui rend possible une période de spécialisation.",
+    limites: "Personne n'a montré qu'une spécialisation fait mieux qu'un programme équilibré. Dans un essai sur 29 hommes entraînés, augmenter les séries de 30 ou 60 % n'a pas fait plus grossir les cuisses que garder le volume habituel.",
+    regle: { statut: "prudence", texte: "Les structures Point faible sont proposées comme un test de quatre à huit semaines, à juger sur tes propres mesures." }, src: ["spiering", "barsuhn"] },
+  { id: "consecutifs", agent: "05", preuve: "debat", mots: "jours consecutifs suite repos enchainer lendemain",
+    t: "S'entraîner plusieurs jours de suite n'a pas freiné les gains dans l'essai disponible",
+    fait: "Trois séances par semaine, à la suite ou espacées : même force et même masse maigre après 12 semaines.",
+    limites: "Trente hommes actifs, trois exercices de jambes et deux du haut, une charge modérée. Rien ne dit que cela tient avec des séances très dures.",
+    regle: { statut: "prudence", texte: "L'ordre des séances est une suggestion : déplace un jour de repos si ta semaine l'exige." }, src: ["yang"] },
   { id: "indirect", agent: "02", preuve: "probable", mots: "indirect bras compte moitie secondaire volume",
     t: "Le travail indirect compte, mais pas autant qu'une série directe",
     fait: "Compter une série indirecte pour une demi-série est la méthode qui décrit le mieux les données, devant le fait de l'ignorer ou de la compter entière.",
@@ -2845,7 +3010,7 @@ const FAITS = [
     t: "Changer d'exercice à chaque séance n'empêche pas de grossir, mais brouille la progression",
     fait: "Sur 8 semaines, exercices tirés au sort et exercices fixes ont donné des gains de muscle comparables. Le développé couché a progressé de 4,7 % en version fixe contre 0,8 % en version variée, sans que l'écart soit statistiquement établi.",
     limites: "Dix-neuf participants, seules les cuisses ont été mesurées.",
-    regle: { statut: "appliquee", texte: "Les exercices restent fixes pendant un bloc. La raison est pratique : sans exercice stable, impossible de savoir si tu progresses." }, src: ["bazvalle"] },
+    regle: { statut: "appliquee", texte: "Les exercices restent fixes pendant un bloc. La raison est pratique : sans exercice stable, impossible de savoir si tu progresses." }, src: ["bazvalle", "kassiano22", "kassiano24"] },
   { id: "individu", agent: "07", preuve: "solide", mots: "genetique repondeur individuel difference potentiel",
     t: "Un même programme donne des résultats très différents d'une personne à l'autre",
     fait: "Sur 287 personnes, la force a varié de −8 % à +60 % et la taille musculaire de −11 % à +30 % après 20 à 24 semaines.",
@@ -2966,6 +3131,7 @@ const FAITS = [
 /* Corrections faites par le rôle de contrôle quand un texte de l'application
    allait plus loin que ses preuves. Gardé visible : c'est la trace du contrôle. */
 const CONTROLES = [
+  { avant: "Plusieurs structures étaient décrites comme « la meilleure », « le standard » ou « sous-optimale ».", apres: "Descriptions réécrites : à nombre de séries égal, aucune façon de découper la semaine ne s'est montrée meilleure.", fait: "decoupage" },
   { avant: "« Sauter les décharges est la cause la plus fréquente de stagnation. »", apres: "Phrase retirée. Aucune étude trouvée ne l'établit, et le seul essai lu ne montre pas de gain supplémentaire.", fait: "decharge" },
   { avant: "Un nouvel exercice était tiré au sort chaque semaine.", apres: "Exercices fixes pendant un bloc, pour que la progression soit mesurable.", fait: "variation" },
   { avant: "Le curl pupitre était présenté comme supérieur pour le bas du biceps, sur la foi d'une revue.", apres: "L'étude d'origine a été relue : l'écart entre les groupes n'est pas établi, et une seconde étude ne trouve aucune différence.", fait: "biceps" },
@@ -3264,7 +3430,7 @@ function choisirCote(pattern, cote, [a, b], dejaPris, semainePris) {
   return compte(semainePris, a) <= compte(semainePris, b) ? a : b;
 }
 
-function choisirExercice(pattern, role, materiel, niveau, seed, dejaPris, zones, semainePris = dejaPris) {
+function choisirExercice(pattern, role, materiel, niveau, seed, dejaPris, zones, semainePris = dejaPris, vise = null) {
   const rang = { debutant: 1, inter: 2, avance: 3 };
   const plafond = (NIVEAUX[niveau] || NIVEAUX.intermediaire).complexite;
   const sain = (e) => !exerciceDeconseille(e, zones);
@@ -3276,6 +3442,13 @@ function choisirExercice(pattern, role, materiel, niveau, seed, dejaPris, zones,
   if (!pool.length) pool = base(EXERCICES);
   if (!pool.length) pool = EXERCICES.filter((e) => e.pattern === pattern);
   if (!pool.length) return null;
+  // Le créneau vise des exercices, un groupe ou un faisceau précis.
+  if (vise) {
+    const nomme = (vise.noms || []).map((n) => pool.find((e) => e.nom === n)).find((e) => e && sain(e));
+    if (nomme) return nomme;
+    const vises = pool.filter((e) => (vise.groupe && e.groupe === vise.groupe) || (vise.chef && e.chefs[0] === vise.chef));
+    if (vises.length) pool = vises;
+  }
   // Un mouvement de référence disponible et sans contre-indication passe avant tout.
   const nomsRef = REFERENCES[pattern]?.[role];
   if (nomsRef) {
@@ -3290,7 +3463,7 @@ function choisirExercice(pattern, role, materiel, niveau, seed, dejaPris, zones,
   }
   // Bras : on alterne biceps et triceps au lieu d'empiler deux fois le même.
   if (pattern === "bras") {
-    const voulu = choisirCote(pattern, (e) => e.groupe, ["Biceps", "Triceps"], dejaPris, semainePris);
+    const voulu = vise?.groupe || choisirCote(pattern, (e) => e.groupe, ["Biceps", "Triceps"], dejaPris, semainePris);
     const duGroupe = pool.filter((e) => e.groupe === voulu);
     if (duGroupe.length) pool = duGroupe;
     // Triceps : une extension bras au-dessus de la tête si la semaine n'en a pas.
@@ -3303,7 +3476,7 @@ function choisirExercice(pattern, role, materiel, niveau, seed, dejaPris, zones,
   // Épaules : le faisceau antérieur travaille déjà dans toutes les poussées. On
   // alterne donc latéral et postérieur, qui sont des portions distinctes.
   if (pattern === "epauleIso") {
-    const voulu = choisirCote(pattern, (e) => e.chefs[0], ["delt-lat", "delt-post"], dejaPris, semainePris);
+    const voulu = vise?.chef || choisirCote(pattern, (e) => e.chefs[0], ["delt-lat", "delt-post"], dejaPris, semainePris);
     const duFaisceau = pool.filter((e) => e.chefs[0] === voulu);
     if (duFaisceau.length) pool = duFaisceau;
   }
@@ -3491,12 +3664,12 @@ function genererProgramme(p, splitId, semaine = 1, precedent = null, cycle = nul
     // Les séances « street » se font au poids du corps, comme leur description l'annonce.
     const mat = jourKey.startsWith("street") ? ["pdc", "aucun"] : materiel;
     const compatible = (e) => mat.includes(e.materiel) && !exerciceDeconseille(e, zones);
-    const exos = slots.map(([pattern, role], si) => {
+    const exos = slots.map(([pattern, role, vise], si) => {
       let ex = null;
       const garde = exercicePrecedent(precedent, split, idx, si, pattern, role, bloc, compatible);
       if (garde && !pris.includes(garde.exId)) ex = exById(garde.exId);
       if (!ex && modele.forceEx && si === 0) ex = EXERCICES.find((e) => e.nom === modele.forceEx[0]);
-      if (!ex) ex = choisirExercice(pattern, role, mat, nivKey, bloc + idx * 3 + si, pris, zones, prisSemaine);
+      if (!ex) ex = choisirExercice(pattern, role, mat, nivKey, bloc + idx * 3 + si, pris, zones, prisSemaine, vise);
       if (!ex) return null;
       pris.push(ex.id); prisSemaine.push(ex.id);
       const sch = obj.schemes[role] || obj.schemes.accessoire;
@@ -3549,6 +3722,32 @@ function genererProgramme(p, splitId, semaine = 1, precedent = null, cycle = nul
     methode: split.methode || "standard", adaptation: semaine === 1, ...(sc ? { phase: sc.phase } : {}), seances,
   };
 }
+
+/* Ce qu'une semaine prévue apporte : séries par groupe (une série indirecte
+   compte pour moitié), plus grosse séance par muscle, durée et fréquence. */
+function mesurerProgramme(prog) {
+  const groupes = {};
+  const durees = prog.seances.map((sc) => {
+    const jour = {};
+    let s = 300;
+    sc.exos.forEach((e) => {
+      const ex = exById(e.exId); if (!ex) return;
+      s += 60 + e.series * ((e.unite === "s" ? e.reps[1] : 40) + e.repos);
+      if (ex.type === "cardio" || ex.pattern === "mobilite") return;
+      const directs = [...new Set(ex.chefs.map((c) => MUSCLES[c]?.groupe).filter(Boolean))];
+      directs.forEach((g) => { jour[g] = (jour[g] || 0) + e.series; });
+      [...new Set(ex.secondaires.map((c) => MUSCLES[c]?.groupe).filter(Boolean))].filter((g) => !directs.includes(g)).forEach((g) => { jour[g] = (jour[g] || 0) + e.series * 0.5; });
+    });
+    Object.entries(jour).forEach(([g, n]) => {
+      const x = groupes[g] = groupes[g] || { groupe: g, series: 0, max: 0, jours: 0 };
+      x.series += n; x.max = Math.max(x.max, n); if (n >= 2) x.jours += 1;
+    });
+    return Math.round(s / 60);
+  });
+  return { groupes: Object.values(groupes).sort((a, b) => b.series - a.series), durees };
+}
+const GROUPES_SUIVIS = ["pectoraux", "dos", "deltoides", "biceps", "triceps", "quadriceps", "ischios", "fessiers", "mollets", "abdominaux"];
+const SEANCE_REPERE = 11;
 
 /* Plus petit saut de charge réaliste selon le matériel de la salle. */
 const pasDeCharge = (exId) => (exById(exId)?.materiel === "halteres" ? 2 : 2.5);
@@ -6052,7 +6251,7 @@ function Onboarding({ profil, setProfil, terminer, app }) {
       ), valide: () => true,
     },
     {
-      cle: "semaine", titre: "Ta semaine", sous: "La fréquence détermine le split, jamais l'inverse. Le reste sert à estimer ta dépense réelle.",
+      cle: "semaine", titre: "Ta semaine", sous: "Le nombre de séances décide des structures proposées. Le reste sert à estimer ta dépense réelle.",
       contenu: (
         <div className="space-y-4">
           <div>
@@ -8455,13 +8654,11 @@ function Entrainement({ app }) {
   const generer = (splitId) => {
     const p = genererProgramme(profil, splitId || profil.splitId, prog?.semaine || 1, prog, entrainement.cycle);
     setEntrainement({ ...entrainement, programme: p });
-    if (splitId) setProfil({ ...profil, splitId });
+    if (splitId) setProfil({ ...profil, splitId, frequence: SPLITS.find((s) => s.id === splitId)?.freq || profil.frequence });
     haptic(16);
   };
   const genererRef = useRef(generer); genererRef.current = generer;
   useEffect(() => { if (!prog && profil.onboarde) genererRef.current(); }, [prog, profil.onboarde]);
-
-  const splitsDispo = SPLITS.filter((s) => s.freq === profil.frequence);
 
   if (enCours) return <SeanceEnCours depart={enCours} app={app} fermer={() => { setEnCours(null); window.scrollTo(0, 0); }} />;
 
@@ -8587,19 +8784,7 @@ function Entrainement({ app }) {
 
               <div>
                 <Eyebrow>Changer de structure</Eyebrow>
-                <div className="space-y-2">
-                  {splitsDispo.map((s) => (
-                    <Card key={s.id} accent={prog.splitId === s.id ? obj.couleur : undefined} onClick={() => generer(s.id)} style={{ padding: 12, cursor: "pointer", boxShadow: prog.splitId === s.id ? `inset 0 0 0 3px ${THEME.craie}` : "none" }}>
-                      <div className="flex items-center justify-between">
-                        <span style={{ fontSize: 13.5, fontWeight: 600 }}>{s.nom}</span>
-                        <span className="fit-eyebrow" style={{ color: s.objectifs.includes(profil.objectif) ? THEME.gris : THEME.jaune }}>
-                          {s.objectifs.includes(profil.objectif) ? METHODES[s.methode]?.court : "hors objectif"}
-                        </span>
-                      </div>
-                      <div style={{ fontSize: 12, color: THEME.gris, marginTop: 4, lineHeight: 1.45 }}>{s.pourquoi}</div>
-                    </Card>
-                  ))}
-                </div>
+                <ChoixStructure profil={profil} prog={prog} choisir={generer} />
               </div>
 
             </>
@@ -8610,6 +8795,92 @@ function Entrainement({ app }) {
 
       {onglet === "muscles" && <Anatomie app={app} />}
       {onglet === "exos" && <BaseExercices profil={profil} />}
+    </div>
+  );
+}
+
+/* Choisir une structure : on la regarde avant de l'adopter. Les séries par
+   muscle sont calculées sur le vrai programme, avec le matériel de la personne. */
+function ChoixStructure({ profil, prog, choisir }) {
+  const [freq, setFreq] = useState(prog.frequence || profil.frequence);
+  const [famille, setFamille] = useState(null);
+  const [ouvert, setOuvert] = useState(null);
+  const liste = SPLITS.filter((s) => s.freq === freq);
+  const familles = FAMILLES_SPLIT.filter((f) => liste.some((s) => familleSplit(s.id) === f.id));
+  const vus = liste.filter((s) => !famille || familleSplit(s.id) === famille)
+    .sort((a, b) => (b.id === prog.splitId) - (a.id === prog.splitId) || b.objectifs.includes(profil.objectif) - a.objectifs.includes(profil.objectif));
+  return (
+    <div className="space-y-3">
+      <div style={{ fontSize: 14, color: THEME.gris, lineHeight: 1.5 }}>Aucune structure n'a prouvé qu'elle bat les autres. Choisis selon ta semaine et les séries que reçoit chaque muscle.</div>
+      <div>
+        <div style={{ fontSize: 13.5, color: THEME.gris, marginBottom: 6 }}>Séances par semaine</div>
+        <Segmented cols={5} value={freq} onChange={(v) => { setFreq(v); setFamille(null); setOuvert(null); }} options={[2, 3, 4, 5, 6].map((n) => ({ v: n, l: String(n) }))} />
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        <Chip actif={!famille} onClick={() => setFamille(null)}>Toutes ({liste.length})</Chip>
+        {familles.map((f) => <Chip key={f.id} actif={famille === f.id} onClick={() => setFamille(famille === f.id ? null : f.id)}>{f.nom}</Chip>)}
+      </div>
+      <div className="space-y-2">
+        {vus.map((s) => {
+          const actuel = prog.splitId === s.id, vu = ouvert === s.id;
+          return (
+            <Card key={s.id} style={{ padding: 0, boxShadow: actuel ? `inset 0 0 0 3px ${THEME.craie}` : "none" }}>
+              <button className="w-full text-left" aria-expanded={vu} onClick={() => { haptic(6); setOuvert(vu ? null : s.id); }} style={{ padding: 14 }}>
+                <span className="flex items-start justify-between gap-3">
+                  <span style={{ fontSize: 15, fontWeight: 660, lineHeight: 1.3 }}>{s.nom}</span>
+                  <ChevronDown size={17} style={{ flexShrink: 0, marginTop: 2, transform: vu ? "rotate(180deg)" : "none", transition: "transform .2s" }} />
+                </span>
+                {(actuel || !s.objectifs.includes(profil.objectif)) && <span className="block" style={{ fontSize: 13, marginTop: 3, color: actuel ? THEME.craie : THEME.gris }}>{actuel ? "Ta structure actuelle" : "Pensée pour un autre objectif que le tien"}</span>}
+                <span className="block" style={{ fontSize: 14, color: THEME.gris, marginTop: 5, lineHeight: 1.5 }}>{s.pourquoi}</span>
+              </button>
+              {vu && <DetailStructure s={s} profil={profil} actuel={actuel} choisir={choisir} />}
+            </Card>
+          );
+        })}
+      </div>
+      <Preuves ids={["decoupage", "parseance", "volume", "forcefrequence", "ordre", "isolationbras", "entretien"]} />
+    </div>
+  );
+}
+
+function DetailStructure({ s, profil, actuel, choisir }) {
+  const { p, m } = useMemo(() => { const x = genererProgramme(profil, s.id); return { p: x, m: mesurerProgramme(x) }; }, [profil, s.id]);
+  const muscles = s.id.startsWith("rando") ? [] : GROUPES_SUIVIS.map((g) => m.groupes.find((x) => x.groupe === g) || { groupe: g, series: 0, max: 0, jours: 0 });
+  const max = Math.max(...muscles.map((x) => x.series), FOURCHETTE_VOLUME[1]), n1 = (x) => String(Math.round(x * 2) / 2).replace(".", ",");
+  const charges = muscles.filter((x) => x.max > SEANCE_REPERE + 1);
+  return (
+    <div className="px-3.5 pb-3.5 fit-fade space-y-3">
+      <div>
+        {p.seances.map((sc, i) => (
+          <div key={i} className="flex justify-between gap-3 py-1.5" style={{ borderTop: `1px solid ${THEME.rule}`, fontSize: 14 }}>
+            <span>{i + 1}. {sc.nom}</span>
+            {!["z2", "sortie", "intervalles"].includes(sc.jourKey) && <span className="fit-data" style={{ color: THEME.gris, whiteSpace: "nowrap" }}>≈ {m.durees[i]} min</span>}
+          </div>
+        ))}
+      </div>
+      {muscles.length > 0 && (
+        <div>
+          <div style={{ fontSize: 14, fontWeight: 640 }}>Séries par muscle et par semaine</div>
+          <div style={{ fontSize: 13, color: THEME.gris, lineHeight: 1.45, margin: "3px 0 8px" }}>Le travail indirect compte pour moitié. Le trait marque {FOURCHETTE_VOLUME[0]} séries, le repère pour prendre du muscle.</div>
+          {muscles.map((x) => (
+            <div key={x.groupe} className="grid items-center gap-2 py-1" style={{ gridTemplateColumns: "92px minmax(0,1fr) 84px", fontSize: 13.5 }}>
+              <span>{GROUPES_MUSCULAIRES[x.groupe]?.nom || x.groupe}</span>
+              <span className="relative block rounded-full" style={{ height: 8, background: THEME.surface2 }}>
+                <span className="absolute left-0 inset-y-0 rounded-full" style={{ width: `${(x.series / max) * 100}%`, background: x.series >= FOURCHETTE_VOLUME[0] ? THEME.vert : THEME.gris }} />
+                <span className="absolute" style={{ left: `${(FOURCHETTE_VOLUME[0] / max) * 100}%`, top: -3, bottom: -3, width: 2, background: THEME.craie }} />
+              </span>
+              <span className="fit-data text-right" style={{ whiteSpace: "nowrap" }}>{n1(x.series)}<span style={{ color: THEME.gris }}> en {x.jours} j</span></span>
+            </div>
+          ))}
+          {charges.length > 0 && <div style={{ fontSize: 13, color: THEME.gris, lineHeight: 1.5, marginTop: 6 }}>Séance chargée pour {listeMots(charges.map((x) => `${(GROUPES_MUSCULAIRES[x.groupe]?.nom || x.groupe).toLowerCase()} (${n1(x.max)} séries le même jour)`))} : au-delà d'environ {SEANCE_REPERE}, les séries suivantes rapportent peu.</div>}
+        </div>
+      )}
+      {actuel ? <div style={{ fontSize: 14, color: THEME.gris }}>C'est la structure que tu suis.</div> : (
+        <>
+          {s.freq !== profil.frequence && <div style={{ fontSize: 14, color: THEME.gris, lineHeight: 1.5 }}>Ton profil passera à {s.freq} séances par semaine.</div>}
+          <Btn full onClick={() => choisir(s.id)}>Choisir cette structure</Btn>
+        </>
+      )}
     </div>
   );
 }
