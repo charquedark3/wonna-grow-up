@@ -1902,6 +1902,22 @@ function coutRecette(rec, foods) {
   }, 0);
 }
 
+/* Une recette prête à cuisiner : quantités arrondies pour la portion voulue,
+   apports recalculés sur ces quantités, et gestes séparés des conseils. */
+function recettePortion(rec, foods, facteur = 1) {
+  const ing = rec.ing.map(([nom, g]) => {
+    const f = resoudreIngredient(nom, foods), n = nom.split("|")[0];
+    return { nom: n, f, g: facteur === 1 ? g : arrondiPortion(f?.nom || n, g * facteur) };
+  });
+  const t = { kcal: 0, prot: 0, gluc: 0, lip: 0 };
+  ing.forEach(({ f, g }) => { if (f) Object.keys(t).forEach((k) => { t[k] += (f[k] * g) / 100; }); });
+  // Les recettes finissent souvent par un conseil : ce n'est pas une étape.
+  const etapes = [...rec.etapes], conseils = [];
+  const geste = (e) => /^(vapeur|tomates)\s/i.test(e) || (/^[^\s,.]+(er|ir|re)(?=[\s,.]|$)/i.test(e) && !/^petit-déjeuner/i.test(e));
+  while (etapes.length > 1 && !geste(etapes.at(-1))) conseils.unshift(etapes.pop());
+  return { ing, t, etapes, conseils };
+}
+
 function genererSemaine(profil, obj, foods, graine = 0) {
   const dispo = recettesCompatibles(profil);
   const par = (m) => dispo.filter((r) => r.moment === m);
@@ -7751,7 +7767,7 @@ function Nutrition({ app }) {
       {onglet === "courses" && <div className="pt-3"><Courses app={app} /></div>}
       {onglet === "base" && <BaseAliments foods={foods} cuisine={cuisine} setCuisine={setCuisine} onAjout={(item) => ajouterItem(item, "collation")} jour={jour} />}
       {onglet === "recettes" && <Recettes app={app} foods={foods} obj={obj} tot={tot} ajouterItems={ajouterItems} />}
-      {onglet === "semaine" && <Semainier app={app} obj={obj} foods={foods} />}
+      {onglet === "semaine" && <Semainier app={app} obj={obj} foods={foods} ajouterItems={ajouterItems} />}
       {onglet === "avance" && <NutritionAvancee app={app} tot={tot} obj={obj} />}
 
       <SheetFinirJournee open={finir} onClose={() => setFinir(false)} obj={obj} tot={tot} foods={foods} profil={profil} onAjout={(items, repas) => { ajouterItems(items, repas); setFinir(false); }} />
@@ -12072,7 +12088,45 @@ function PlanRecomposition({ app }) {
    ÉCRAN — SEMAINIER ET BUDGET
    ========================================================================== */
 
-function Semainier({ app, obj, foods }) {
+function SheetRecetteSemaine({ repas, facteur, jour, foods, cuisine, setCuisine, noter, onClose }) {
+  const [fait, setFait] = useState(null);
+  const rec = repas?.recette;
+  const r = useMemo(() => rec && recettePortion(rec, foods, facteur), [rec, foods, facteur]);
+  if (!rec) return null;
+  const fav = (cuisine.favoris || []).includes(rec.id);
+  const oeufs = (x) => (/^oeuf entier/i.test(x.f?.nom || "") ? Math.round(x.g / 55) : 0);
+  return (
+    <Sheet open onClose={onClose} titre={rec.nom}>
+      <div className="space-y-5">
+        <p style={{ fontSize: 14.5, color: THEME.gris, lineHeight: 1.5 }}>{jour}, {REPAS_LABELS[repas.moment].toLowerCase().replace("collations", "collation")}. {rec.temps} min de préparation. {nb(r.t.kcal)} kcal, {nb(r.t.prot)} g de protéines, {nb(r.t.gluc)} g de glucides, {nb(r.t.lip)} g de lipides.</p>
+        <div>
+          <h3 className="fit-display" style={{ fontSize: 17, marginBottom: 4 }}>Ingrédients</h3>
+          {r.ing.map((x, i) => <Ligne key={i} g={x.nom} d={`${nb(x.g)} g${oeufs(x) ? ` (${oeufs(x)} œuf${oeufs(x) > 1 ? "s" : ""})` : ""}`} />)}
+          {facteur !== 1 && <p style={{ fontSize: 13.5, color: THEME.gris, lineHeight: 1.5, marginTop: 8 }}>Quantités déjà ajustées à ta cible du jour, soit {Math.round(facteur * 100)} % de la recette de base.</p>}
+        </div>
+        <div>
+          <h3 className="fit-display" style={{ fontSize: 17, marginBottom: 8 }}>Préparation</h3>
+          <ol className="space-y-2.5">{r.etapes.map((e, i) => <li key={i} className="flex gap-3" style={{ fontSize: 15.5, lineHeight: 1.5 }}><span className="fit-data" style={{ color: THEME.gris, minWidth: 16 }}>{i + 1}</span><span>{e}</span></li>)}</ol>
+        </div>
+        {r.conseils.length > 0 && <div className="p-3.5" style={{ borderRadius: 14, background: THEME.surface2, fontSize: 14, lineHeight: 1.5 }}>
+          <div style={{ fontWeight: 640 }}>Bon à savoir</div>
+          {r.conseils.map((c, i) => <p key={i} className="mt-1">{c}</p>)}
+        </div>}
+        <div className="space-y-2">
+          <Btn full icon={fait === "repas" ? Check : Plus} disabled={fait === "repas"} onClick={() => { noter(r.ing.filter((x) => x.f).map((x) => itemDe(x.f, x.g)), repas.moment); setFait("repas"); haptic(16); }}>{fait === "repas" ? "Ajouté à ton journal" : "Ajouter à mon journal"}</Btn>
+          <div className="grid grid-cols-2 gap-2">
+            <Btn full small variant="ghost" icon={ShoppingCart} onClick={() => { setCuisine({ ...cuisine, courses: [...new Set([...(cuisine.courses || []), ...r.ing.map((x) => x.f?.nom || x.nom)])] }); haptic(14); }}>{r.ing.every((x) => (cuisine.courses || []).includes(x.f?.nom || x.nom)) ? "Dans tes courses" : "Vers les courses"}</Btn>
+            <Btn full small variant="ghost" icon={Star} onClick={() => { setCuisine({ ...cuisine, favoris: fav ? cuisine.favoris.filter((x) => x !== rec.id) : [...(cuisine.favoris || []), rec.id] }); haptic(8); }}>{fav ? "Retirer des favoris" : "Favori"}</Btn>
+          </div>
+        </div>
+      </div>
+    </Sheet>
+  );
+}
+
+function Semainier({ app, obj, foods, ajouterItems }) {
+  const [repasOuvert, setRepasOuvert] = useState(null);
+  const fermerRecette = useCallback(() => setRepasOuvert(null), []);
   const { profil, cuisine, setCuisine } = app;
   const [graine, setGraine] = useState(0);
   const [jourOuvert, setJourOuvert] = useState(0);
@@ -12116,21 +12170,23 @@ function Semainier({ app, obj, foods }) {
           </div>}
           <div className="mt-3">
             {j.repas.map((r, i) => (
-              <div key={i} className="flex gap-3 py-2.5" style={{ borderTop: i ? `1px solid ${THEME.rule}` : "none" }}>
-                <span className="fit-eyebrow" style={{ minWidth: 62, paddingTop: 2 }}>{REPAS_LABELS[r.moment]?.slice(0, 9) || r.moment}</span>
-                <div className="flex-1">
-                  <div style={{ fontSize: 14 }}>{r.recette.nom}</div>
-                  <div className="fit-data" style={{ fontSize: 12.5, color: THEME.gris, marginTop: 2 }}>
-                    {Math.round(r.nut.kcal * j.facteur)} kcal · {euro(r.cout * j.facteur)} · {r.recette.temps} min
-                  </div>
-                </div>
-              </div>
+              <button key={i} aria-haspopup="dialog" onClick={() => { haptic(6); setRepasOuvert(r); }} className="w-full text-left flex items-center gap-3 py-3" style={{ borderTop: i ? `1px solid ${THEME.rule}` : "none" }}>
+                <span className="flex-1 min-w-0">
+                  <span className="block" style={{ fontSize: 13, color: THEME.gris }}>{r.moment === "collation" ? "Collation" : REPAS_LABELS[r.moment]}</span>
+                  <span className="block" style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.35, marginTop: 1 }}>{r.recette.nom}</span>
+                  <span className="fit-data block" style={{ fontSize: 13, color: THEME.gris, marginTop: 2 }}>
+                    {Math.round(r.nut.kcal * j.facteur)} kcal, {euro(r.cout * j.facteur)}, {r.recette.temps} min
+                  </span>
+                </span>
+                <ChevronRight size={18} style={{ color: THEME.gris, flexShrink: 0 }} />
+              </button>
             ))}
           </div>
         </Card>
         <Btn full variant="ghost" style={{ marginTop: 10 }} icon={RotateCcw} onClick={() => { setGraine(graine + 1); haptic(); }}>
           Proposer une autre semaine
         </Btn>
+        <SheetRecetteSemaine key={repasOuvert?.recette.id} repas={repasOuvert} facteur={j.facteur} jour={j.nom} foods={foods} cuisine={cuisine} setCuisine={setCuisine} noter={ajouterItems} onClose={fermerRecette} />
       </div>
 
       <div>
