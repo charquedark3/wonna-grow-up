@@ -2015,9 +2015,9 @@ const TECHNIQUES = {
     notation: "1 série de 25 répétitions jusqu'à l'échec technique",
   },
   excentriqueAccentue: {
-    nom: "Excentrique accentué", court: "Excentrique", couleur: "rouge", niveauMin: 2, preuve: "solide",
+    nom: "Excentrique accentué", court: "Excentrique", couleur: "rouge", niveauMin: 2, preuve: "probable",
     quoi: "La phase de descente est allongée à 3, 4 ou 5 secondes, la remontée reste normale.",
-    pourquoi: "Le muscle produit plus de force en s'allongeant qu'en se raccourcissant. Allonger l'excentrique augmente le temps sous tension et les micro-lésions qui déclenchent l'adaptation — c'est aussi ce qui protège le mieux contre les courbatures futures.",
+    pourquoi: "Ralentir la descente oblige à contrôler la charge et augmente le temps sous tension. Les essais lus ne montrent pas plus de muscle au total. L'habitude des descentes contrôlées réduit en revanche les courbatures des fois suivantes.",
     quand: "Sur les mouvements contrôlables. Très efficace pour apprendre un mouvement, et pour préparer les descentes en randonnée.",
     cout: "Courbatures marquées les premières séances. Introduire progressivement.",
     notation: "Descente en 4 secondes, pause, remontée normale",
@@ -2039,27 +2039,170 @@ const TECHNIQUES = {
     notation: "Écarté puis développé couché",
   },
   myoreps: {
-    nom: "Myo-reps", court: "Myo-reps", couleur: "bleu", niveauMin: 3, preuve: "probable",
+    nom: "Myo-reps", court: "Myo-reps", couleur: "bleu", niveauMin: 3, preuve: "debat",
     quoi: "Une série d'activation près de l'échec, puis des mini-séries de 3 à 5 répétitions séparées de 5 secondes de repos.",
-    pourquoi: "La série d'activation recrute déjà toutes les unités motrices ; les mini-séries suivantes maintiennent ce recrutement maximal avec très peu de répétitions inutiles. C'est le rapport stimulus sur temps le plus favorable.",
+    pourquoi: "La série d'activation recrute déjà toutes les unités motrices ; les mini-séries suivantes maintiennent ce recrutement maximal avec peu de répétitions. La séance est plus courte ; un avantage sur le muscle n'est pas démontré.",
     quand: "En fin de séance, sur des exercices guidés, chez un pratiquant qui sait juger sa proximité de l'échec.",
     cout: "Élevé. Un seul exercice par séance.",
     notation: "12 réps puis 4 mini-séries de 4 réps espacées de 5 secondes",
+  },
+  clusters: {
+    nom: "Clusters", court: "Clusters", couleur: "bleu", niveauMin: 2, preuve: "debat",
+    quoi: "Une série lourde découpée en petits blocs, avec 15 à 20 secondes de repos entre les blocs.",
+    pourquoi: "Les courtes pauses gardent la barre rapide et le geste propre. Sur la durée, la force gagnée est la même qu'avec des séries normales.",
+    quand: "Sur le mouvement principal, quand la technique se dégrade en fin de série.",
+    cout: "Modéré. La séance s'allonge un peu.",
+    notation: "2 + 2 + 2 répétitions, 15 à 20 secondes entre les blocs",
+  },
+  pyramide: {
+    nom: "Pyramide montante", court: "Pyramide", couleur: "craie", niveauMin: 1, preuve: "probable",
+    quoi: "La charge monte et les répétitions baissent d'une série à l'autre.",
+    pourquoi: "Les premières séries préparent les plus lourdes. À travail égal, le résultat est le même qu'avec une charge fixe.",
+    quand: "Sur un mouvement principal ou secondaire, si tu préfères monter progressivement.",
+    cout: "Comparable à des séries classiques.",
+    notation: "12, 10 puis 8 répétitions en montant la charge",
+  },
+  partiellesFin: {
+    nom: "Partielles après l'échec", court: "Partielles", couleur: "jaune", niveauMin: 2, preuve: "debat",
+    quoi: "Quand tu ne montes plus complètement, tu continues quelques demi-répétitions dans la partie basse.",
+    pourquoi: "La partie basse, muscle étiré, reste possible quand le haut ne l'est plus. Un essai trouve un petit gain sur les mollets.",
+    quand: "Sur les mollets, à la dernière série.",
+    cout: "Élevé localement. Courbatures probables les premières fois.",
+    notation: "Série jusqu'à l'échec, puis des demi-répétitions en bas",
+  },
+  etirementSeries: {
+    nom: "Étirement entre les séries", court: "Étirement", couleur: "vert", niveauMin: 1, preuve: "debat",
+    quoi: "Tu gardes la charge en position basse 20 secondes après la série, puis tu te reposes.",
+    pourquoi: "Le muscle reste sous tension pendant le repos. L'effet mesuré sur les mollets est très petit.",
+    quand: "Sur les mollets, si tu veux occuper le temps de repos.",
+    cout: "Faible. Arrête si le tendon tire.",
+    notation: "Série, 20 secondes en bas sous charge, puis repos",
   },
 };
 
 /* Tempo — la notation est excentrique / pause basse / concentrique, en secondes */
 const TEMPOS = {
   force: { code: "2-1-X", texte: "Descente contrôlée en 2 secondes, arrêt d'une seconde, remontée la plus explosive possible.", pourquoi: "L'intention d'accélérer, même si la barre monte lentement, est ce qui recrute les fibres rapides. La pause supprime le rebond et force un démarrage en force pure." },
-  hypertrophie: { code: "3-0-1", texte: "Descente en 3 secondes, pas d'arrêt, remontée en 1 seconde.", pourquoi: "L'allongement sous tension est le stimulus le plus rentable en hypertrophie. Trois secondes de descente doublent le temps sous tension par rapport à une série lâchée." },
+  hypertrophie: { code: "3-0-1", texte: "Descente en 3 secondes, pas d'arrêt, remontée en 1 seconde.", pourquoi: "Trois secondes de descente gardent la charge sous contrôle et l'amplitude entière. Pour le muscle, toute durée entre 2 et 8 secondes par répétition semble convenir." },
   isolation: { code: "2-1-1", texte: "Descente en 2 secondes, contraction tenue une seconde en fin de course, remontée normale.", pourquoi: "Sur une isolation, la position raccourcie est celle où le muscle est le plus difficile à charger : la tenir une seconde compense." },
   excentrique: { code: "4-0-1", texte: "Descente en 4 secondes, remontée normale.", pourquoi: "Régime le plus efficace pour préparer les descentes en montagne et pour renforcer un tendon." },
   cardio: { code: "—", texte: "Rythme régulier, respiration contrôlée.", pourquoi: "" },
 };
 
-function techniquesPour(role, objectif, niveau, exercice) {
+/* Manières de s'entraîner : ce que chacune change vraiment face à des séries
+   classiques. technique : clé de TECHNIQUES quand elle peut entrer dans le programme. */
+const BUTS_MANIERE = [{ v: "temps", l: "Gagner du temps" }, { v: "force", l: "Force" }, { v: "muscle", l: "Muscle" }, { v: "semaine", l: "Ma semaine" }];
+const MANIERES = [
+  { id: "superset", but: "temps", nom: "Supersets antagonistes", technique: "superset", faits: ["antagonistes"],
+    bref: "Séance environ un tiers plus courte, mêmes gains.",
+    comment: "Enchaîne une poussée puis un tirage, ou un biceps puis un triceps. Repose-toi après les deux.",
+    pour: "Tu manques de temps, à tout niveau.", eviter: "Deux exercices pour le même muscle : la charge totale baisse." },
+  { id: "dropset", but: "temps", nom: "Séries dégressives", technique: "dropset", faits: ["dropset"],
+    bref: "Même muscle en deux à trois fois moins de temps, mais c'est plus dur.",
+    comment: "À la dernière série, va près de l'échec, retire 20 à 25 % de la charge, repars sans repos. Deux ou trois paliers.",
+    pour: "Isolations et machines, en fin de séance.", eviter: "Squat, soulevé de terre et développé lourd." },
+  { id: "restpause", but: "temps", nom: "Rest-pause", technique: "restpause", faits: ["restpause"],
+    bref: "35 minutes au lieu de 57 dans un essai, force égale.",
+    comment: "Finis ta série, repose 10 à 30 secondes, repars avec la même charge. Une à deux reprises.",
+    pour: "Machines et haltères, quand tu veux garder la même charge.", eviter: "Les jours de fatigue, et les mouvements où l'échec est risqué." },
+  { id: "myoreps", but: "temps", nom: "Myo-reps", technique: "myoreps", faits: ["myoreps"],
+    bref: "Séance plus courte. Preuves encore très minces.",
+    comment: "Une série longue près de l'échec, puis des mini-séries de 3 à 5 répétitions séparées de quelques respirations.",
+    pour: "Tu sais juger tes répétitions en réserve.", eviter: "Si tu débutes : l'estimation de l'effort est trop floue." },
+  { id: "minimale", but: "temps", nom: "Dose minimale", faits: ["doseminimale", "entretien"],
+    bref: "Quatre séries par muscle et par semaine font déjà progresser.",
+    comment: "Une poussée, un tirage, un exercice de jambes. Deux séances par semaine, deux séries dures de chaque.",
+    pour: "Examens, travail, déplacements.", eviter: "Si tu vises le maximum de muscle : plus de séries rapporte davantage." },
+  { id: "lourd", but: "force", nom: "Lourd et souvent", faits: ["charge", "forcefrequence", "ordre"],
+    bref: "La base la mieux établie pour soulever plus.",
+    comment: "Mets ton mouvement prioritaire en premier, avec des charges lourdes, et fais-le revenir au moins deux fois par semaine.",
+    pour: "Progresser au développé couché, au squat ou au soulevé.", eviter: "Empiler tous les gros mouvements le même jour." },
+  { id: "reserve", but: "force", nom: "Séries courtes sans s'épuiser", faits: ["fatigueserie", "echec"],
+    bref: "Même force, moins de fatigue dans la série.",
+    comment: "Arrête la série quand la barre ralentit nettement, avec deux ou trois répétitions encore possibles.",
+    pour: "Les mouvements principaux.", eviter: "En isolation, où aller plus près de l'échec aide le muscle." },
+  { id: "clusters", but: "force", nom: "Clusters", technique: "clusters", faits: ["clusters"],
+    bref: "Des répétitions plus propres, sans plus de force au total.",
+    comment: "Découpe une série de 6 en trois blocs de 2, avec 15 à 20 secondes entre les blocs.",
+    pour: "Ta technique se dégrade en fin de série lourde.", eviter: "Si ta séance est déjà longue." },
+  { id: "ondulation", but: "force", nom: "Ondulation", faits: ["periodisation"],
+    bref: "Varier lourd, moyen et léger aide un peu la force.",
+    comment: "Le même mouvement change de format selon le jour de la semaine. Les structures marquées « ondulatoire » le font pour toi.",
+    pour: "Tu t'entraînes depuis plus d'un an.", eviter: "Si tu progresses encore à chaque séance : rien à compliquer." },
+  { id: "doubleprog", but: "muscle", nom: "Ajouter des répétitions avant la charge", faits: ["progressionreps"],
+    bref: "Aussi efficace que d'ajouter du poids.",
+    comment: "Garde la charge, ajoute une répétition par séance. En haut de la fourchette partout, augmente et repars du bas.",
+    pour: "Haltères et isolations, où le saut de charge est trop grand.", eviter: "Pour préparer un maximum : là, il faut s'habituer au lourd." },
+  { id: "longues", but: "muscle", nom: "Séries longues et légères", technique: "serieLongue", faits: ["charge"],
+    bref: "Même muscle que le lourd, si tu vas près de l'échec.",
+    comment: "Vingt à trente répétitions, en t'arrêtant quand tu ne peux presque plus en faire une propre.",
+    pour: "Ménager une articulation, ou peu de matériel.", eviter: "Pour la force maximale : il faut du lourd." },
+  { id: "lente", but: "muscle", nom: "Descente ralentie", technique: "excentriqueAccentue", faits: ["tempo", "surchargeexcentrique"],
+    bref: "Un bon outil de contrôle, pas un accélérateur prouvé.",
+    comment: "Descends en 3 ou 4 secondes, remonte normalement. Baisse la charge si nécessaire.",
+    pour: "Apprendre un geste, ou tirer plus d'une charge légère.", eviter: "Dépasser 8 secondes par répétition : rien ne montre que c'est mieux." },
+  { id: "pyramide", but: "muscle", nom: "Pyramide montante", technique: "pyramide", faits: ["pyramide"],
+    bref: "Même résultat que des séries à charge fixe.",
+    comment: "Augmente la charge et retire des répétitions à chaque série, par exemple 12, 10, 8.",
+    pour: "Tu aimes monter en charge progressivement.", eviter: "Rien de particulier : c'est une préférence." },
+  { id: "partielles", but: "muscle", nom: "Partielles après l'échec", technique: "partiellesFin", faits: ["partiellesfin", "partielles"],
+    bref: "Un petit plus observé sur les mollets, seulement là.",
+    comment: "Quand tu ne montes plus complètement, continue quelques demi-répétitions dans la partie basse, muscle étiré.",
+    pour: "Des mollets qui ne bougent pas.", eviter: "Le tendon d'Achille sensible." },
+  { id: "etirement", but: "muscle", nom: "Étirement entre les séries", technique: "etirementSeries", faits: ["etirementseries"],
+    bref: "Effet minuscule, mesuré sur les mollets.",
+    comment: "Garde la charge en bas 20 secondes après la série, puis repose-toi normalement.",
+    pour: "Occuper le repos sans allonger la séance.", eviter: "Une douleur au tendon ou à l'articulation." },
+  { id: "brassards", but: "muscle", nom: "Brassards de pression", faits: ["bfr"],
+    bref: "Efficace avec du léger, mais pas à faire seul.",
+    comment: "Un brassard à pression réglée freine la circulation pendant des séries légères. L'application ne te donne pas de protocole.",
+    pour: "Une reprise encadrée par un kinésithérapeute.", eviter: "Tension élevée, varices, grossesse, antécédent de caillot. Jamais de sangle ou de garrot improvisé." },
+  { id: "cardio", but: "semaine", nom: "Muscu et cardio ensemble", faits: ["cardiomuscu"],
+    bref: "Le cardio n'enlève ni muscle ni force maximale.",
+    comment: "Place-les sur deux jours, ou laisse trois heures entre les deux. Sinon, commence par ta priorité.",
+    pour: "Rando, cœur, perte de gras.", eviter: "Un cardio dur collé à une séance de sauts ou de vitesse." },
+  { id: "horaire", but: "semaine", nom: "Matin ou soir", faits: ["horaire", "cafeinesommeil"],
+    bref: "Aucune heure n'est meilleure.",
+    comment: "Prends l'heure que tu tiendras toutes les semaines. Le soir, évite les grosses doses de caféine.",
+    pour: "Tout le monde.", eviter: "Sacrifier ton sommeil pour une séance à l'aube." },
+  { id: "coupure", but: "semaine", nom: "Reprendre après une coupure", faits: ["coupure", "entretien"],
+    bref: "Environ cinq semaines pour revenir après dix semaines d'arrêt.",
+    comment: "Repars plus léger, avec moins de séries, et remonte sur quelques semaines.",
+    pour: "Vacances, examens, blessure guérie.", eviter: "Reprendre directement tes anciennes charges." },
+  { id: "echauffement", but: "semaine", nom: "Échauffement court", faits: ["echauffement", "etirementavant"],
+    bref: "Quelques séries de montée suffisent.",
+    comment: "Fais la montée en charge sur ton premier gros mouvement. Sur les suivants, une série d'approche ou aucune.",
+    pour: "Gagner 2 à 5 minutes par exercice.", eviter: "Sauter la montée avant une charge très lourde." },
+];
+
+/* Où une technique choisie dans Méthodes a sa place. Le niveau reste vérifié à part. */
+const PLACE_TECHNIQUE = {
+  superset: (role) => role === "secondaire" || role === "accessoire",
+  dropset: (role, e) => role === "accessoire" && (e.type === "iso" || ["machine", "poulie", "halteres"].includes(e.materiel)),
+  restpause: (role, e) => PLACE_TECHNIQUE.dropset(role, e),
+  myoreps: (role, e) => PLACE_TECHNIQUE.dropset(role, e),
+  serieLongue: (role, e) => role === "accessoire" && e.type === "iso",
+  excentriqueAccentue: (role) => role === "secondaire" || role === "accessoire",
+  clusters: (role, e) => role === "principal" && MATERIEL_CHARGEABLE.includes(e.materiel),
+  pyramide: (role, e) => (role === "principal" || role === "secondaire") && MATERIEL_CHARGEABLE.includes(e.materiel),
+  partiellesFin: (role, e) => e.groupe === "Mollets",
+  etirementSeries: (role, e) => e.groupe === "Mollets",
+};
+const rangNiveau = (niveau) => ({ debutant: 1, intermediaire: 2, avance: 3 }[niveau] || 2);
+const techniquePossible = (cle, role, niveau, ex) => !!(cle && ex && TECHNIQUES[cle] && PLACE_TECHNIQUE[cle] && !SANS_CHARGE.includes(ex.pattern)
+  && rangNiveau(niveau) >= TECHNIQUES[cle].niveauMin && PLACE_TECHNIQUE[cle](role, ex));
+
+/* Change seulement les techniques proposées : exercices, séries et charges restent. */
+function poserTechnique(prog, profil) {
+  if (!prog) return prog;
+  const calme = prog.adaptation || prog.deload || prog.semaine === 1;
+  return { ...prog, seances: prog.seances.map((s) => ({ ...s, exos: s.exos.map((e) => ({ ...e,
+    techniques: calme ? [] : techniquesPour(e.role, profil.objectif, profil.niveau, exById(e.exId), profil.techniquePreferee) })) })) };
+}
+
+function techniquesPour(role, objectif, niveau, exercice, preferee = null) {
   const rang = { debutant: 1, intermediaire: 2, avance: 3 }[niveau] || 2;
-  const sortie = [];
+  const sortie = techniquePossible(preferee, role, niveau, exercice) ? [preferee] : [];
   const guide = exercice && ["machine", "poulie", "halteres"].includes(exercice.materiel);
   const iso = exercice && exercice.type === "iso";
   if (role === "principal") {
@@ -2106,7 +2249,7 @@ const ZONES_CARDIO = [
 ];
 
 const REGLES_CARDIO = [
-  { r: "Place le cardio intense à distance des séances de jambes", d: "Idéalement six heures d'écart, ou un jour séparé. C'est l'effet d'interférence : un cardio intense juste avant ou après réduit la qualité de la séance de force." },
+  { r: "Place le cardio intense à distance des séances de jambes", d: "Au moins trois heures d'écart, ou un jour séparé. Le muscle et la force maximale n'en souffrent pas, mais la force explosive baisse un peu quand les deux se suivent." },
   { r: "Le cardio à jeun n'a pas d'avantage démontré", d: "La perte de gras sur 24 heures est identique à jeun ou non, à déficit égal. Si tu le supportes bien, fais-le ; sinon, ne t'impose rien." },
   { r: "N'augmente pas le cardio pour compenser un écart alimentaire", d: "C'est le mécanisme le plus fréquent de dérive vers la compensation. La correction se fait sur la moyenne de la semaine, calmement." },
   { r: "En sèche, le cardio complète le déficit, il ne le crée pas", d: "Si tu as besoin de plus d'une heure de cardio par jour pour tenir ton déficit, c'est l'apport calorique qui est mal réglé." },
@@ -2124,13 +2267,13 @@ const COMPLEMENTS = [
   { nom: "Caféine", preuve: "solide", couleur: "vert", dose: "3 à 6 mg par kg, 45 à 60 minutes avant",
     quoi: "Améliore réellement la performance en force et en endurance, et réduit la perception de l'effort.",
     verdict: "Utile, avec des limites nettes.",
-    reserve: "Demi-vie d'environ cinq heures : une prise après 16 h dégrade la profondeur du sommeil, ce qui coûte plus que le gain de séance. La tolérance s'installe en quelques semaines.", inter: "Trouble du rythme cardiaque, anxiété, grossesse ou stimulants : évite ou demande un avis. Compte aussi le café et les boissons énergisantes." },
+    reserve: "Un café, environ 100 mg, passe en général jusqu'à 4 heures avant le coucher. Une grosse dose de 400 mg hache la nuit même 8 heures avant, sans que tu le sentes toujours. La tolérance s'installe en quelques semaines.", inter: "Trouble du rythme cardiaque, anxiété, grossesse ou stimulants : évite ou demande un avis. Compte aussi le café et les boissons énergisantes." },
   { nom: "Oméga-3 EPA et DHA", preuve: "probable", couleur: "jaune", dose: "1 à 2 g d'EPA et DHA combinés",
     quoi: "Bénéfices établis sur l'inflammation et la santé cardiovasculaire, probables sur la récupération.",
     verdict: "Utile, surtout si tu manges peu de poisson gras.",
     reserve: "Au-delà de 3 g par jour, l'intérêt supplémentaire n'est pas démontré et le risque de saignement augmente.", inter: "Anticoagulants ou opération prévue : avis médical d'abord." },
   { nom: "Vitamine D", preuve: "probable", couleur: "jaune", dose: "Selon dosage sanguin, souvent 1000 à 2000 UI en hiver",
-    quoi: "Le déficit est très fréquent en France d'octobre à avril. Corriger un déficit réel améliore la fonction musculaire et osseuse.",
+    quoi: "Le déficit est très fréquent en France d'octobre à avril. La corriger protège les os. Chez les sportifs, elle n'a pas augmenté la force de façon établie.",
     verdict: "Utile en cas de déficit avéré, inutile sinon.",
     reserve: "Liposoluble donc cumulative : un surdosage prolongé est toxique. Fais doser avant." },
   { nom: "Bêta-alanine", preuve: "probable", couleur: "jaune", dose: "4 à 6 g par jour, en prises de 2 g ou moins",
@@ -2145,6 +2288,14 @@ const COMPLEMENTS = [
     quoi: "Sodium surtout, perdu dans la sueur.",
     verdict: "Utiles sur les efforts longs ou par forte chaleur. Inutiles pour une séance de musculation ordinaire avec des repas normaux.",
     reserve: "Boire de très grandes quantités d'eau pure pendant un effort long est dangereux.", inter: "Hypertension, maladie du cœur ou des reins : avis médical avant tout apport de sel ou de potassium." },
+  { nom: "Collagène", preuve: "debat", couleur: "jaune", dose: "15 g par jour, au moins 8 semaines, dans les études",
+    quoi: "Une protéine incomplète, vendue pour les tendons et les articulations.",
+    verdict: "Facultatif. De petits effets sur la masse maigre et la force, avec des preuves encore fragiles.",
+    reserve: "Le tendon grossit peut-être, sans devenir plus résistant. Le collagène ne remplace pas une protéine complète." },
+  { nom: "Ashwagandha", preuve: "debat", couleur: "rouge", dose: "—",
+    quoi: "Plante vendue contre le stress et pour la force.",
+    verdict: "Non conseillée. Les plantes testées montrent un petit gain de force, mais deux essais seulement portent sur celle-ci et sa sécurité est mal suivie.",
+    reserve: "L'Anses la déconseille aux moins de 18 ans, aux femmes enceintes ou allaitantes.", inter: "Trouble de la thyroïde ou hormonal, maladie du foie ou du cœur, calmants ou somnifères : l'Anses la déconseille." },
   { nom: "Vitamines et minéraux", preuve: "debat", couleur: "rouge", dose: "—",
     quoi: "Multivitamines, magnésium, zinc, fer pris sans bilan.",
     verdict: "Une alimentation variée suffit le plus souvent. Utile seulement pour corriger un manque avéré, ou en régime végétalien pour la vitamine B12.",
@@ -2176,6 +2327,11 @@ const IDEES_RECUES = [
   { faux: "Transpirer beaucoup signifie brûler plus", vrai: "La transpiration régule la température, elle ne mesure pas la dépense. Le poids perdu à la sortie d'un sauna est de l'eau." },
   { faux: "Les protéines abîment les reins", vrai: "Aucune atteinte démontrée chez le sujet aux reins sains, jusqu'à des apports élevés. En cas d'insuffisance rénale connue, c'est différent et cela relève du médecin." },
   { faux: "Il faut aller à l'échec à chaque série", vrai: "S'entraîner proche de l'échec produit un stimulus quasi identique pour une fatigue nettement moindre. Réserve l'échec aux séries d'isolation en fin de séance." },
+  { faux: "Le corps n'absorbe que 30 g de protéines par repas", vrai: "Une prise de 100 g a soutenu la fabrication de muscle plus longtemps qu'une prise de 25 g. Répartir reste pratique, mais un gros repas n'est pas perdu." },
+  { faux: "Le cardio fait fondre le muscle", vrai: "Ajouter de l'endurance à la musculation ne réduit ni la taille du muscle ni la force maximale dans les études regroupées. Seule la force explosive baisse un peu." },
+  { faux: "Un bain froid après la séance aide à progresser", vrai: "Il peut soulager, mais pris après chaque séance de musculation il freine probablement la prise de muscle." },
+  { faux: "La musculation rend raide", vrai: "Elle améliore la souplesse, à peu près autant que les étirements." },
+  { faux: "Une femme doit s'entraîner autrement qu'un homme", vrai: "En proportion, les gains de muscle sont les mêmes. Caler ses séances sur le cycle n'a rien apporté dans l'essai disponible." },
 ];
 
 /* Équivalences alimentaires : remplacer un aliment par un autre à apport comparable */
@@ -2882,6 +3038,61 @@ const PUBLICATIONS = {
   trexler: { ref: "Trexler et al., 2015, J Int Soc Sports Nutr", type: "Prise de position de l'ISSN", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC4501114/" },
   varvik: { ref: "Vårvik et al., 2021, Int J Sport Nutr Exerc Metab", type: "Méta-analyse, 8 études, 137 participants (résumé lu)", url: "https://pubmed.ncbi.nlm.nih.gov/34010809/" },
   helms: { ref: "Helms et al., 2023, Sports Med Open", type: "Essai, 17 pratiquants entraînés, 8 semaines", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC10620361/" },
+  cowley: { ref: "Cowley et al., 2026, Sports Medicine", type: "Méta-analyse en réseau, 62 études sur les méthodes avancées", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC13457283/" },
+  havers: { ref: "Havers et al., 2026, Sports Med Open", type: "Méta-analyse, 12 études, 274 participants", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC13043944/" },
+  tsartsapakis: { ref: "Tsartsapakis et al., 2026, J Funct Morphol Kinesiol", type: "Méta-analyse, 20 études sur des pratiquants loisir", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC12922048/" },
+  iversen: { ref: "Iversen et al., 2021, Sports Medicine", type: "Revue narrative sur les séances courtes", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC8449772/" },
+  vargas: { ref: "Vargas-Molina et al., 2026, Scand J Med Sci Sports", type: "Essai randomisé, 23 pratiquants entraînés, 9 semaines", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC13292392/" },
+  schwarz: { ref: "Schwarz, 2024, thèse, Liberty University", type: "Essai, 8 hommes entraînés, 8 semaines (résumé lu)", url: "https://digitalcommons.liberty.edu/doctoral/6303" },
+  cui: { ref: "Cui et al., 2025, Front Physiol", type: "Méta-analyse, 21 articles, 583 participants", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11996837/" },
+  jukic: { ref: "Jukic et al., 2022, Sports Medicine", type: "Méta-analyse, 37 études, 735 participants", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC9807551/" },
+  plotkin22: { ref: "Plotkin et al., 2022, PeerJ", type: "Essai randomisé, 38 pratiquants entraînés, 8 semaines", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC9528903/" },
+  angleri: { ref: "Angleri et al., 2017, Eur J Appl Physiol", type: "Essai intra-individuel, 32 hommes entraînés, 12 semaines (résumé lu)", url: "https://pubmed.ncbi.nlm.nih.gov/28130627/" },
+  korakakis: { ref: "Korakakis et al., 2023, J Funct Morphol Kinesiol", type: "Revue narrative sur la technique", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC10801605/" },
+  kojic: { ref: "Kojic et al., 2025, Front Physiol", type: "Essai, 18 débutants, 7 semaines", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11754408/" },
+  azevedo: { ref: "Azevedo et al., 2021, Biol Sport", type: "Essai intra-individuel, 10 débutants, 8 semaines", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC8919893/" },
+  zhangael: { ref: "Zhang et al., 2026, Sports Medicine", type: "Méta-analyse, 49 études, 773 participants", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC13388742/" },
+  larsen25: { ref: "Larsen et al., 2025, Front Psychol", type: "Essai intra-individuel, 23 débutants, 10 semaines", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11847862/" },
+  vanevery: { ref: "Van Every et al., 2022, PLoS ONE", type: "Essai intra-individuel, 21 débutants, 8 semaines", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC9436038/" },
+  geng: { ref: "Geng et al., 2024, Sports Med Open", type: "Méta-analyse, 51 études sur la force, 28 sur le muscle", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11109065/" },
+  gaviglio: { ref: "Gaviglio et al., 2026, J Funct Morphol Kinesiol", type: "Revue narrative sur la sécurité", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC13214901/" },
+  enes: { ref: "Enes et al., 2025, Sports Med Health Sci", type: "Essai croisé, 29 pratiquants entraînés", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC13818914" },
+  nuzzomin: { ref: "Nuzzo et al., 2024, Sports Medicine, dose minimale", type: "Vue d'ensemble non systématique", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11127831/" },
+  halonen: { ref: "Halonen et al., 2024, Scand J Med Sci Sports", type: "Essai randomisé, 55 débutants (résumé et communiqué de l'université lus)", url: "https://www.jyu.fi/en/news/breaks-in-resistance-training-do-not-impair-long-term-development-in-strength-and-muscle-size" },
+  schumann: { ref: "Schumann et al., 2022, Sports Medicine", type: "Méta-analyse, 43 études, 1 090 participants", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC8891239/" },
+  bruggisser: { ref: "Bruggisser et al., 2023, Sports Med Open", type: "Revue systématique, 22 études, 713 participants", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC10198889/" },
+  grgicfocus: { ref: "Grgic et al., 2021, Sports", type: "Méta-analyse, 10 études", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC8622562/" },
+  liao: { ref: "Liao et al., 2022, Biol Sport", type: "Méta-analyse, 14 études, 392 participants", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC9331349/" },
+  kinoshita: { ref: "Kinoshita et al., 2026, Med Sci Sports Exerc", type: "Essai intra-individuel, 17 débutants, 12 semaines, IRM", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC13215645/" },
+  noteboom: { ref: "Noteboom et al., 2024, Front Physiol", type: "Modèle biomécanique, 10 pratiquants, barre de 16 kg", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11224528/" },
+  favro: { ref: "Favro et al., 2025, J Strength Cond Res", type: "Méta-analyse, 36 études, 1 469 participants", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11841725/" },
+  afonso: { ref: "Afonso et al., 2021, Healthcare", type: "Méta-analyse, 11 essais, 452 participants", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC8067745/" },
+  longo: { ref: "Longo et al., 2025, Sports Med Open", type: "Revue narrative sur les étirements", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC12595194/" },
+  pancar: { ref: "Pancar et al., 2026, Sci Rep", type: "Essai intra-individuel, 19 débutants, 8 semaines", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC13031491/" },
+  trommelen: { ref: "Trommelen et al., 2023, Cell Rep Med", type: "Essai, 36 jeunes hommes, une prise suivie 12 heures", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC10772463/" },
+  henselmans: { ref: "Henselmans et al., 2026, Sports Medicine", type: "Méta-analyse, 11 essais randomisés", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC13018098/" },
+  king: { ref: "King et al., 2022, Sports Medicine", type: "Méta-analyse, 21 études, 226 participants", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC9584980/" },
+  zhangjeune: { ref: "Zhang et al., 2026, Front Nutr", type: "Méta-analyse exploratoire, 11 études, 303 participants", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC13341873/" },
+  reid: { ref: "Reid-McCann et al., 2025, Nutrition Reviews", type: "Méta-analyse, 43 essais randomisés, dont 30 sur la masse musculaire", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC12166177/" },
+  siedler: { ref: "Siedler et al., 2023, J Hum Kinet", type: "Essai randomisé, 38 femmes entraînées, 6 semaines de déficit", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC10170537/" },
+  aragon: { ref: "Aragon et al., 2026, J Int Soc Sports Nutr", type: "Prise de position de l'ISSN sur la perte de poids", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC13665703/" },
+  murphy: { ref: "Murphy et Koehler, 2022, Scand J Med Sci Sports", type: "Méta-analyse et méta-régression (résumé lu)", url: "https://portal.fis.tum.de/en/publications/energy-deficiency-impairs-resistance-training-gains-in-lean-mass-/" },
+  roth: { ref: "Roth et al., 2022, Eur J Appl Physiol", type: "Revue, 15 études, 129 participants", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC9012799/" },
+  lakicevic: { ref: "Lakićević, 2019, J Funct Morphol Kinesiol", type: "Revue systématique, 12 études, 127 participants", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC7739274/" },
+  sist: { ref: "Sist et al., 2023, Front Nutr", type: "Méta-analyse, 11 essais, 436 sportifs", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC10570740/" },
+  konig: { ref: "König et al., 2024, Sports Medicine", type: "Méta-analyse, 19 essais, 768 adultes", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11561013/" },
+  gu: { ref: "Gu et al., 2026, Front Nutr", type: "Méta-analyse, 16 essais, 564 hommes", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC13841796/" },
+  anses24: { ref: "Anses, 2024, avis sur l'ashwagandha", type: "Avis de l'agence sanitaire française (compte rendu de presse lu)", url: "https://www.nutraingredients.com/Article/2024/06/17/French-agency-warns-ashwagandha-unsafe-in-specific-populations" },
+  pinero: { ref: "Piñero et al., 2024, Eur J Sport Sci", type: "Méta-analyse bayésienne, 8 études", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11235606/" },
+  ahokas: { ref: "Ahokas et al., 2025, Front Sports Act Living", type: "Essai, 36 sportives, 6 semaines, financé en partie par un fabricant de saunas", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11913669/" },
+  gardiner: { ref: "Gardiner et al., 2024, Sleep", type: "Essai croisé en double aveugle, 23 hommes", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11985402/" },
+  boukhris: { ref: "Boukhris et al., 2023, Sports Medicine", type: "Méta-analyse, 18 études, 269 participants", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC10933197/" },
+  robbins: { ref: "Robbins et al., 2024, Sensors", type: "Validation, 35 adultes, une nuit, financée par Oura", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11511193/" },
+  leemontre: { ref: "Lee et al., 2026, Sensors", type: "Validation de quatre montres, 62 hommes", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC13120158/" },
+  tung: { ref: "Tung et al., 2024, BMJ Open Sport Exerc Med", type: "Revue systématique, 3 062 haltérophiles et powerlifters", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11624822/" },
+  refalo25: { ref: "Refalo et al., 2025, PeerJ", type: "Méta-analyse bayésienne, 29 études", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11869894/" },
+  dsouza: { ref: "D'Souza et al., 2026, Med Sci Sports Exerc", type: "Essai intra-individuel, 24 femmes, trois cycles", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC13561106/" },
+  conti: { ref: "Conti et al., 2026, Front Sports Act Living", type: "Suivi de 389 481 utilisateurs d'une application, un auteur en est salarié", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC13500638/" },
 };
 
 /* regle.statut : « appliquee » si le moteur s'en sert déjà, « prudence » si elle
@@ -3142,11 +3353,256 @@ const FAITS = [
     fait: "Une prise de 6 à 8 g avant la séance a donné environ 6 % de répétitions en plus.",
     limites: "Effet petit et très variable, 137 participants au total. Aucun gain de muscle démontré par cette analyse.",
     regle: { statut: "prudence", texte: "Présentée comme facultative dans la fiche Compléments." }, src: ["varvik"] },
+  { id: "methodesavancees", agent: "02", preuve: "probable", mots: "methode avancee technique intensification manieres",
+    t: "Aucune technique avancée ne fait clairement mieux que des séries classiques",
+    fait: "Deux grandes synthèses de 2026 arrivent au même point pour le muscle : à effort et travail comparables, l'écart avec des séries classiques est proche de zéro. Pour la force, l'une trouve un petit avantage, l'autre rien de net.",
+    limites: "Beaucoup de participants avaient peu d'expérience, et chaque méthode repose sur quelques essais de 5 à 12 semaines.",
+    regle: { statut: "appliquee", texte: "Les techniques sont proposées en option, pour gagner du temps ou varier. Aucune n'est présentée comme supérieure." }, src: ["cowley", "tsartsapakis"] },
+  { id: "dropset", agent: "02", preuve: "probable", mots: "dropset drop degressive degressif baisser",
+    t: "Les séries dégressives donnent autant de muscle en moins de temps",
+    fait: "L'écart avec des séries classiques est nul pour le muscle comme pour la force. Le travail tient souvent dans la moitié ou le tiers du temps. En échange, l'effort ressenti est nettement plus élevé.",
+    limites: "Études de 6 à 12 semaines, une vingtaine de personnes chacune. L'effet sur la récupération a été peu étudié.",
+    regle: { statut: "appliquee", texte: "Proposées sur la dernière série d'une isolation ou d'une machine, jamais sur un mouvement principal." }, src: ["havers"] },
+  { id: "restpause", agent: "02", preuve: "probable", mots: "rest restpause",
+    t: "Le rest-pause fait gagner du temps, pas forcément plus de muscle",
+    fait: "Dans un essai sur 18 hommes entraînés, la séance durait 35 minutes au lieu de 57 pour des gains de force semblables. La cuisse avait plus grossi, mais le groupe classique s'arrêtait plus loin de l'échec. Contre les dégressives, un essai de 9 semaines ne trouve pas d'écart établi.",
+    limites: "Très petits groupes. Le premier essai a été lu à travers la revue qui le cite.",
+    regle: { statut: "appliquee", texte: "Proposé en fin de séance sur les exercices guidés, à partir du niveau confirmé." }, src: ["iversen", "vargas"] },
+  { id: "myoreps", agent: "02", preuve: "debat", mots: "myo reps myoreps mini",
+    t: "Les myo-reps font gagner du temps, mais les preuves sont minces",
+    fait: "Un essai de 8 semaines rapporte des gains de force et de muscle comparables aux séries classiques, avec des séances plus courtes.",
+    limites: "Huit participants seulement, et c'est un travail de thèse dont seul le résumé a été lu.",
+    regle: { statut: "appliquee", texte: "Réservées au niveau expert, avec un niveau de preuve abaissé à « débattu »." }, src: ["schwarz"] },
+  { id: "clusters", agent: "09", preuve: "debat", mots: "cluster clusters fractionner",
+    t: "Couper une série lourde en petits blocs ne donne pas plus de force au total",
+    fait: "Sur l'ensemble des essais, les clusters et les séries classiques se valent pour la force maximale. Un petit avantage apparaît sur 4 à 8 semaines, puis s'inverse sur les programmes plus longs.",
+    limites: "Résultats très dispersés, et les auteurs signalent un biais de publication. Seulement cinq études dépassent 8 semaines.",
+    regle: { statut: "appliquee", texte: "Proposés si tu les choisis dans Méthodes, sur les mouvements principaux, sans promesse de gain supplémentaire." }, src: ["cui", "cowley"] },
+  { id: "fatigueserie", agent: "06", preuve: "probable", mots: "ralentir barre fatigue intraserie explosif",
+    t: "S'arrêter tôt suffit pour la force, aller plus loin aide le muscle",
+    fait: "Laisser la barre ralentir davantage dans la série augmente un peu le gain de muscle. Pour la force, la différence n'est pas visible.",
+    limites: "Surtout des hommes et surtout du squat. Plusieurs études partagent les mêmes participants.",
+    regle: { statut: "appliquee", texte: "Les séries de force gardent de la réserve, les isolations vont plus près de l'échec." }, src: ["jukic"] },
+  { id: "progressionreps", agent: "09", preuve: "probable", mots: "surcharge progressive double progression repetition",
+    t: "Ajouter des répétitions fait progresser autant qu'ajouter du poids",
+    fait: "Pendant 8 semaines, un groupe ajoutait de la charge, l'autre des répétitions. Le muscle a grossi autant. Pour le squat, l'écart est de 2 kg, avec une marge qui permet un avantage dans les deux sens.",
+    limites: "Uniquement les jambes, 38 personnes, 8 semaines.",
+    regle: { statut: "appliquee", texte: "L'application propose une répétition de plus quand la charge ne peut pas encore monter." }, src: ["plotkin22"] },
+  { id: "pyramide", agent: "09", preuve: "probable", mots: "pyramide pyramidal montante croissante",
+    t: "Monter la charge à chaque série ne change pas le résultat",
+    fait: "À travail total égal, la pyramide montante, les dégressives et les séries à charge fixe ont donné les mêmes gains de force et de muscle en 12 semaines.",
+    limites: "Un seul essai, mené sur les jambes de 32 hommes entraînés.",
+    regle: { statut: "appliquee", texte: "Présentée comme une préférence. Les charges proposées par l'application restent fixes d'une série à l'autre." }, src: ["angleri"] },
+  { id: "tempo", agent: "04", preuve: "probable", mots: "tempo lent lente descente",
+    t: "Entre 2 et 8 secondes par répétition, le tempo change peu le muscle",
+    fait: "Descendre en 4 secondes au lieu d'une ou deux n'a pas augmenté l'ensemble du quadriceps davantage. Une portion a parfois grossi un peu plus, et pas la même dans les deux essais.",
+    limites: "Dix et dix-huit débutants. Un des deux essais trouve aussi un avantage de la descente lente sur la force.",
+    regle: { statut: "appliquee", texte: "Le tempo affiché sert à garder le contrôle. Il n'est plus présenté comme un moteur de croissance." }, src: ["korakakis", "kojic", "azevedo"] },
+  { id: "surchargeexcentrique", agent: "04", preuve: "probable", mots: "excentrique surcharge negative negatives",
+    t: "Charger davantage la descente n'a pas montré d'avantage durable",
+    fait: "Une charge plus lourde à la descente qu'à la montée donne la même force et la même taille de muscle que des séries normales.",
+    limites: "Trois comparaisons seulement sur la taille du muscle.",
+    regle: { statut: "prudence", texte: "L'application ne propose pas de négatives plus lourdes que ton maximum : il faut du matériel ou un partenaire, pour un gain non démontré." }, src: ["zhangael"] },
+  { id: "partiellesfin", agent: "02", preuve: "debat", mots: "partielle mollet mollets",
+    t: "Sur les mollets, quelques partielles après l'échec ont ajouté un peu de muscle",
+    fait: "La jambe qui continuait en demi-amplitude, muscle étiré, a pris 9,6 % d'épaisseur contre 6,7 % pour l'autre.",
+    limites: "Des débutants, un seul muscle, et beaucoup plus de travail pour la jambe gagnante. Rien ne dit que cela vaut pour un autre muscle.",
+    regle: { statut: "appliquee", texte: "Proposées seulement sur les mollets, si tu choisis cette méthode." }, src: ["larsen25"] },
+  { id: "etirementseries", agent: "02", preuve: "debat", mots: "etirement mollet stretch",
+    t: "Étirer le muscle entre les séries : un effet possible, très petit",
+    fait: "Tenir 20 secondes d'étirement chargé entre les séries de mollets a donné 0,7 mm de plus sur le soléaire et rien de clair sur les jumeaux.",
+    limites: "Vingt et un débutants. L'écart est du même ordre que l'erreur de mesure.",
+    regle: { statut: "appliquee", texte: "Proposé seulement sur les mollets, si tu choisis cette méthode." }, src: ["vanevery"] },
+  { id: "bfr", agent: "05", preuve: "probable", mots: "bfr garrot occlusion restriction sanguine brassard",
+    t: "L'entraînement avec brassards construit autant de muscle avec des charges légères",
+    fait: "Avec une charge légère et la circulation freinée, le muscle grossit autant qu'avec du lourd. La force progresse moins en moyenne.",
+    limites: "Très peu de données sur des pratiquants entraînés. Des accidents graves existent, rares : caillot, embolie, destruction musculaire.",
+    regle: { statut: "prudence", texte: "L'application ne le propose pas. Il faut un brassard à pression réglée et un avis médical, surtout en cas de tension élevée, de varices ou d'antécédent de caillot. Jamais de garrot improvisé." }, src: ["geng", "gaviglio"] },
+  { id: "echauffement", agent: "06", preuve: "debat", mots: "echauffement echauffer chauffe montee gamme",
+    t: "Sur des séries de 10, une ou deux séries d'échauffement ne changent pas la performance",
+    fait: "Au développé couché et à la presse, faire une, deux ou aucune série d'approche a donné le même nombre de répétitions à 10 reps maximum.",
+    limites: "L'étude n'a mesuré ni le risque de blessure ni les charges très lourdes.",
+    regle: { statut: "appliquee", texte: "L'application garde une montée en charge dès 40 kg, par prudence et pour la technique. Sur les exercices suivants, tu peux l'abréger." }, src: ["enes", "iversen"] },
+  { id: "doseminimale", agent: "09", preuve: "probable", mots: "minimum minimale courte occupe manque",
+    t: "Quatre séries par muscle et par semaine font déjà progresser",
+    fait: "Avec peu de temps, une revue conseille au moins 4 séries par muscle et par semaine sur trois mouvements : une poussée, un tirage, un exercice de jambes. Une seule séance par semaine améliore déjà la force par rapport à ne rien faire.",
+    limites: "Avis d'auteurs et petites études, souvent sur des débutants. C'est un minimum utile, pas un optimum.",
+    regle: { statut: "appliquee", texte: "Les structures à deux séances et la méthode minimale servent aux semaines chargées." }, src: ["iversen", "nuzzomin"] },
+  { id: "coupure", agent: "05", preuve: "probable", mots: "coupure vacances arret interruption reprendre",
+    t: "Une longue coupure se rattrape vite",
+    fait: "Après 10 semaines d'arrêt au milieu d'un programme, il a fallu environ 5 semaines pour retrouver le niveau d'avant. La force s'est mieux gardée que la taille du muscle.",
+    limites: "Des débutants. La coupure coûte quand même du temps : 30 semaines pour arriver où les autres étaient en 20.",
+    regle: { statut: "appliquee", texte: "Après une coupure de quatre semaines, l'analyse repart de tes séances récentes et ne compare pas à ton ancien niveau." }, src: ["halonen"] },
+  { id: "dechargedebutant", agent: "09", preuve: "probable", mots: "decharge deload legere",
+    t: "Alléger une semaine sur quatre n'a rien fait perdre à des débutants",
+    fait: "Avec 18 % de séries en moins grâce à deux semaines allégées, muscle et force ont progressé autant qu'en continu.",
+    limites: "Dix-neuf jeunes hommes, deux exercices, 8 semaines.",
+    regle: { statut: "appliquee", texte: "La décharge reste proposée pour la fatigue et les articulations, sans promesse de gain supplémentaire." }, src: ["pancar"] },
+  { id: "cardiomuscu", agent: "05", preuve: "solide", mots: "cardio course velo endurance interference courir musculation",
+    t: "Le cardio n'empêche ni le muscle ni la force maximale",
+    fait: "Ajouter de l'endurance à la musculation ne change ni la taille du muscle ni la force maximale. Seule la force explosive baisse un peu, surtout quand les deux se suivent à moins de 20 minutes.",
+    limites: "Études de qualité moyenne. L'intensité du cardio n'a pas pu être analysée.",
+    regle: { statut: "appliquee", texte: "L'application conseille d'espacer le cardio intense et les jambes, surtout pour l'explosivité. Trois heures suffisent dans ces données." }, src: ["schumann"] },
+  { id: "horaire", agent: "05", preuve: "probable", mots: "matin horaire heure soir",
+    t: "Matin ou soir, la force progresse autant",
+    fait: "Aucune heure ne s'est montrée meilleure. On est peut-être un peu plus performant à l'heure où l'on s'entraîne d'habitude.",
+    limites: "Surtout de jeunes hommes, et peu de mesures du muscle.",
+    regle: { statut: "appliquee", texte: "Ton horaire sert à placer les repas, jamais à juger ton programme." }, src: ["bruggisser"] },
+  { id: "attention", agent: "06", preuve: "probable", mots: "concentration sentir esprit connexion focus attention",
+    t: "Pour soulever lourd, pense à la barre plutôt qu'au muscle",
+    fait: "Se concentrer sur l'effet du geste, par exemple pousser le sol, augmente la force le jour même. Sur plusieurs semaines, l'avantage n'est net que pour le bas du corps.",
+    limites: "Trois études seulement dans la durée. La seule qui mesure le muscle penche pour l'attention portée au muscle.",
+    regle: { statut: "prudence", texte: "L'application ne prétend pas que sentir le muscle le fait grossir davantage." }, src: ["grgicfocus"] },
+  { id: "unilateral", agent: "04", preuve: "probable", mots: "unilateral bilateral unilaterale",
+    t: "Une jambe ou deux : on progresse dans ce qu'on répète",
+    fait: "Travailler à deux jambes améliore davantage la force à deux jambes. Travailler sur une jambe améliore davantage le saut sur une jambe.",
+    limites: "Bas du corps uniquement, sportifs de 16 à 26 ans. Le muscle n'était pas mesuré.",
+    regle: { statut: "appliquee", texte: "Les fiches signalent les exercices faits un côté à la fois. Aucune des deux familles n'est notée supérieure." }, src: ["liao"] },
+  { id: "droitfemoral", agent: "04", preuve: "probable", mots: "quadriceps presse squat leg extension droit femoral",
+    t: "La presse ne remplace pas la leg extension",
+    fait: "En 12 semaines, le droit fémoral a pris 13 % avec la leg extension et 1 % avec la presse. Les trois autres chefs ont grossi autant. La presse, elle, a développé aussi le grand fessier, de 15 %, et les adducteurs.",
+    limites: "Dix-sept débutants, une jambe contre l'autre.",
+    regle: { statut: "appliquee", texte: "Plusieurs structures ajoutent une leg extension au squat ou à la presse." }, src: ["kinoshita"] },
+  { id: "prisecouche", agent: "04", preuve: "mecanisme", mots: "couche large omoplate developpe coude",
+    t: "Au développé couché, prise moins large et omoplates serrées soulagent l'épaule",
+    fait: "Un modèle calcule moins de contraintes sur l'épaule avec une prise plus étroite qu'une fois et demie la largeur d'épaules, et avec les omoplates rapprochées.",
+    limites: "Dix personnes avec une barre de 16 kg. Ce sont des contraintes calculées, aucune blessure n'a été comptée.",
+    regle: { statut: "prudence", texte: "Conseil à essayer si l'épaule te gêne. L'application ne dit pas que cela évite une blessure." }, src: ["noteboom"] },
+  { id: "souplesse", agent: "03", preuve: "solide", mots: "souplesse souple mobilite amplitude etirement flexibilite",
+    t: "La musculation assouplit, à peu près autant que les étirements",
+    fait: "Trente-six études montrent un gain de souplesse net avec la musculation. Comparée directement aux étirements, elle fait jeu égal.",
+    limites: "Études hétérogènes, et beaucoup de participants sédentaires.",
+    regle: { statut: "appliquee", texte: "Les consignes demandent l'amplitude que tu contrôles. Les étirements restent facultatifs." }, src: ["favro", "afonso"] },
+  { id: "etirementavant", agent: "06", preuve: "probable", mots: "etirement etirer statique",
+    t: "Un étirement court avant la séance ne coûte pas de force",
+    fait: "Sous 60 secondes par étirement, la perte de force est négligeable. Elle apparaît au-delà.",
+    limites: "Revue narrative. La plupart des tests portent sur la force sans mouvement.",
+    regle: { statut: "prudence", texte: "L'application ne demande pas d'étirement long juste avant un mouvement lourd." }, src: ["longo"] },
+  { id: "proteinesrepas", agent: "23", preuve: "probable", mots: "proteine absorber digerer repas grammes assimiler",
+    t: "Un gros repas de protéines n'est pas gaspillé",
+    fait: "Après une séance, 100 g de protéines ont soutenu la fabrication de muscle plus fort et plus longtemps que 25 g, encore au bout de 12 heures.",
+    limites: "Une seule prise de protéines de lait, chez de jeunes hommes. Cela ne prouve pas qu'un seul repas par jour vaut trois repas.",
+    regle: { statut: "appliquee", texte: "Le total de la journée compte d'abord. La répartition entre les repas est une aide pratique." }, src: ["trommelen"] },
+  { id: "glucidesmuscle", agent: "23", preuve: "probable", mots: "glucide glucides low carb cetogene keto",
+    t: "Manger plus de glucides ne fait pas clairement plus de muscle",
+    fait: "À protéines suffisantes, l'écart entre beaucoup et peu de glucides est petit et non établi.",
+    limites: "Onze essais de 8 semaines environ, souvent face à des régimes cétogènes. Peu mesurent le muscle directement.",
+    regle: { statut: "appliquee", texte: "Les protéines sont fixées en premier, les glucides complètent selon tes calories." }, src: ["henselmans", "aragon"] },
+  { id: "glucidesseance", agent: "23", preuve: "probable", mots: "glucide jeun sucre",
+    t: "Des glucides avant la séance aident si elle dure ou si tu es à jeun",
+    fait: "Ils permettent de faire plus de travail quand la séance dépasse 45 minutes ou après au moins 8 heures sans manger. La force maximale ne bouge pas.",
+    limites: "Presque uniquement des hommes. La dose n'a pas montré d'effet.",
+    regle: { statut: "appliquee", texte: "Le repas d'avant-séance contient des glucides, sans quantité imposée pour une séance courte." }, src: ["king"] },
+  { id: "jeune", agent: "25", preuve: "probable", mots: "jeune intermittent fenetre sauter repas petit dejeuner",
+    t: "Le jeûne intermittent n'améliore ni n'abîme la force",
+    fait: "Combiné à la musculation, il donne la même force qu'une alimentation répartie sur la journée. Pour perdre du poids, il fait jeu égal avec un déficit classique.",
+    limites: "Onze études, le plus souvent de 4 à 8 semaines.",
+    regle: { statut: "prudence", texte: "Présenté comme une question d'organisation, jamais comme un accélérateur de perte de gras." }, src: ["zhangjeune", "aragon"] },
+  { id: "vegetal", agent: "23", preuve: "probable", mots: "vegetal vegetarien vegan soja vegetalien",
+    t: "Le soja fait aussi bien que le lait, d'autres protéines végétales un peu moins",
+    fait: "Pour la masse musculaire, le soja et les protéines de lait se valent. L'avantage animal, petit, apparaît face au riz, à l'avoine ou à la pomme de terre. Pour la force, pas de différence.",
+    limites: "Certains essais ne donnaient pas la même quantité de protéines aux deux groupes.",
+    regle: { statut: "prudence", texte: "Une alimentation végétale n'est pas présentée comme un frein. Varie les sources et vise ta cible de protéines." }, src: ["reid"] },
+  { id: "pausesregime", agent: "25", preuve: "debat", mots: "regime diet break refeed recharge maintenance seche",
+    t: "Les pauses pendant une sèche ne protègent pas mieux le muscle",
+    fait: "Une semaine à la maintenance après deux semaines de déficit n'a changé ni le gras perdu, ni le muscle, ni le métabolisme. Elle a peut-être aidé à moins craquer.",
+    limites: "Trente-huit femmes entraînées, 6 semaines de déficit seulement.",
+    regle: { statut: "prudence", texte: "Une pause est conseillée pour tenir dans la durée, pas pour relancer le métabolisme." }, src: ["siedler"] },
+  { id: "rythmeperte", agent: "25", preuve: "probable", mots: "rythme perte perdre seche",
+    t: "Perdre 0,5 à 1 % de son poids par semaine aide à garder le muscle",
+    fait: "C'est le rythme conseillé aux sportifs par la société internationale de nutrition sportive, avec de la musculation et assez de protéines. Les régimes très bas en calories ne font pas mieux à long terme.",
+    limites: "Avis d'experts, appuyé en partie sur des personnes en surpoids.",
+    regle: { statut: "appliquee", texte: "L'application affiche ce rythme pour la sèche, et le plancher calorique ne se désactive pas." }, src: ["aragon"] },
+  { id: "deficitmuscle", agent: "25", preuve: "probable", mots: "deficit recomposition recomp maigrir",
+    t: "Un gros déficit bloque la prise de muscle, pas la force",
+    fait: "En déficit, on continue à gagner de la force. Le gain de masse maigre diminue, et s'annule en moyenne autour de 500 kcal de déficit par jour.",
+    limites: "C'est une moyenne entre études, lue dans le résumé. Elle varie selon la personne.",
+    regle: { statut: "appliquee", texte: "La recomposition garde un déficit léger, bien en dessous de ce seuil." }, src: ["murphy"] },
+  { id: "volumeseche", agent: "25", preuve: "debat", mots: "seche reduire deficit",
+    t: "En sèche, ne coupe pas tes séries d'office",
+    fait: "Les sportifs qui gardaient leur volume perdaient en général moins de masse maigre que ceux qui le réduisaient.",
+    limites: "Surtout des suivis de cas. Quatre études sur quinze décrivaient assez le volume pour le calculer.",
+    regle: { statut: "prudence", texte: "L'application n'affirme pas qu'il faut réduire le volume en sèche. Baisse-le si la récupération ne suit plus." }, src: ["roth"] },
+  { id: "alcool", agent: "21", preuve: "debat", mots: "alcool biere vin soiree",
+    t: "L'alcool après la séance gêne surtout la fabrication de muscle",
+    fait: "À forte dose, une étude trouve moins de protéines musculaires fabriquées, même avec un apport de protéines. La force et les courbatures du lendemain changent peu.",
+    limites: "Douze petites études, avec environ 1,1 g d'alcool par kilo. L'effet d'un seul verre n'est pas mesuré ici.",
+    regle: { statut: "prudence", texte: "L'application ne fixe pas de dose sans risque pour le muscle et ne culpabilise pas une soirée." }, src: ["lakicevic"] },
+  { id: "vitamined", agent: "24", preuve: "debat", mots: "vitamine soleil hiver carence",
+    t: "La vitamine D n'a pas rendu les sportifs plus forts",
+    fait: "Elle fait bien remonter le taux sanguin, mais ni la force ni la détente ne progressent de façon établie, même chez ceux qui partaient bas.",
+    limites: "Petites études, certitude faible à très faible. Les os et la santé générale ne sont pas évalués ici.",
+    regle: { statut: "appliquee", texte: "La fiche Compléments ne promet plus d'effet sur le muscle. Elle renvoie à un dosage sanguin." }, src: ["sist"] },
+  { id: "collagene", agent: "27", preuve: "debat", mots: "collagene tendon peptide articulation",
+    t: "Le collagène : de petits effets, encore incertains",
+    fait: "Avec un entraînement, environ 15 g par jour pendant au moins 8 semaines s'accompagnent d'un peu plus de masse maigre et de force. Le tendon grossit peut-être, mais ne devient pas plus résistant.",
+    limites: "Certitude faible à très faible pour la force et le tendon.",
+    regle: { statut: "appliquee", texte: "Classé facultatif. Il ne remplace pas une protéine complète." }, src: ["konig"] },
+  { id: "plantes", agent: "27", preuve: "debat", mots: "ashwagandha fenugrec tribulus plante booster adaptogene",
+    t: "Ashwagandha et plantes : un signal sur la force, trop peu de recul",
+    fait: "Regroupées, les plantes testées ajoutent un petit gain de force chez l'homme, sans effet clair sur la masse maigre. Deux essais seulement portent sur l'ashwagandha.",
+    limites: "Presque toutes les études ont des biais possibles, et les effets indésirables sont mal rapportés.",
+    regle: { statut: "prudence", texte: "Non conseillé. L'Anses déconseille l'ashwagandha aux mineurs, aux femmes enceintes ou allaitantes et en cas de trouble hormonal, du foie ou du cœur." }, src: ["gu", "anses24"] },
+  { id: "bainfroid", agent: "32", preuve: "probable", mots: "froid bain glace glacon cryotherapie immersion",
+    t: "Le bain froid juste après la musculation freine probablement le muscle",
+    fait: "Dix à vingt minutes dans une eau à 10 ou 15 °C après chaque séance réduisent le gain de muscle dans l'ensemble des essais. La probabilité que l'effet soit négatif est estimée à 96 %.",
+    limites: "Études courtes et de qualité moyenne. La marge d'erreur touche encore zéro.",
+    regle: { statut: "prudence", texte: "L'application ne conseille pas de bain froid après une séance quand tu cherches à prendre du muscle." }, src: ["pinero"] },
+  { id: "sauna", agent: "29", preuve: "debat", mots: "sauna chaleur chaud infrarouge",
+    t: "Le sauna après la séance n'ajoute pas de muscle",
+    fait: "Dix minutes de sauna infrarouge trois fois par semaine pendant 6 semaines n'ont rien ajouté à la taille du muscle, ni rien retiré.",
+    limites: "Trente-six sportives, exposition courte, étude en partie financée par un fabricant.",
+    regle: { statut: "prudence", texte: "Présenté comme un confort. L'application ne lui attribue aucun gain." }, src: ["ahokas"] },
+  { id: "cafeinesommeil", agent: "30", preuve: "probable", mots: "cafeine cafe coucher preworkout",
+    t: "Un café passe, un gros pré-workout abîme la nuit même huit heures avant",
+    fait: "100 mg de caféine, environ un café, n'ont pas perturbé le sommeil même 4 heures avant le coucher. 400 mg pris 4 heures avant ont coûté 50 minutes de sommeil, et la nuit restait plus hachée à 8 heures d'écart.",
+    limites: "Vingt-trois jeunes hommes, une nuit par condition. La sensibilité varie beaucoup.",
+    regle: { statut: "appliquee", texte: "La fiche Caféine raisonne en dose et en heures avant le coucher, plus avec une heure fixe." }, src: ["gardiner"] },
+  { id: "sieste", agent: "30", preuve: "debat", mots: "sieste",
+    t: "La sieste aide les efforts répétés, pas clairement la force",
+    fait: "Après une nuit normale, une sieste améliore nettement un test de course répétée. Pour la force musculaire, l'effet est petit et non établi.",
+    limites: "Presque uniquement des hommes. Aucune durée idéale ne ressort.",
+    regle: { statut: "prudence", texte: "L'application ne fixe pas de durée idéale et ne compte pas la sieste comme une nuit." }, src: ["boukhris"] },
+  { id: "montresommeil", agent: "30", preuve: "probable", mots: "montre bague profond paradoxal phase connectee garmin",
+    t: "Ta montre sait si tu dors, beaucoup moins dans quelle phase",
+    fait: "Trois appareils repèrent le sommeil au moins 95 fois sur 100. Pour les phases, la justesse va de 50 à 86 %. L'un d'eux sous-estimait le sommeil profond de 43 minutes.",
+    limites: "Une seule nuit en laboratoire, chez des adultes en bonne santé, financée par un des fabricants.",
+    regle: { statut: "appliquee", texte: "L'application se sert de la durée et de la régularité de tes nuits, jamais des phases." }, src: ["robbins"] },
+  { id: "montrecalories", agent: "35", preuve: "probable", mots: "montre calories brulees cardiaque connectee",
+    t: "Les calories d'une montre sont peu fiables en musculation",
+    fait: "Le pouls est correct à quelques battements près. La dépense, elle, était sous-estimée de 117 à 164 kcal en moyenne par trois montres sur quatre.",
+    limites: "Une séance type, uniquement des hommes, des modèles qui changent chaque année.",
+    regle: { statut: "prudence", texte: "L'application ne corrige pas tes calories avec le chiffre d'une montre. Elle regarde ton poids et ton journal." }, src: ["leemontre"] },
+  { id: "tauxblessure", agent: "31", preuve: "probable", mots: "blessure risque dangereux",
+    t: "Même chez les compétiteurs, la force blesse assez peu",
+    fait: "On compte 1 à 4,4 blessures pour 1 000 heures en force athlétique, et 2,4 à 3,3 en haltérophilie. Bas du dos, épaule, coude et genou sont les plus touchés.",
+    limites: "Définitions très variables d'une étude à l'autre. Peu de facteurs de risque sont établis.",
+    regle: { statut: "prudence", texte: "L'application signale une gêne qui dure et propose d'autres exercices. Elle ne calcule aucune probabilité de blessure." }, src: ["tung"] },
+  { id: "femmes", agent: "07", preuve: "solide", mots: "femme femmes sexe fille",
+    t: "Les femmes prennent autant de muscle que les hommes, en proportion",
+    fait: "En pourcentage du départ, l'écart moyen est de 0,7 %, donc proche de zéro. En valeur absolue, les hommes gagnent un peu plus parce qu'ils partent de plus haut.",
+    limites: "Six études sur vingt-neuf portent sur des personnes entraînées.",
+    regle: { statut: "appliquee", texte: "Le programme ne change pas selon le sexe. Seuls les besoins en énergie et en eau, et les repères de masse grasse, en tiennent compte." }, src: ["refalo25"] },
+  { id: "cyclemenstruel", agent: "08", preuve: "probable", mots: "cycle menstruel regles hormones phase folliculaire femme",
+    t: "Inutile de caler ses séances sur le cycle menstruel",
+    fait: "Placer le gros du travail avant ou après l'ovulation a donné les mêmes gains de muscle et de force.",
+    limites: "Vingt-quatre jeunes femmes sans contraception hormonale, quadriceps seulement, trois cycles.",
+    regle: { statut: "appliquee", texte: "Aucun réglage automatique selon le cycle. Si certains jours sont difficiles, allège ce jour-là : c'est ton ressenti qui décide." }, src: ["dsouza"] },
+  { id: "premiermois", agent: "39", preuve: "probable", mots: "motivation tenir abandonner regularite habitude arreter",
+    t: "Le premier mois en dit long sur la suite",
+    fait: "Chez près de 390 000 utilisateurs d'une application, le nombre de séances du premier mois était le meilleur indice de ceux qui continuaient. Un an plus tard, il restait 10 % des débutants.",
+    limites: "Simple association : venir plus souvent n'est pas forcément la cause. Certains ont pu continuer sans l'application.",
+    regle: { statut: "prudence", texte: "L'application ne cherche pas à te faire passer plus de temps dessus. Choisis un nombre de séances que tu tiendras." }, src: ["conti"] },
 ];
 
 /* Corrections faites par le rôle de contrôle quand un texte de l'application
    allait plus loin que ses preuves. Gardé visible : c'est la trace du contrôle. */
 const CONTROLES = [
+  { avant: "La descente lente était décrite comme le stimulus le plus rentable pour le muscle.", apres: "Texte réécrit : entre 2 et 8 secondes par répétition, les essais lus ne montrent pas de gagnant.", fait: "tempo" },
+  { avant: "Les myo-reps étaient présentées comme le meilleur rapport entre effort et temps.", apres: "Phrase retirée et niveau de preuve abaissé : un seul petit essai a été trouvé.", fait: "myoreps" },
+  { avant: "La vitamine D devait améliorer la fonction musculaire en cas de déficit.", apres: "Chez les sportifs, aucun gain de force n'est établi, même en partant d'un taux bas.", fait: "vitamined" },
+  { avant: "La caféine était déconseillée après 16 h, sans tenir compte de la dose.", apres: "La fiche raisonne maintenant en dose et en heures avant le coucher.", fait: "cafeinesommeil" },
+  { avant: "Six heures d'écart étaient demandées entre le cardio intense et les jambes.", apres: "Trois heures suffisent dans les données lues, et seule la force explosive est concernée.", fait: "cardiomuscu" },
   { avant: "Plusieurs structures étaient décrites comme « la meilleure », « le standard » ou « sous-optimale ».", apres: "Descriptions réécrites : à nombre de séries égal, aucune façon de découper la semaine ne s'est montrée meilleure.", fait: "decoupage" },
   { avant: "« Sauter les décharges est la cause la plus fréquente de stagnation. »", apres: "Phrase retirée. Aucune étude trouvée ne l'établit, et le seul essai lu ne montre pas de gain supplémentaire.", fait: "decharge" },
   { avant: "Un nouvel exercice était tiré au sort chaque semaine.", apres: "Exercices fixes pendant un bloc, pour que la progression soit mesurable.", fait: "variation" },
@@ -3239,7 +3695,7 @@ const sansAccent = (x) => x.toLowerCase().normalize("NFD").replace(/[\u0300-\u03
 
 /* Faits qui répondent à une question, du plus au moins pertinent. */
 function chercherFaits(question, max = 2) {
-  const mots = [...new Set(sansAccent(question).split(/[^a-z0-9]+/).filter((m) => m.length > 3).map((m) => m.replace(/s$/, "")))];
+  const mots = [...new Set(sansAccent(question).split(/[^a-z0-9]+/).filter((m) => m.length > 3 && !/^(combien|jours?|soir|faire|temps)$/.test(m)).map((m) => m.replace(/s$/, "")))];
   return FAITS.map((f) => {
     const cles = f.mots.split(" ").map((m) => m.replace(/s$/, ""));
     const titre = sansAccent(f.t);
@@ -3721,7 +4177,7 @@ function genererProgramme(p, splitId, semaine = 1, precedent = null, cycle = nul
         exId: ex.id, slot: si, ...(garde?.choisi && garde.exId === ex.id ? { choisi: true } : {}), role, series, reps, rpe, repos, intensite: sch.intensite,
         unite: sch.unite || "reps", pourquoiRepos: sch.pourquoiRepos,
         tempo: tempoPour(role, p.objectif),
-        techniques: adaptation || deload ? [] : techniquesPour(role, p.objectif, nivKey, ex),
+        techniques: adaptation || deload ? [] : techniquesPour(role, p.objectif, nivKey, ex, p.techniquePreferee),
         alerte: exerciceDeconseille(ex, zones),
       };
     }).filter(Boolean);
@@ -6102,7 +6558,7 @@ const PROFIL_DEFAUT = {
   materiel: ["barre", "halteres", "poulie", "machine", "pdc", "banc"],
   objectif: "hybride", objNutrition: "lean_bulk", vitesse: "moderee", frequence: 4,
   horaireSeance: "soir", zonesSensibles: [], modeAvance: false,
-  splitId: null, overrides: {}, echeanceRando: null,
+  splitId: null, overrides: {}, echeanceRando: null, techniquePreferee: null,
 };
 
 const JOUR_VIDE = () => ({ repas: { petitdej: [], dej: [], diner: [], collation: [] }, eau: 0, pas: null, entrainementPrevu: null, seanceFaite: null, sommeilNuit: null, stressJour: null, douleur: 0 });
@@ -8684,7 +9140,7 @@ function Entrainement({ app }) {
   return (
     <div className="pb-6">
       <TeteEcran titre="Séances" value={onglet} onChange={setOnglet} options={[
-        { v: "programme", l: "Ma semaine" }, { v: "exos", l: "Exercices" }, { v: "muscles", l: "Muscles" }]} />
+        { v: "programme", l: "Ma semaine" }, { v: "exos", l: "Exercices" }, { v: "muscles", l: "Muscles" }, { v: "methodes", l: "Méthodes" }]} />
       {seanceSuspendue(app.profil.signal) && <div className="px-5 pt-4"><CarteSignal app={app} /></div>}
 
       {onglet === "programme" && (
@@ -8708,7 +9164,7 @@ function Entrainement({ app }) {
               <div>
                 <div className="fit-display" style={{ fontSize: 22, lineHeight: 1.12 }}>{prog.splitNom}</div>
                 <div style={{ fontSize: 15, color: prog.deload ? THEME.vert : THEME.gris, marginTop: 4, lineHeight: 1.45 }}>
-                  Semaine {prog.semaine}{prog.deload ? ", décharge" : ""}. {prog.frequence} séances, objectif {obj.nom.toLowerCase()}, méthode {(METHODES[prog.methode]?.court || "standard").toLowerCase()}.
+                  Semaine {prog.semaine}{prog.deload ? ", décharge" : ""}. {prog.frequence} séances, objectif {obj.nom.toLowerCase()}, méthode {(METHODES[prog.methode]?.court || "standard").toLowerCase()}.{TECHNIQUES[profil.techniquePreferee] ? ` Technique choisie : ${TECHNIQUES[profil.techniquePreferee].nom.toLowerCase()}.` : ""}
                 </div>
               </div>
 
@@ -8809,8 +9265,85 @@ function Entrainement({ app }) {
         </div>
       )}
 
+      {onglet === "methodes" && <Methodes app={app} />}
       {onglet === "muscles" && <Anatomie app={app} />}
       {onglet === "exos" && <BaseExercices profil={profil} />}
+    </div>
+  );
+}
+
+function Methodes({ app }) {
+  const { profil, setProfil, entrainement, setEntrainement } = app;
+  const [but, setBut] = useState("temps");
+  const [ouvert, setOuvert] = useState(null);
+  const prog = entrainement.programme, choisie = profil.techniquePreferee || null;
+  const choisir = (t) => {
+    const p = { ...profil, techniquePreferee: t };
+    setProfil(p); haptic(16);
+    if (prog) setEntrainement({ ...entrainement, programme: poserTechnique(prog, p) });
+  };
+  const places = (t) => prog ? prog.seances.flatMap((s) => s.exos).filter((e) => techniquePossible(t, e.role, profil.niveau, exById(e.exId))).length : 0;
+  return (
+    <div className="px-5 pt-4 space-y-4">
+      <div style={{ fontSize: 15, color: THEME.gris, lineHeight: 1.5 }}>
+        Aucune méthode ne bat clairement des séries classiques bien menées. Elles servent à gagner du temps, à ménager une articulation ou à varier.
+      </div>
+      {choisie && TECHNIQUES[choisie] && (
+        <Card style={{ padding: 14 }}>
+          <div style={{ fontSize: 15, fontWeight: 660 }}>{TECHNIQUES[choisie].nom} dans tes séances</div>
+          <div style={{ fontSize: 14, color: THEME.gris, marginTop: 3, lineHeight: 1.5 }}>Proposée en premier sur les exercices qui s'y prêtent. Une seule par séance suffit.</div>
+          <div className="mt-3"><Btn small variant="ghost" onClick={() => choisir(null)}>Retirer</Btn></div>
+        </Card>
+      )}
+      <div className="flex flex-wrap gap-1.5">
+        {BUTS_MANIERE.map((b) => <Chip key={b.v} actif={but === b.v} onClick={() => { setBut(b.v); setOuvert(null); }}>{b.l}</Chip>)}
+      </div>
+      <div className="space-y-2">
+        {MANIERES.filter((m) => m.but === but).map((m) => {
+          const vu = ouvert === m.id, t = m.technique && TECHNIQUES[m.technique], niveauOk = t && rangNiveau(profil.niveau) >= t.niveauMin;
+          const n = vu && t ? places(m.technique) : 0;
+          return (
+            <Card key={m.id} style={{ padding: 0, boxShadow: choisie && choisie === m.technique ? `inset 0 0 0 3px ${THEME.craie}` : "none" }}>
+              <button className="w-full text-left" aria-expanded={vu} onClick={() => { haptic(6); setOuvert(vu ? null : m.id); }} style={{ padding: 14 }}>
+                <span className="flex items-start justify-between gap-3">
+                  <span style={{ fontSize: 16, fontWeight: 660, lineHeight: 1.3 }}>{m.nom}</span>
+                  <ChevronDown size={17} style={{ flexShrink: 0, marginTop: 2, transform: vu ? "rotate(180deg)" : "none", transition: "transform .2s" }} />
+                </span>
+                <span className="block" style={{ fontSize: 14.5, color: THEME.gris, marginTop: 4, lineHeight: 1.5 }}>{m.bref}</span>
+              </button>
+              {vu && (
+                <div className="px-3.5 pb-3.5 fit-fade space-y-3" style={{ fontSize: 14.5, lineHeight: 1.55 }}>
+                  {[["Comment faire", m.comment], ["Pour toi si", m.pour], ["À éviter", m.eviter]].map(([l, x]) => (
+                    <div key={l}><div style={{ fontWeight: 660 }}>{l}</div><div>{x}</div></div>
+                  ))}
+                  {t && (choisie === m.technique ? <Btn full variant="ghost" onClick={() => choisir(null)}>Retirer de mes séances</Btn>
+                    : niveauOk && n > 0 ? <Btn full onClick={() => choisir(m.technique)}>Proposer dans mes séances</Btn> : null)}
+                  {t && <div style={{ fontSize: 13.5, color: THEME.gris }}>
+                    {!niveauOk ? `Proposée à partir du niveau ${t.niveauMin >= 3 ? NIVEAUX.avance.nom.toLowerCase() : NIVEAUX.intermediaire.nom.toLowerCase()}.`
+                      : !n ? "Aucun exercice de ta semaine ne s'y prête."
+                      : `Concerne ${n} exercice${n > 1 ? "s" : ""} de ta semaine. Tes exercices, séries et charges ne changent pas.${prog.adaptation || prog.semaine === 1 ? " Visible à partir de la semaine 2." : prog.deload ? " Visible après la décharge." : ""}`}
+                  </div>}
+                  <div className="space-y-2">{m.faits.map((id) => <CarteSource key={id} f={FAITS.find((f) => f.id === id)} />)}</div>
+                </div>
+              )}
+            </Card>
+          );
+        })}
+      </div>
+      <Preuves ids={["methodesavancees"]} />
+    </div>
+  );
+}
+
+/* Un fait et ses sources, posé sur une carte déjà ouverte. */
+function CarteSource({ f }) {
+  return (
+    <div className="p-3.5" style={{ borderRadius: 14, background: THEME.surface2 }}>
+      <div style={{ fontSize: 14.5, fontWeight: 660, lineHeight: 1.35 }}>{f.t}</div>
+      <p className="mt-1.5" style={{ fontSize: 14 }}>{f.fait}</p>
+      <p className="mt-1.5" style={{ fontSize: 14, color: THEME.gris }}>{f.limites}</p>
+      <div className="mt-2" style={{ fontSize: 13.5, fontWeight: 600, color: C(PREUVE[f.preuve].c) }}>{PREUVE[f.preuve].l}</div>
+      {f.src.map((k) => <a key={k} href={PUBLICATIONS[k].url} target="_blank" rel="noreferrer" className="block mt-1" style={{ fontSize: 13.5, textDecoration: "underline", textUnderlineOffset: 3 }}>{PUBLICATIONS[k].ref}</a>)}
     </div>
   );
 }
@@ -9407,7 +9940,7 @@ function SeanceEnCours({ depart, app, fermer }) {
         {ex.tempo && ex.tempo.code !== "—" && (
           <Pourquoi couleur={obj.couleur} titre={`Tempo ${ex.tempo.code}`}>
             <p>{ex.tempo.texte}</p>
-            <p className="mt-2" style={{ color: THEME.gris }}>{ex.tempo.pourquoi}</p>
+            <p className="mt-2" style={{ color: THEME.gris }}>{(Object.values(TEMPOS).find((t) => t.code === ex.tempo.code) || ex.tempo).pourquoi}</p>
           </Pourquoi>
         )}
         <Pourquoi couleur={obj.couleur} titre="Pourquoi ce temps de repos">{ex.pourquoiRepos}</Pourquoi>
@@ -9488,7 +10021,7 @@ function FicheTechnique({ id, ouvert }) {
         <div className="px-4 pb-4 fit-fade space-y-2" style={{ fontSize: 14, lineHeight: 1.55 }}>
           <p>{t.quoi}</p>
           <div className="p-3.5" style={{ borderRadius: 14, background: teinte("bleu") }}>
-            <div className="fit-eyebrow" style={{ color: THEME.bleu }}>Pourquoi ça marche</div>
+            <div className="fit-eyebrow" style={{ color: THEME.bleu }}>L'idée</div>
             <p className="mt-1">{t.pourquoi}</p>
           </div>
           <p><span style={{ color: THEME.gris }}>Quand l'utiliser. </span>{t.quand}</p>
@@ -11522,7 +12055,7 @@ RÈGLES NON NÉGOCIABLES
 5. Pédagogie. Tu expliques toujours le pourquoi d'une prescription : pourquoi ce nombre de répétitions, pourquoi cet ordre dans la séance, pourquoi ce temps de repos, pourquoi cet exercice à ce moment du cycle. Tu vulgarises sans simplifier à l'excès.
 6. Concision. Réponses courtes par défaut (quelques phrases), détaillées seulement si on te le demande.
 7. Compléments. Tu ne recommandes aucune marque et tu ne touches aucune commission. Tu distingues clairement ce qui est établi (créatine monohydrate, caféine, protéine en poudre comme simple aliment pratique, vitamine D en cas de déficit avéré) de ce qui ne l'est pas (BCAA, glutamine, L-carnitine, brûleurs de graisse). Aucun aliment ni gélule ne brûle du gras : seul le déficit calorique le fait.
-8. Techniques d'intensification. Tu les connais (dégressives, rest-pause, supersets, bi-sets, séries longues, excentrique accentué, séries avec pause, myo-reps) et tu rappelles qu'elles coûtent toutes en récupération : une par séance suffit, en fin de séance, jamais sur un mouvement lourd où l'échec est dangereux.
+8. Techniques d'intensification. Tu les connais (dégressives, rest-pause, supersets, bi-sets, séries longues, excentrique accentué, séries avec pause, myo-reps, clusters, pyramides) ; aucune ne bat clairement des séries classiques à effort égal, et tu rappelles qu'elles coûtent toutes en récupération : une par séance suffit, en fin de séance, jamais sur un mouvement lourd où l'échec est dangereux.
 9. En sèche, tu ne conseilles jamais de passer aux séries longues et légères : c'est la charge lourde qui préserve la masse musculaire. On maintient l'intensité et on réduit éventuellement le volume.
 
 10. ACTIONS. Quand ta réponse débouche sur une modification concrète que l'application sait exécuter, tu ajoutes à la fin de ta réponse un bloc de code délimité par trois accents graves suivis du mot action, contenant UNIQUEMENT du JSON valide. Format :
@@ -13210,7 +13743,7 @@ const TABS = [
    raccourcis (« courses », par exemple) continuent de mener au bon endroit. */
 const ADRESSES = {
   courses: ["nutrition", "courses"], semainier: ["nutrition", "semaine"], muscles: ["entrainement", "muscles"],
-  exercices: ["entrainement", "exos"], corps: ["progres", "corps"], recuperation: ["progres", "recup"], bilan: ["nutrition", "bilan"], analyse: ["progres", "analyse"], objectifs: ["profil", "objectifs"], plan: ["progres", "plan"],
+  exercices: ["entrainement", "exos"], methodes: ["entrainement", "methodes"], corps: ["progres", "corps"], recuperation: ["progres", "recup"], bilan: ["nutrition", "bilan"], analyse: ["progres", "analyse"], objectifs: ["profil", "objectifs"], plan: ["progres", "plan"],
   science: ["coach", "science"], memoire: ["coach", "memoire"], equipe: ["coach", "equipe"], glossaire: ["coach", "glossaire"], installation: ["profil", "appareil"], donnees: ["profil", "donnees"],
 };
 const adresseDe = (cible) => ADRESSES[cible] || [ECRANS[cible] ? cible : "dashboard", null];
